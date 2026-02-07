@@ -1,0 +1,35 @@
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum VelocityError {
+    #[msg("Bin step must be between 1 and 500")]
+    InvalidBinStep,
+    #[msg("Fee exceeds maximum allowed (1000 bps = 10%)")]
+    ExcessiveFee,
+    #[msg("Slippage tolerance exceeded")]
+    SlippageExceeded,
+    #[msg("Insufficient liquidity in bin")]
+    InsufficientLiquidity,
+    #[msg("Bin index out of range")]
+    BinIndexOutOfRange,
+    #[msg("Position has no liquidity in specified bin")]
+    EmptyPosition,
+    #[msg("Maximum bins per position exceeded")]
+    MaxBinsExceeded,
+    #[msg("Pool is paused")]
+    PoolPaused,
+    #[msg("Invalid bin array index")]
+    InvalidBinArrayIndex,
+    #[msg("Arithmetic overflow")]
+    MathOverflow,
+    #[msg("Swap amount too small")]
+    SwapAmountTooSmall,
+    #[msg("Maximum bin crossings exceeded")]
+    MaxCrossingsExceeded,
+    #[msg("Source and destination bin counts must match")]
+    MismatchedBinCounts,
+    #[msg("Unauthorized")]
+    Unauthorized,
+    #[msg("Invalid token pair")]
+    InvalidTokenPair,
+}

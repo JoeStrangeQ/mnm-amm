@@ -1,0 +1,231 @@
+use anchor_lang::prelude::*;
+use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+
+use crate::errors::VelocityError;
+use crate::math::{bin_math, bitmap, fee_math};
+use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, TickMap};
+
+const MAX_BIN_CROSSINGS: u8 = 4;
+
+#[derive(Accounts)]
+pub struct Swap<'info> {
+    #[account(mut)]
+    pub pool: AccountLoader<'info, PoolState>,
+
+    #[account(
+        mut,
+        has_one = pool,
+    )]
+    pub tick_map: AccountLoader<'info, TickMap>,
+
+    #[account(mut)]
+    pub bin_array: AccountLoader<'info, BinArray>,
+
+    #[account(
+        mut,
+        constraint = token_vault_x.key() == pool.load()?.token_vault_x,
+    )]
+    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+
+    #[account(
+        mut,
+        constraint = token_vault_y.key() == pool.load()?.token_vault_y,
+    )]
+    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+
+    #[account(mut)]
+    pub user_token_in: Box<Account<'info, TokenAccount>>,
+
+    #[account(mut)]
+    pub user_token_out: Box<Account<'info, TokenAccount>>,
+
+    pub user: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+pub fn handler(
+    ctx: Context<Swap>,
+    amount_in: u64,
+    min_amount_out: u64,
+    swap_x_to_y: bool,
+) -> Result<()> {
+    require!(amount_in > 0, VelocityError::SwapAmountTooSmall);
+
+    let pool_key = ctx.accounts.pool.key();
+    let mut pool = ctx.accounts.pool.load_mut()?;
+    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+
+    let tick_map = ctx.accounts.tick_map.load()?;
+    let mut bin_array = ctx.accounts.bin_array.load_mut()?;
+    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+
+    let total_fee_bps = pool.lp_fee_bps + pool.protocol_fee_bps;
+    let bin_step = pool.bin_step;
+
+    let mut remaining_in = amount_in;
+    let mut total_out: u64 = 0;
+    let mut total_fee: u64 = 0;
+    let mut crossings: u8 = 0;
+    let mut current_bin_id = pool.active_bin_id;
+
+    while remaining_in > 0 && crossings <= MAX_BIN_CROSSINGS {
+        let expected_array_index = current_bin_id.div_euclid(BINS_PER_ARRAY as i32);
+        require!(expected_array_index == bin_array.index, VelocityError::InvalidBinArrayIndex);
+
+        let inner_index = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
+        let bin = &mut bin_array.bins[inner_index];
+
+        let price = bin_math::get_price_from_bin_id(current_bin_id, bin_step);
+
+        // Deduct fee from input
+        let fee = bin_math::compute_fee(remaining_in, total_fee_bps);
+        let amount_after_fee = remaining_in.saturating_sub(fee);
+
+        let (amount_out, amount_consumed) = bin_math::compute_swap_amount(
+            amount_after_fee,
+            bin.liquidity_x,
+            bin.liquidity_y,
+            price,
+            swap_x_to_y,
+        );
+
+        // Update bin liquidity
+        if swap_x_to_y {
+            bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(VelocityError::MathOverflow)?;
+            bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
+        } else {
+            bin.liquidity_y = bin.liquidity_y.checked_add(amount_consumed).ok_or(VelocityError::MathOverflow)?;
+            bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
+        }
+
+        // Compute fee split
+        let fee_for_consumed = bin_math::compute_fee(amount_consumed, total_fee_bps);
+        let lp_fee = bin_math::compute_fee(amount_consumed, pool.lp_fee_bps);
+        let protocol_fee = fee_for_consumed.saturating_sub(lp_fee);
+
+        // Update fee accumulators
+        let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
+        if swap_x_to_y {
+            bin.fee_growth_x = fee_math::update_fee_growth(bin.fee_growth_x, lp_fee, total_bin_liquidity);
+            pool.fee_growth_global_x = fee_math::update_fee_growth(pool.fee_growth_global_x, lp_fee, pool.total_liquidity_x.saturating_add(pool.total_liquidity_y));
+            pool.protocol_fees_x = pool.protocol_fees_x.saturating_add(protocol_fee);
+        } else {
+            bin.fee_growth_y = fee_math::update_fee_growth(bin.fee_growth_y, lp_fee, total_bin_liquidity);
+            pool.fee_growth_global_y = fee_math::update_fee_growth(pool.fee_growth_global_y, lp_fee, pool.total_liquidity_x.saturating_add(pool.total_liquidity_y));
+            pool.protocol_fees_y = pool.protocol_fees_y.saturating_add(protocol_fee);
+        }
+
+        total_fee = total_fee.saturating_add(fee_for_consumed);
+        total_out = total_out.saturating_add(amount_out);
+
+        // Consumed input plus proportional fee
+        let consumed_with_fee = amount_consumed.saturating_add(fee_for_consumed);
+        remaining_in = remaining_in.saturating_sub(consumed_with_fee);
+
+        // Check if bin is exhausted and we need to cross
+        let bin_exhausted = if swap_x_to_y {
+            bin.liquidity_y == 0
+        } else {
+            bin.liquidity_x == 0
+        };
+
+        if bin_exhausted && remaining_in > 0 {
+            crossings += 1;
+            require!(crossings <= MAX_BIN_CROSSINGS, VelocityError::MaxCrossingsExceeded);
+
+            // Find next active bin
+            let bit_index = current_bin_id.rem_euclid(896) as u32;
+            let direction = !swap_x_to_y; // x_to_y searches decreasing, y_to_x searches increasing
+            let next_bit = if direction {
+                bitmap::next_set_bit(&tick_map.bitmap, bit_index.saturating_add(1), true)
+            } else {
+                if bit_index == 0 {
+                    None
+                } else {
+                    bitmap::next_set_bit(&tick_map.bitmap, bit_index - 1, false)
+                }
+            };
+
+            match next_bit {
+                Some(next) => {
+                    current_bin_id = next as i32;
+                }
+                None => break, // No more active bins
+            }
+        } else {
+            break;
+        }
+    }
+
+    require!(total_out >= min_amount_out, VelocityError::SlippageExceeded);
+
+    // Update active bin
+    pool.active_bin_id = current_bin_id;
+
+    // Build PDA signer seeds for vault transfers
+    let mint_x = pool.token_mint_x;
+    let mint_y = pool.token_mint_y;
+    let pool_bin_step = pool.bin_step;
+    let pool_bump = pool.bump;
+    drop(pool);
+    drop(tick_map);
+    drop(bin_array);
+
+    let signer_seeds: &[&[u8]] = &[
+        b"pool",
+        mint_x.as_ref(),
+        mint_y.as_ref(),
+        &pool_bin_step.to_le_bytes(),
+        &[pool_bump],
+    ];
+
+    // Transfer input tokens from user to vault
+    let (vault_in, vault_out, user_in, user_out) = if swap_x_to_y {
+        (
+            ctx.accounts.token_vault_x.to_account_info(),
+            ctx.accounts.token_vault_y.to_account_info(),
+            ctx.accounts.user_token_in.to_account_info(),
+            ctx.accounts.user_token_out.to_account_info(),
+        )
+    } else {
+        (
+            ctx.accounts.token_vault_y.to_account_info(),
+            ctx.accounts.token_vault_x.to_account_info(),
+            ctx.accounts.user_token_in.to_account_info(),
+            ctx.accounts.user_token_out.to_account_info(),
+        )
+    };
+
+    let actual_in = amount_in.saturating_sub(remaining_in);
+    if actual_in > 0 {
+        token::transfer(
+            CpiContext::new(
+                ctx.accounts.token_program.to_account_info(),
+                Transfer {
+                    from: user_in,
+                    to: vault_in,
+                    authority: ctx.accounts.user.to_account_info(),
+                },
+            ),
+            actual_in,
+        )?;
+    }
+
+    // Transfer output tokens from vault to user (PDA-signed)
+    if total_out > 0 {
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                Transfer {
+                    from: vault_out,
+                    to: user_out,
+                    authority: ctx.accounts.pool.to_account_info(),
+                },
+                &[signer_seeds],
+            ),
+            total_out,
+        )?;
+    }
+
+    Ok(())
+}

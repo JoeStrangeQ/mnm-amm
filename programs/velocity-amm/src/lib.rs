@@ -1,0 +1,78 @@
+use anchor_lang::prelude::*;
+
+pub mod errors;
+pub mod instructions;
+pub mod math;
+pub mod state;
+
+use instructions::*;
+
+declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
+
+#[program]
+pub mod velocity_amm {
+    use super::*;
+
+    /// Initialize a new liquidity pool with the specified parameters.
+    pub fn initialize_pool(
+        ctx: Context<InitializePool>,
+        bin_step: u16,
+        active_bin_id: i32,
+        protocol_fee_bps: u16,
+        lp_fee_bps: u16,
+    ) -> Result<()> {
+        instructions::initialize_pool::handler(ctx, bin_step, active_bin_id, protocol_fee_bps, lp_fee_bps)
+    }
+
+    /// Initialize the tick map for a pool (called after initialize_pool).
+    pub fn initialize_tick_map(ctx: Context<InitializeTickMap>) -> Result<()> {
+        instructions::initialize_tick_map::handler(ctx)
+    }
+
+    /// Initialize token vaults for a pool (called after initialize_pool).
+    pub fn initialize_vaults(ctx: Context<InitializeVaults>) -> Result<()> {
+        instructions::initialize_vaults::handler(ctx)
+    }
+
+    /// Add concentrated liquidity to specified bins.
+    pub fn add_liquidity(
+        ctx: Context<AddLiquidity>,
+        liquidity_params: Vec<LiquidityParam>,
+    ) -> Result<()> {
+        instructions::add_liquidity::handler(ctx, liquidity_params)
+    }
+
+    /// Execute a swap through the pool's bins.
+    pub fn swap(
+        ctx: Context<Swap>,
+        amount_in: u64,
+        min_amount_out: u64,
+        swap_x_to_y: bool,
+    ) -> Result<()> {
+        instructions::swap::handler(ctx, amount_in, min_amount_out, swap_x_to_y)
+    }
+
+    /// Remove liquidity from a position.
+    pub fn remove_liquidity(
+        ctx: Context<RemoveLiquidity>,
+        bin_ids: Vec<i32>,
+        amounts: Vec<u64>,
+    ) -> Result<()> {
+        instructions::remove_liquidity::handler(ctx, bin_ids, amounts)
+    }
+
+    /// Claim accumulated trading fees from a position.
+    pub fn claim_fees(ctx: Context<ClaimFees>) -> Result<()> {
+        instructions::claim_fees::handler(ctx)
+    }
+
+    /// Move liquidity between bins (the dynamic shifting engine).
+    pub fn move_liquidity(
+        ctx: Context<MoveLiquidity>,
+        source_bins: Vec<i32>,
+        dest_bins: Vec<i32>,
+        amounts: Vec<u64>,
+    ) -> Result<()> {
+        instructions::move_liquidity::handler(ctx, source_bins, dest_bins, amounts)
+    }
+}

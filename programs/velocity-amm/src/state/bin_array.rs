@@ -1,0 +1,55 @@
+use anchor_lang::prelude::*;
+
+/// A single bin storing liquidity and fee accumulators.
+/// Each bin represents a discrete price point in the AMM.
+#[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize)]
+#[repr(C)]
+#[derive(bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Bin {
+    /// Token X liquidity deposited in this bin
+    pub liquidity_x: u64,
+    /// Token Y liquidity deposited in this bin
+    pub liquidity_y: u64,
+    /// Fee growth per unit liquidity for token X (Q64.64 fixed-point)
+    pub fee_growth_x: u128,
+    /// Fee growth per unit liquidity for token Y (Q64.64 fixed-point)
+    pub fee_growth_y: u128,
+}
+// Bin size: 8 + 8 + 16 + 16 = 48 bytes
+// Alignment: u64 at 0, u64 at 8, u128 at 16 (16-aligned), u128 at 32 (16-aligned) -- correct
+
+/// Number of bins stored in each BinArray account.
+/// Must be ≤ 64 for bytemuck Pod/Zeroable compatibility on [Bin; N].
+pub const BINS_PER_ARRAY: usize = 64;
+
+/// BinArray stores a contiguous range of 64 bins.
+///
+/// PDA seeds: [b"bin_array", pool.key(), &index.to_le_bytes()]
+///
+/// A bin at global `bin_id` maps to:
+///   array_index = bin_id.div_euclid(BINS_PER_ARRAY as i32)
+///   inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize
+#[account(zero_copy(unsafe))]
+#[repr(C)]
+pub struct BinArray {
+    /// The pool this bin array belongs to
+    pub pool: Pubkey,
+    /// Array index (bin_id.div_euclid(64))
+    pub index: i32,
+    /// PDA bump seed
+    pub bump: u8,
+    /// Alignment padding to 8-byte boundary
+    pub _padding: [u8; 3],
+    /// The 64 bins in this array (3072 bytes)
+    pub bins: [Bin; BINS_PER_ARRAY],
+    /// Reserved for future use
+    pub _reserved: [u8; 64],
+}
+// Layout verification:
+//   Offset    0: pool       (32 bytes) Pubkey
+//   Offset   32: index      (4 bytes)  i32
+//   Offset   36: bump       (1 byte)   u8
+//   Offset   37: _padding   (3 bytes)  -> brings to 40 (8-aligned)
+//   Offset   40: bins       (64 * 48 = 3072 bytes)
+//   Offset 3112: _reserved  (64 bytes)
+//   Total: 3176 bytes

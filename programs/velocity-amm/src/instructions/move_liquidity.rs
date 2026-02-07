@@ -1,0 +1,126 @@
+use anchor_lang::prelude::*;
+
+use crate::errors::VelocityError;
+use crate::math::bitmap;
+use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
+
+#[derive(Accounts)]
+pub struct MoveLiquidity<'info> {
+    #[account(mut)]
+    pub pool: AccountLoader<'info, PoolState>,
+
+    #[account(
+        mut,
+        has_one = pool,
+    )]
+    pub tick_map: AccountLoader<'info, TickMap>,
+
+    #[account(mut)]
+    pub bin_array: AccountLoader<'info, BinArray>,
+
+    #[account(
+        mut,
+        has_one = pool,
+        has_one = owner,
+    )]
+    pub position: AccountLoader<'info, Position>,
+
+    pub owner: Signer<'info>,
+}
+
+pub fn handler(
+    ctx: Context<MoveLiquidity>,
+    source_bins: Vec<i32>,
+    dest_bins: Vec<i32>,
+    amounts: Vec<u64>,
+) -> Result<()> {
+    require!(
+        source_bins.len() == dest_bins.len() && dest_bins.len() == amounts.len(),
+        VelocityError::MismatchedBinCounts
+    );
+    require!(!source_bins.is_empty(), VelocityError::EmptyPosition);
+    require!(source_bins.len() <= 10, VelocityError::MaxBinsExceeded);
+
+    let pool_key = ctx.accounts.pool.key();
+    let pool = ctx.accounts.pool.load()?;
+    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+    drop(pool);
+
+    let mut tick_map = ctx.accounts.tick_map.load_mut()?;
+    let mut bin_array = ctx.accounts.bin_array.load_mut()?;
+    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+
+    let mut position = ctx.accounts.position.load_mut()?;
+    let array_index = bin_array.index;
+
+    for i in 0..source_bins.len() {
+        let src_bin_id = source_bins[i];
+        let dst_bin_id = dest_bins[i];
+        let amount = amounts[i];
+
+        // Validate both bins are in this bin_array
+        let src_expected = src_bin_id.div_euclid(BINS_PER_ARRAY as i32);
+        let dst_expected = dst_bin_id.div_euclid(BINS_PER_ARRAY as i32);
+        require!(src_expected == array_index, VelocityError::InvalidBinArrayIndex);
+        require!(dst_expected == array_index, VelocityError::InvalidBinArrayIndex);
+
+        let src_inner = src_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
+        let dst_inner = dst_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
+
+        // Compute proportional amounts to move
+        let src_total = bin_array.bins[src_inner].liquidity_x
+            .saturating_add(bin_array.bins[src_inner].liquidity_y);
+        require!(src_total > 0 && amount <= src_total, VelocityError::InsufficientLiquidity);
+
+        let move_x = ((bin_array.bins[src_inner].liquidity_x as u128 * amount as u128) / src_total as u128) as u64;
+        let move_y = ((bin_array.bins[src_inner].liquidity_y as u128 * amount as u128) / src_total as u128) as u64;
+
+        // Remove from source bin
+        bin_array.bins[src_inner].liquidity_x = bin_array.bins[src_inner].liquidity_x.saturating_sub(move_x);
+        bin_array.bins[src_inner].liquidity_y = bin_array.bins[src_inner].liquidity_y.saturating_sub(move_y);
+
+        // Clear source bit if empty
+        if bin_array.bins[src_inner].liquidity_x == 0 && bin_array.bins[src_inner].liquidity_y == 0 {
+            let bit_index = src_bin_id.rem_euclid(896) as u32;
+            bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
+        }
+
+        // Add to destination bin
+        bin_array.bins[dst_inner].liquidity_x = bin_array.bins[dst_inner]
+            .liquidity_x
+            .checked_add(move_x)
+            .ok_or(VelocityError::MathOverflow)?;
+        bin_array.bins[dst_inner].liquidity_y = bin_array.bins[dst_inner]
+            .liquidity_y
+            .checked_add(move_y)
+            .ok_or(VelocityError::MathOverflow)?;
+
+        // Set destination bit
+        let dst_bit_index = dst_bin_id.rem_euclid(896) as u32;
+        bitmap::set_bit(&mut tick_map.bitmap, dst_bit_index);
+
+        // Update position shares: remove from source, add to dest
+        let src_pos_idx = (src_bin_id - position.lower_bin_id) as usize;
+        if src_pos_idx < MAX_BINS_PER_POSITION {
+            position.liquidity_shares[src_pos_idx] = position.liquidity_shares[src_pos_idx]
+                .saturating_sub(amount);
+        }
+
+        // Expand position bounds if needed
+        if dst_bin_id < position.lower_bin_id {
+            position.lower_bin_id = dst_bin_id;
+        }
+        if dst_bin_id > position.upper_bin_id {
+            position.upper_bin_id = dst_bin_id;
+        }
+
+        let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
+        if dst_pos_idx < MAX_BINS_PER_POSITION {
+            position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
+                .checked_add(amount)
+                .ok_or(VelocityError::MathOverflow)?;
+        }
+    }
+
+    Ok(())
+}
