@@ -42,14 +42,18 @@ pub struct BinArray {
     pub _padding: [u8; 3],
     /// The 64 bins in this array (3072 bytes)
     pub bins: [Bin; BINS_PER_ARRAY],
+    /// Bitmap of active bins in this array (1 bit per bin, bit i = bins[i]).
+    /// Fixes H-03: replaces TickMap's aliased rem_euclid(896) with 1:1 mapping.
+    pub active_bins: u64,
     /// Reserved for future use
-    pub _reserved: [u8; 64],
+    pub _reserved: [u8; 56],
 }
 // Layout verification:
-//   Offset    0: pool       (32 bytes) Pubkey
-//   Offset   32: index      (4 bytes)  i32
-//   Offset   36: bump       (1 byte)   u8
-//   Offset   37: _padding   (3 bytes)  -> brings to 40 (8-aligned)
-//   Offset   40: bins       (64 * 48 = 3072 bytes)
-//   Offset 3112: _reserved  (64 bytes)
-//   Total: 3176 bytes
+//   Offset    0: pool        (32 bytes) Pubkey
+//   Offset   32: index       (4 bytes)  i32
+//   Offset   36: bump        (1 byte)   u8
+//   Offset   37: _padding    (3 bytes)  -> brings to 40 (8-aligned)
+//   Offset   40: bins        (64 * 48 = 3072 bytes)
+//   Offset 3112: active_bins (8 bytes)  u64
+//   Offset 3120: _reserved   (56 bytes)
+//   Total: 3176 bytes (unchanged)

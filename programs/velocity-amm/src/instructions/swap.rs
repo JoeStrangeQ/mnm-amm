@@ -148,26 +148,27 @@ pub fn handler(
             crossings += 1;
             require!(crossings <= MAX_BIN_CROSSINGS, VelocityError::MaxCrossingsExceeded);
 
-            // Find next active bin
-            let bit_index = current_bin_id.rem_euclid(896) as u32;
+            // H-03 fix: Use bin_array.active_bins (1:1 mapping) instead of
+            // tick_map.bitmap which aliases via rem_euclid(896).
+            let inner_idx = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as u32;
             let direction = !swap_x_to_y; // x_to_y searches decreasing, y_to_x searches increasing
-            let next_bit = if direction {
-                bitmap::next_set_bit(&tick_map.bitmap, bit_index.saturating_add(1), true)
+            let next_inner = if direction {
+                bitmap::next_set_bit_u64(bin_array.active_bins, inner_idx.saturating_add(1), true)
             } else {
-                if bit_index == 0 {
+                if inner_idx == 0 {
                     None
                 } else {
-                    bitmap::next_set_bit(&tick_map.bitmap, bit_index - 1, false)
+                    bitmap::next_set_bit_u64(bin_array.active_bins, inner_idx - 1, false)
                 }
             };
 
-            match next_bit {
+            match next_inner {
                 Some(next) => {
-                    // Reconstruct actual bin ID from bitmap position + array base
+                    // Reconstruct actual bin ID from inner index + array base
                     let array_base = bin_array.index * BINS_PER_ARRAY as i32;
                     current_bin_id = array_base + (next as i32);
                 }
-                None => break, // No more active bins
+                None => break, // No more active bins in this array
             }
         } else {
             break;

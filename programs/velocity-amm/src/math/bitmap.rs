@@ -99,6 +99,66 @@ pub fn popcount(bitmap: &[u64; 14]) -> u32 {
     count
 }
 
+// =============================================================================
+// u64-level bitmap helpers for BinArray.active_bins (H-03 fix)
+// =============================================================================
+// Each BinArray has a single u64 with 64 bits mapping 1:1 to its 64 bins.
+// No aliasing — bit i always corresponds to bins[i].
+
+/// Set bit `index` in a u64 bitmap.
+pub fn set_bit_u64(bitmap: &mut u64, index: u32) {
+    if index < 64 {
+        *bitmap |= 1u64 << index;
+    }
+}
+
+/// Clear bit `index` in a u64 bitmap.
+pub fn clear_bit_u64(bitmap: &mut u64, index: u32) {
+    if index < 64 {
+        *bitmap &= !(1u64 << index);
+    }
+}
+
+/// Check if bit `index` is set in a u64 bitmap.
+pub fn is_set_u64(bitmap: u64, index: u32) -> bool {
+    if index < 64 {
+        (bitmap >> index) & 1 == 1
+    } else {
+        false
+    }
+}
+
+/// Find the next set bit in a u64 bitmap starting from `from` in the given direction.
+/// direction = true means search right (increasing), false means search left (decreasing).
+/// Returns None if no set bit is found.
+pub fn next_set_bit_u64(bitmap: u64, from: u32, direction: bool) -> Option<u32> {
+    if from >= 64 {
+        return None;
+    }
+    if direction {
+        // Search right (increasing bit index): mask out bits below `from`
+        let masked = bitmap & (!0u64 << from);
+        if masked != 0 {
+            Some(masked.trailing_zeros())
+        } else {
+            None
+        }
+    } else {
+        // Search left (decreasing bit index): mask out bits above `from`
+        let mask = if from == 63 {
+            !0u64
+        } else {
+            (1u64 << (from + 1)) - 1
+        };
+        let masked = bitmap & mask;
+        if masked != 0 {
+            Some(63 - masked.leading_zeros())
+        } else {
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +232,77 @@ mod tests {
         set_bit(&mut bm, 896);
         assert!(!is_set(&bm, 896));
         assert_eq!(popcount(&bm), 0);
+    }
+
+    // =========================================================================
+    // u64 bitmap tests
+    // =========================================================================
+
+    #[test]
+    fn test_u64_set_and_check() {
+        let mut bm: u64 = 0;
+        set_bit_u64(&mut bm, 0);
+        assert!(is_set_u64(bm, 0));
+        assert!(!is_set_u64(bm, 1));
+
+        set_bit_u64(&mut bm, 63);
+        assert!(is_set_u64(bm, 63));
+
+        // Out of bounds should be safe no-op
+        set_bit_u64(&mut bm, 64);
+        assert!(!is_set_u64(bm, 64));
+    }
+
+    #[test]
+    fn test_u64_clear_bit() {
+        let mut bm: u64 = 0;
+        set_bit_u64(&mut bm, 10);
+        assert!(is_set_u64(bm, 10));
+        clear_bit_u64(&mut bm, 10);
+        assert!(!is_set_u64(bm, 10));
+    }
+
+    #[test]
+    fn test_u64_next_set_bit_right() {
+        let mut bm: u64 = 0;
+        set_bit_u64(&mut bm, 5);
+        set_bit_u64(&mut bm, 20);
+        set_bit_u64(&mut bm, 63);
+
+        assert_eq!(next_set_bit_u64(bm, 0, true), Some(5));
+        assert_eq!(next_set_bit_u64(bm, 5, true), Some(5));
+        assert_eq!(next_set_bit_u64(bm, 6, true), Some(20));
+        assert_eq!(next_set_bit_u64(bm, 21, true), Some(63));
+        assert_eq!(next_set_bit_u64(bm, 63, true), Some(63));
+    }
+
+    #[test]
+    fn test_u64_next_set_bit_left() {
+        let mut bm: u64 = 0;
+        set_bit_u64(&mut bm, 5);
+        set_bit_u64(&mut bm, 20);
+        set_bit_u64(&mut bm, 63);
+
+        assert_eq!(next_set_bit_u64(bm, 63, false), Some(63));
+        assert_eq!(next_set_bit_u64(bm, 62, false), Some(20));
+        assert_eq!(next_set_bit_u64(bm, 20, false), Some(20));
+        assert_eq!(next_set_bit_u64(bm, 19, false), Some(5));
+        assert_eq!(next_set_bit_u64(bm, 4, false), None);
+    }
+
+    #[test]
+    fn test_u64_next_set_bit_empty() {
+        let bm: u64 = 0;
+        assert_eq!(next_set_bit_u64(bm, 0, true), None);
+        assert_eq!(next_set_bit_u64(bm, 63, false), None);
+    }
+
+    #[test]
+    fn test_u64_next_set_bit_full() {
+        let bm: u64 = !0u64;
+        assert_eq!(next_set_bit_u64(bm, 0, true), Some(0));
+        assert_eq!(next_set_bit_u64(bm, 32, true), Some(32));
+        assert_eq!(next_set_bit_u64(bm, 63, false), Some(63));
+        assert_eq!(next_set_bit_u64(bm, 0, false), Some(0));
     }
 }

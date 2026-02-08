@@ -457,11 +457,12 @@ export class VelocityClient {
   /**
    * Claim accumulated trading fees from a position.
    *
-   * Computes fees owed based on the delta between global fee growth
-   * accumulators and the position's last checkpoint, then transfers
-   * the fees from the pool vaults to the user.
+   * H-05 fix: Uses per-bin fee growth accumulators from the BinArray
+   * instead of global pool-level accumulators. Requires the BinArray
+   * that covers the position's bin range.
    *
    * @param pool - Pool public key
+   * @param binArrayIndex - BinArray index covering the position's bins
    * @param positionLowerBinId - Lower bin ID of the position PDA
    * @param userTokenX - User's token X account to receive fees
    * @param userTokenY - User's token Y account to receive fees
@@ -469,6 +470,7 @@ export class VelocityClient {
    */
   async claimFees(
     pool: PublicKey,
+    binArrayIndex: number,
     positionLowerBinId: number,
     userTokenX: PublicKey,
     userTokenY: PublicKey
@@ -479,6 +481,7 @@ export class VelocityClient {
       positionLowerBinId,
       this.programId
     );
+    const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
@@ -487,6 +490,7 @@ export class VelocityClient {
       .accounts({
         pool,
         position,
+        binArray,
         tokenVaultX,
         tokenVaultY,
         userTokenX,
@@ -870,6 +874,7 @@ function deserializeBinArray(raw: any): BinArray {
     index: raw.index as number,
     bump: raw.bump as number,
     bins,
+    activeBins: raw.activeBins as BN,
   };
 }
 
@@ -894,8 +899,8 @@ function deserializePosition(raw: any): Position {
     lowerBinId: raw.lowerBinId as number,
     upperBinId: raw.upperBinId as number,
     liquidityShares: raw.liquidityShares as BN[],
-    feeGrowthInsideX: raw.feeGrowthInsideX as BN,
-    feeGrowthInsideY: raw.feeGrowthInsideY as BN,
+    feeCheckpointX: raw.feeCheckpointX as BN[],
+    feeCheckpointY: raw.feeCheckpointY as BN[],
     feesOwedX: raw.feesOwedX as BN,
     feesOwedY: raw.feesOwedY as BN,
     bump: raw.bump as number,

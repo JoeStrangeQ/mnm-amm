@@ -3,7 +3,7 @@ use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::VelocityError;
 use crate::events::LiquidityRemoved;
-use crate::math::bitmap;
+use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
 
 #[derive(Accounts)]
@@ -81,6 +81,29 @@ pub fn handler(
         require!(expected_array_index == array_index, VelocityError::InvalidBinArrayIndex);
 
         let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
+
+        // Update position shares — require sufficient shares
+        let pos_index = (bin_id - position.lower_bin_id) as usize;
+        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(
+            position.liquidity_shares[pos_index] >= share_amount,
+            VelocityError::InsufficientLiquidity
+        );
+
+        // H-05: Settle pending per-bin fees before modifying shares
+        let fees_x = fee_math::compute_fees_owed(
+            bin_array.bins[inner_index].fee_growth_x,
+            position.fee_checkpoint_x[pos_index],
+            position.liquidity_shares[pos_index],
+        );
+        let fees_y = fee_math::compute_fees_owed(
+            bin_array.bins[inner_index].fee_growth_y,
+            position.fee_checkpoint_y[pos_index],
+            position.liquidity_shares[pos_index],
+        );
+        position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
+        position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
+
         let bin = &mut bin_array.bins[inner_index];
 
         let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
@@ -102,22 +125,21 @@ pub fn handler(
         bin.liquidity_x = bin.liquidity_x.saturating_sub(withdraw_x);
         bin.liquidity_y = bin.liquidity_y.saturating_sub(withdraw_y);
 
-        // Clear bitmap bit if bin is empty
+        // Clear bitmap bits if bin is empty
         if bin.liquidity_x == 0 && bin.liquidity_y == 0 {
             let bit_index = bin_id.rem_euclid(896) as u32;
             bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
+            // H-03: Clear bin_array.active_bins bit
+            bitmap::clear_bit_u64(&mut bin_array.active_bins, inner_index as u32);
         }
 
-        // Update position shares — require sufficient shares
-        let pos_index = (bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
-        require!(
-            position.liquidity_shares[pos_index] >= share_amount,
-            VelocityError::InsufficientLiquidity
-        );
         position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
             .checked_sub(share_amount)
             .ok_or(VelocityError::MathOverflow)?;
+
+        // H-05: Update checkpoint to current bin fee growth
+        position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
+        position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 
         total_x = total_x.saturating_add(withdraw_x);
         total_y = total_y.saturating_add(withdraw_y);

@@ -1,13 +1,13 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
+use crate::errors::VelocityError;
 use crate::events::FeesClaimed;
 use crate::math::fee_math;
-use crate::state::{PoolState, Position};
+use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
 
 #[derive(Accounts)]
 pub struct ClaimFees<'info> {
-    #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
     #[account(
@@ -16,6 +16,12 @@ pub struct ClaimFees<'info> {
         has_one = owner,
     )]
     pub position: AccountLoader<'info, Position>,
+
+    /// H-05: BinArray is now required to read per-bin fee growth accumulators.
+    #[account(
+        has_one = pool,
+    )]
+    pub bin_array: AccountLoader<'info, BinArray>,
 
     #[account(
         mut,
@@ -42,32 +48,47 @@ pub struct ClaimFees<'info> {
 pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     let pool = ctx.accounts.pool.load()?;
     let mut position = ctx.accounts.position.load_mut()?;
+    let bin_array = ctx.accounts.bin_array.load()?;
 
-    // Compute total position liquidity for fee calculation
-    let mut total_shares: u64 = 0;
-    for i in 0..64 {
-        total_shares = total_shares.saturating_add(position.liquidity_shares[i]);
+    // Validate the bin_array covers this position's range
+    let pos_lower = position.lower_bin_id;
+    let expected_array_index = pos_lower.div_euclid(BINS_PER_ARRAY as i32);
+    require!(bin_array.index == expected_array_index, VelocityError::InvalidBinArrayIndex);
+
+    // H-05: Compute per-bin fees using bin-level fee growth accumulators
+    let mut total_fees_x: u64 = 0;
+    let mut total_fees_y: u64 = 0;
+
+    for i in 0..MAX_BINS_PER_POSITION {
+        if position.liquidity_shares[i] > 0 {
+            let bin_id = pos_lower + i as i32;
+            let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
+
+            let fees_x = fee_math::compute_fees_owed(
+                bin_array.bins[inner_index].fee_growth_x,
+                position.fee_checkpoint_x[i],
+                position.liquidity_shares[i],
+            );
+            let fees_y = fee_math::compute_fees_owed(
+                bin_array.bins[inner_index].fee_growth_y,
+                position.fee_checkpoint_y[i],
+                position.liquidity_shares[i],
+            );
+
+            total_fees_x = total_fees_x.saturating_add(fees_x);
+            total_fees_y = total_fees_y.saturating_add(fees_y);
+
+            // Update checkpoint to current bin fee growth
+            position.fee_checkpoint_x[i] = bin_array.bins[inner_index].fee_growth_x;
+            position.fee_checkpoint_y[i] = bin_array.bins[inner_index].fee_growth_y;
+        }
     }
 
-    // Compute fees owed based on global fee growth delta
-    let fees_x = fee_math::compute_fees_owed(
-        pool.fee_growth_global_x,
-        position.fee_growth_inside_x,
-        total_shares,
-    );
-    let fees_y = fee_math::compute_fees_owed(
-        pool.fee_growth_global_y,
-        position.fee_growth_inside_y,
-        total_shares,
-    );
-
     // Add any previously accumulated unclaimed fees
-    let total_fees_x = position.fees_owed_x.saturating_add(fees_x);
-    let total_fees_y = position.fees_owed_y.saturating_add(fees_y);
+    total_fees_x = total_fees_x.saturating_add(position.fees_owed_x);
+    total_fees_y = total_fees_y.saturating_add(position.fees_owed_y);
 
-    // Update position checkpoints
-    position.fee_growth_inside_x = pool.fee_growth_global_x;
-    position.fee_growth_inside_y = pool.fee_growth_global_y;
+    // Reset accumulated fees
     position.fees_owed_x = 0;
     position.fees_owed_y = 0;
 
@@ -78,6 +99,7 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     let pool_bump = pool.bump;
     drop(pool);
     drop(position);
+    drop(bin_array);
 
     let signer_seeds: &[&[u8]] = &[
         b"pool",

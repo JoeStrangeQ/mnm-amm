@@ -78,6 +78,8 @@ export interface BinArray {
   bump: number;
   /** The 64 bins stored in this array. */
   bins: Bin[];
+  /** Bitmap of active bins (1 bit per bin, bit i = bins[i]). H-03 fix. */
+  activeBins: BN;
 }
 
 /**
@@ -113,10 +115,10 @@ export interface Position {
   upperBinId: number;
   /** Share of liquidity in each bin (index 0 = lowerBinId, etc.). Length 64. */
   liquidityShares: BN[];
-  /** Checkpoint: fee growth X at last update (Q64.64). */
-  feeGrowthInsideX: BN;
-  /** Checkpoint: fee growth Y at last update (Q64.64). */
-  feeGrowthInsideY: BN;
+  /** Per-bin fee growth X checkpoints (Q64.64). Length 64. H-05 fix. */
+  feeCheckpointX: BN[];
+  /** Per-bin fee growth Y checkpoints (Q64.64). Length 64. H-05 fix. */
+  feeCheckpointY: BN[];
   /** Unclaimed fees owed in token X. */
   feesOwedX: BN;
   /** Unclaimed fees owed in token Y. */

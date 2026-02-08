@@ -16,6 +16,7 @@ import {
   decodePosition,
   getTokenBalance,
   isBitmapBitSet,
+  isActiveBinSet,
   LiquidityParam,
   PoolSetup,
   UserSetup,
@@ -113,6 +114,9 @@ describe("Velocity AMM - Liquidity", () => {
       const bitIndex = binId % 896;
       expect(isBitmapBitSet(tmState.bitmap, bitIndex)).to.be.true;
 
+      // Verify active_bins bit is set (H-03 fix)
+      expect(isActiveBinSet(binArrayState.activeBins, binId)).to.be.true;
+
       // Verify tokens transferred to vault
       const vaultXBalance = await getTokenBalance(context, poolSetup.vaultX);
       const vaultYBalance = await getTokenBalance(context, poolSetup.vaultY);
@@ -193,6 +197,8 @@ describe("Velocity AMM - Liquidity", () => {
       const tmState = decodeTickMap(Buffer.from(tmAcct!.data));
       for (const id of [binId0, binId1, binId2]) {
         expect(isBitmapBitSet(tmState.bitmap, id % 896)).to.be.true;
+        // H-03: Verify active_bins bits set
+        expect(isActiveBinSet(binArrayState.activeBins, id)).to.be.true;
       }
 
       // Verify total tokens transferred
@@ -416,6 +422,9 @@ describe("Velocity AMM - Liquidity", () => {
       tmAcct = await context.banksClient.getAccount(poolSetup.tickMap);
       tmState = decodeTickMap(Buffer.from(tmAcct!.data));
       expect(isBitmapBitSet(tmState.bitmap, binId % 896)).to.be.false;
+
+      // H-03: Verify active_bins bit cleared
+      expect(isActiveBinSet(binArrayState.activeBins, binId)).to.be.false;
 
       // Verify pool totals back to zero
       const poolAcct = await context.banksClient.getAccount(poolSetup.pool);

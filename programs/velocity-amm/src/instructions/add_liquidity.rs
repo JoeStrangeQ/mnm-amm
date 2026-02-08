@@ -3,7 +3,7 @@ use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::VelocityError;
 use crate::events::LiquidityAdded;
-use crate::math::bitmap;
+use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
@@ -91,6 +91,30 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
 
         let inner_index = param.bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
+        // Validate bin is within position's fixed range (lower_bin_id is immutable after init)
+        require!(
+            param.bin_id >= position.lower_bin_id,
+            VelocityError::BinIndexOutOfRange
+        );
+        let pos_index = (param.bin_id - position.lower_bin_id) as usize;
+        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+
+        // H-05: Settle pending per-bin fees before modifying shares
+        if position.liquidity_shares[pos_index] > 0 {
+            let fees_x = fee_math::compute_fees_owed(
+                bin_array.bins[inner_index].fee_growth_x,
+                position.fee_checkpoint_x[pos_index],
+                position.liquidity_shares[pos_index],
+            );
+            let fees_y = fee_math::compute_fees_owed(
+                bin_array.bins[inner_index].fee_growth_y,
+                position.fee_checkpoint_y[pos_index],
+                position.liquidity_shares[pos_index],
+            );
+            position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
+            position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
+        }
+
         // Add liquidity to bin
         bin_array.bins[inner_index].liquidity_x = bin_array.bins[inner_index]
             .liquidity_x
@@ -101,17 +125,12 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .checked_add(param.amount_y)
             .ok_or(VelocityError::MathOverflow)?;
 
-        // Set bit in tick_map bitmap
+        // Set bit in tick_map bitmap (backwards compat)
         let bit_index = param.bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);
 
-        // Validate bin is within position's fixed range (lower_bin_id is immutable after init)
-        require!(
-            param.bin_id >= position.lower_bin_id,
-            VelocityError::BinIndexOutOfRange
-        );
-        let pos_index = (param.bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        // H-03: Set bit in bin_array.active_bins (1:1 mapping, no aliasing)
+        bitmap::set_bit_u64(&mut bin_array.active_bins, inner_index as u32);
 
         // Track upper bound (informational, doesn't affect indexing)
         if param.bin_id > position.upper_bin_id {
@@ -122,6 +141,10 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
             .checked_add(shares)
             .ok_or(VelocityError::MathOverflow)?;
+
+        // H-05: Snapshot current bin fee growth into position checkpoints
+        position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
+        position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 
         total_x = total_x.checked_add(param.amount_x).ok_or(VelocityError::MathOverflow)?;
         total_y = total_y.checked_add(param.amount_y).ok_or(VelocityError::MathOverflow)?;

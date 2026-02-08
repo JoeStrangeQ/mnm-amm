@@ -30,7 +30,7 @@ const ACCOUNT_SIZE = 165;
 export const POOL_SIZE = 8 + 376; // 384
 export const TICK_MAP_SIZE = 8 + 216; // 224
 export const BIN_ARRAY_SIZE = 8 + 3176; // 3184
-export const POSITION_SIZE = 8 + 704; // 712
+export const POSITION_SIZE = 8 + 2656; // 2664
 
 export const BINS_PER_ARRAY = 64;
 
@@ -644,6 +644,7 @@ export function buildRemoveLiquidityIx(
 export function buildClaimFeesIx(
   pool: PublicKey,
   position: PublicKey,
+  binArray: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
   userTokenX: PublicKey,
@@ -656,6 +657,7 @@ export function buildClaimFeesIx(
     keys: [
       { pubkey: pool, isSigner: false, isWritable: false },
       { pubkey: position, isSigner: false, isWritable: true },
+      { pubkey: binArray, isSigner: false, isWritable: false },
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: userTokenX, isSigner: false, isWritable: true },
@@ -786,6 +788,7 @@ export interface BinArrayState {
   index: number;
   bump: number;
   bins: BinData[];
+  activeBins: BN;
 }
 
 export function decodeBinArray(data: Buffer): BinArrayState {
@@ -806,7 +809,10 @@ export function decodeBinArray(data: Buffer): BinArrayState {
     });
   }
 
-  return { pool, index, bump, bins };
+  // active_bins u64 at offset 3112 (= 40 + 64*48)
+  const activeBins = new BN(d.subarray(3112, 3120), "le");
+
+  return { pool, index, bump, bins, activeBins };
 }
 
 export interface TickMapState {
@@ -836,8 +842,8 @@ export interface PositionState {
   lowerBinId: number;
   upperBinId: number;
   liquidityShares: BN[];
-  feeGrowthInsideX: BN;
-  feeGrowthInsideY: BN;
+  feeCheckpointX: BN[];
+  feeCheckpointY: BN[];
   feesOwedX: BN;
   feesOwedY: BN;
   bump: number;
@@ -856,11 +862,22 @@ export function decodePosition(data: Buffer): PositionState {
     liquidityShares.push(new BN(d.subarray(off, off + 8), "le"));
   }
 
-  const feeGrowthInsideX = new BN(d.subarray(584, 600), "le");
-  const feeGrowthInsideY = new BN(d.subarray(600, 616), "le");
-  const feesOwedX = new BN(d.subarray(616, 624), "le");
-  const feesOwedY = new BN(d.subarray(624, 632), "le");
-  const bump = d.readUInt8(632);
+  // Per-bin fee checkpoints: [u128; 64] at offset 584 and 1608
+  const feeCheckpointX: BN[] = [];
+  for (let i = 0; i < 64; i++) {
+    const off = 584 + i * 16;
+    feeCheckpointX.push(new BN(d.subarray(off, off + 16), "le"));
+  }
+
+  const feeCheckpointY: BN[] = [];
+  for (let i = 0; i < 64; i++) {
+    const off = 1608 + i * 16;
+    feeCheckpointY.push(new BN(d.subarray(off, off + 16), "le"));
+  }
+
+  const feesOwedX = new BN(d.subarray(2632, 2640), "le");
+  const feesOwedY = new BN(d.subarray(2640, 2648), "le");
+  const bump = d.readUInt8(2648);
 
   return {
     owner,
@@ -868,8 +885,8 @@ export function decodePosition(data: Buffer): PositionState {
     lowerBinId,
     upperBinId,
     liquidityShares,
-    feeGrowthInsideX,
-    feeGrowthInsideY,
+    feeCheckpointX,
+    feeCheckpointY,
     feesOwedX,
     feesOwedY,
     bump,
@@ -887,6 +904,13 @@ export function isBitmapBitSet(bitmap: BN[], bitIndex: number): boolean {
   const word = bitmap[wordIndex];
   const mask = new BN(1).shln(bitOffset);
   return !word.and(mask).isZero();
+}
+
+/** Check if a bit is set in a BinArray's active_bins u64 bitmap. */
+export function isActiveBinSet(activeBins: BN, bitIndex: number): boolean {
+  if (bitIndex >= 64) return false;
+  const mask = new BN(1).shln(bitIndex);
+  return !activeBins.and(mask).isZero();
 }
 
 // ============================================================================
