@@ -148,7 +148,9 @@ pub fn handler(
 
             match next_bit {
                 Some(next) => {
-                    current_bin_id = next as i32;
+                    // Reconstruct actual bin ID from bitmap position + array base
+                    let array_base = bin_array.index * BINS_PER_ARRAY as i32;
+                    current_bin_id = array_base + (next as i32);
                 }
                 None => break, // No more active bins
             }

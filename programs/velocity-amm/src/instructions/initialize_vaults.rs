@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
+use crate::errors::VelocityError;
 use crate::state::PoolState;
 
 #[derive(Accounts)]
@@ -44,6 +45,15 @@ pub struct InitializeVaults<'info> {
 
 pub fn handler(ctx: Context<InitializeVaults>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
+    // Validate mints match pool configuration (C-02 fix)
+    require!(
+        ctx.accounts.token_mint_x.key() == pool.token_mint_x,
+        VelocityError::InvalidTokenPair
+    );
+    require!(
+        ctx.accounts.token_mint_y.key() == pool.token_mint_y,
+        VelocityError::InvalidTokenPair
+    );
     pool.token_vault_x = ctx.accounts.token_vault_x.key();
     pool.token_vault_y = ctx.accounts.token_vault_y.key();
 

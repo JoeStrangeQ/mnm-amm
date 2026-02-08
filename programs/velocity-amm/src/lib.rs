@@ -85,4 +85,19 @@ pub mod velocity_amm {
     ) -> Result<()> {
         instructions::move_liquidity::handler(ctx, source_bins, dest_bins, amounts)
     }
+
+    /// Pause the pool (authority only).
+    pub fn pause_pool(ctx: Context<PausePool>) -> Result<()> {
+        instructions::admin::pause_handler(ctx)
+    }
+
+    /// Unpause the pool (authority only).
+    pub fn unpause_pool(ctx: Context<PausePool>) -> Result<()> {
+        instructions::admin::unpause_handler(ctx)
+    }
+
+    /// Claim accumulated protocol fees (authority only).
+    pub fn claim_protocol_fees(ctx: Context<ClaimProtocolFees>) -> Result<()> {
+        instructions::admin::claim_protocol_fees_handler(ctx)
+    }
 }

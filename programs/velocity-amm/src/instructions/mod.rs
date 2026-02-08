@@ -8,6 +8,7 @@ pub mod swap;
 pub mod remove_liquidity;
 pub mod claim_fees;
 pub mod move_liquidity;
+pub mod admin;
 
 pub use initialize_pool::*;
 pub use initialize_tick_map::*;
@@ -19,3 +20,4 @@ pub use swap::*;
 pub use remove_liquidity::*;
 pub use claim_fees::*;
 pub use move_liquidity::*;
+pub use admin::*;

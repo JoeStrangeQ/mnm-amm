@@ -107,12 +107,16 @@ pub fn handler(
             bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
         }
 
-        // Update position shares
+        // Update position shares — require sufficient shares
         let pos_index = (bin_id - position.lower_bin_id) as usize;
-        if pos_index < MAX_BINS_PER_POSITION {
-            position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
-                .saturating_sub(share_amount);
-        }
+        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(
+            position.liquidity_shares[pos_index] >= share_amount,
+            VelocityError::InsufficientLiquidity
+        );
+        position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
+            .checked_sub(share_amount)
+            .ok_or(VelocityError::MathOverflow)?;
 
         total_x = total_x.saturating_add(withdraw_x);
         total_y = total_y.saturating_add(withdraw_y);

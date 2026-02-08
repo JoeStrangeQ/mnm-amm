@@ -101,10 +101,14 @@ pub fn handler(
 
         // Update position shares: remove from source, add to dest
         let src_pos_idx = (src_bin_id - position.lower_bin_id) as usize;
-        if src_pos_idx < MAX_BINS_PER_POSITION {
-            position.liquidity_shares[src_pos_idx] = position.liquidity_shares[src_pos_idx]
-                .saturating_sub(amount);
-        }
+        require!(src_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(
+            position.liquidity_shares[src_pos_idx] >= amount,
+            VelocityError::InsufficientLiquidity
+        );
+        position.liquidity_shares[src_pos_idx] = position.liquidity_shares[src_pos_idx]
+            .checked_sub(amount)
+            .ok_or(VelocityError::MathOverflow)?;
 
         // Expand position bounds if needed
         if dst_bin_id < position.lower_bin_id {
@@ -115,11 +119,10 @@ pub fn handler(
         }
 
         let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
-        if dst_pos_idx < MAX_BINS_PER_POSITION {
-            position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
-                .checked_add(amount)
-                .ok_or(VelocityError::MathOverflow)?;
-        }
+        require!(dst_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
+            .checked_add(amount)
+            .ok_or(VelocityError::MathOverflow)?;
     }
 
     Ok(())

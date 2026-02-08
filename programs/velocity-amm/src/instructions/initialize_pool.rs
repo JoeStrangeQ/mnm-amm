@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_spl::token::Mint;
 
 use crate::errors::VelocityError;
 use crate::state::PoolState;
@@ -15,10 +16,8 @@ pub struct InitializePool<'info> {
     )]
     pub pool: AccountLoader<'info, PoolState>,
 
-    /// CHECK: Validated as mint in handler
-    pub token_mint_x: UncheckedAccount<'info>,
-    /// CHECK: Validated as mint in handler
-    pub token_mint_y: UncheckedAccount<'info>,
+    pub token_mint_x: Box<Account<'info, Mint>>,
+    pub token_mint_y: Box<Account<'info, Mint>>,
 
     #[account(mut)]
     pub authority: Signer<'info>,
@@ -36,6 +35,10 @@ pub fn handler(
     require!(bin_step >= 1 && bin_step <= 500, VelocityError::InvalidBinStep);
     require!(protocol_fee_bps < 1000, VelocityError::ExcessiveFee);
     require!(lp_fee_bps < 1000, VelocityError::ExcessiveFee);
+    require!(
+        ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
+        VelocityError::InvalidTokenPair
+    );
 
     let mut pool = ctx.accounts.pool.load_init()?;
     pool.authority = ctx.accounts.authority.key();

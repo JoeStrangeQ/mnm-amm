@@ -6,6 +6,7 @@ use crate::state::{PoolState, Position};
 
 #[derive(Accounts)]
 pub struct ClaimFees<'info> {
+    #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
     #[account(
@@ -38,7 +39,7 @@ pub struct ClaimFees<'info> {
 }
 
 pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
-    let pool = ctx.accounts.pool.load()?;
+    let mut pool = ctx.accounts.pool.load_mut()?;
     let mut position = ctx.accounts.position.load_mut()?;
 
     // Compute total position liquidity for fee calculation
