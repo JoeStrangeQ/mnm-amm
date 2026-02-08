@@ -79,3 +79,13 @@ pub struct PoolPausedEvent {
     pub authority: Pubkey,
     pub paused: bool,
 }
+
+#[event]
+pub struct ShiftConfigured {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+    pub shift_enabled: u8,
+    pub shift_default_mode: u8,
+    pub max_shift_bins: u8,
+    pub shift_cooldown_slots: u64,
+}

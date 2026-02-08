@@ -258,6 +258,20 @@ function buildIdl(): Idl {
         args: [],
       },
       {
+        name: "configure_shift",
+        discriminator: ixDisc("configure_shift"),
+        accounts: [
+          { name: "pool", writable: true },
+          { name: "authority", signer: true },
+        ],
+        args: [
+          { name: "shift_enabled", type: "u8" },
+          { name: "shift_default_mode", type: "u8" },
+          { name: "max_shift_bins", type: "u8" },
+          { name: "shift_cooldown_slots", type: "u64" },
+        ],
+      },
+      {
         name: "claim_protocol_fees",
         discriminator: ixDisc("claim_protocol_fees"),
         accounts: [
@@ -521,6 +535,32 @@ function buildIdl(): Idl {
           ],
         },
       },
+      {
+        name: "ShiftModeChanged",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "old_mode", type: "u8" },
+            { name: "new_mode", type: "u8" },
+          ],
+        },
+      },
+      {
+        name: "ShiftConfigured",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "authority", type: "pubkey" },
+            { name: "shift_enabled", type: "u8" },
+            { name: "shift_default_mode", type: "u8" },
+            { name: "max_shift_bins", type: "u8" },
+            { name: "shift_cooldown_slots", type: "u64" },
+          ],
+        },
+      },
     ],
     errors: [
       { code: 6000, name: "InvalidBinStep", msg: "Bin step must be between 1 and 500" },
@@ -584,6 +624,10 @@ function buildIdl(): Idl {
       {
         name: "ShiftModeChanged",
         discriminator: eventDisc("ShiftModeChanged"),
+      },
+      {
+        name: "ShiftConfigured",
+        discriminator: eventDisc("ShiftConfigured"),
       },
     ],
   } as unknown as Idl;

@@ -111,4 +111,21 @@ pub mod velocity_amm {
     pub fn set_shift_mode(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
         instructions::set_shift_mode::handler(ctx, mode)
     }
+
+    /// Configure bin shifting parameters for a pool (authority only).
+    pub fn configure_shift(
+        ctx: Context<ConfigureShift>,
+        shift_enabled: u8,
+        shift_default_mode: u8,
+        max_shift_bins: u8,
+        shift_cooldown_slots: u64,
+    ) -> Result<()> {
+        instructions::admin::configure_shift_handler(
+            ctx,
+            shift_enabled,
+            shift_default_mode,
+            max_shift_bins,
+            shift_cooldown_slots,
+        )
+    }
 }

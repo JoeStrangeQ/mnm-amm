@@ -629,6 +629,32 @@ export class VelocityClient {
   // ---------------------------------------------------------------------------
 
   /**
+   * Configure bin shifting parameters for a pool (authority only).
+   *
+   * @param pool - Pool public key
+   * @param shiftEnabled - 0=disabled, 1=enabled
+   * @param shiftDefaultMode - Default shift mode (0=static, 1=right, 2=left, 3=both)
+   * @param maxShiftBins - Max bins shifted per bin crossing
+   * @param shiftCooldownSlots - Min slots between shifts (0=no cooldown)
+   * @returns Transaction signature
+   */
+  async configureShift(
+    pool: PublicKey,
+    shiftEnabled: number,
+    shiftDefaultMode: number,
+    maxShiftBins: number,
+    shiftCooldownSlots: BN
+  ): Promise<string> {
+    return this.program.methods
+      .configureShift(shiftEnabled, shiftDefaultMode, maxShiftBins, shiftCooldownSlots)
+      .accounts({
+        pool,
+        authority: this.provider.wallet.publicKey,
+      })
+      .rpc();
+  }
+
+  /**
    * Pause the pool (authority only). Blocks swaps, adds, and moves.
    *
    * @param pool - Pool public key

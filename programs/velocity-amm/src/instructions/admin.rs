@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::events::{PoolPausedEvent, ProtocolFeesClaimed};
+use crate::errors::VelocityError;
+use crate::events::{PoolPausedEvent, ProtocolFeesClaimed, ShiftConfigured};
 use crate::state::PoolState;
 
 #[derive(Accounts)]
@@ -64,6 +65,44 @@ pub struct ClaimProtocolFees<'info> {
     pub authority: Signer<'info>,
 
     pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct ConfigureShift<'info> {
+    #[account(mut)]
+    pub pool: AccountLoader<'info, PoolState>,
+
+    #[account(constraint = authority.key() == pool.load()?.authority)]
+    pub authority: Signer<'info>,
+}
+
+pub fn configure_shift_handler(
+    ctx: Context<ConfigureShift>,
+    shift_enabled: u8,
+    shift_default_mode: u8,
+    max_shift_bins: u8,
+    shift_cooldown_slots: u64,
+) -> Result<()> {
+    require!(shift_enabled <= 1, VelocityError::InvalidShiftMode);
+    require!(shift_default_mode <= 3, VelocityError::InvalidShiftMode);
+
+    let mut pool = ctx.accounts.pool.load_mut()?;
+    pool.shift_enabled = shift_enabled;
+    pool.shift_default_mode = shift_default_mode;
+    pool.max_shift_bins = max_shift_bins;
+    pool.shift_cooldown_slots = shift_cooldown_slots;
+    drop(pool);
+
+    emit!(ShiftConfigured {
+        pool: ctx.accounts.pool.key(),
+        authority: ctx.accounts.authority.key(),
+        shift_enabled,
+        shift_default_mode,
+        max_shift_bins,
+        shift_cooldown_slots,
+    });
+
+    Ok(())
 }
 
 pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()> {
