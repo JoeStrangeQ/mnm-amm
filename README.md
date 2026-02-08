@@ -61,9 +61,10 @@ Pool setup is a 5-step process, followed by core AMM operations:
 | `pause_pool` | Emergency pause (authority only) | < 10,000 |
 | `unpause_pool` | Resume pool operations (authority only) | < 10,000 |
 | `claim_protocol_fees` | Withdraw accumulated protocol fees (authority only) | < 30,000 |
+| `configure_shift` | Enable/configure bin shifting parameters (authority only) | < 10,000 |
 | `close_position` | Close empty position and reclaim rent | < 15,000 |
 
-15 instructions total. CU targets are enforced through zero-copy accounts, fixed-size arrays, no heap allocation in hot paths, and bitmap-based O(1) bin traversal.
+16 instructions total. CU targets are enforced through zero-copy accounts, fixed-size arrays, no heap allocation in hot paths, and bitmap-based O(1) bin traversal.
 
 ## On-Chain Dynamic Bin Shifting
 
@@ -123,7 +124,10 @@ await client.addLiquidity(pool, 0, [
 // Swap X for Y
 await client.swap(pool, 0, new BN(100_000), new BN(0), true, userIn, userOut);
 
-// Enable dynamic shifting — liquidity auto-follows price on swaps
+// Enable shifting on the pool (authority only)
+await client.configureShift(pool, 1, 3, 4, new BN(0)); // enabled, both, max 4 bins, no cooldown
+
+// Opt position into dynamic shifting — liquidity auto-follows price on swaps
 await client.setShiftMode(pool, 0, 3); // 3 = both directions
 
 // Manual repositioning (still available)
@@ -191,7 +195,7 @@ anchor deploy --provider.cluster mainnet
 ```
 velocity-amm/
   programs/velocity-amm/src/
-    lib.rs                    # Program entrypoint, 15 instructions
+    lib.rs                    # Program entrypoint, 16 instructions
     errors.rs                 # Error codes (VelocityError enum)
     state/
       pool.rs                 # PoolState (376 bytes, zero-copy, shift config)
@@ -214,10 +218,10 @@ velocity-amm/
       claim_fees.rs           # Collect trading fees
       move_liquidity.rs       # Manual bin shifting (with shift tracking)
       set_shift_mode.rs       # Set position shift mode (static/right/left/both)
-      admin.rs                # pause/unpause + claim protocol fees
+      admin.rs                # pause/unpause + claim protocol fees + configure_shift
       close_position.rs       # Close empty position, reclaim rent
   sdk/src/                    # TypeScript SDK (7 modules)
-    client.ts                 # VelocityClient class (incl. setShiftMode)
+    client.ts                 # VelocityClient class (incl. setShiftMode, configureShift)
     idl.ts                    # Inline IDL definition
     pda.ts                    # PDA derivation helpers
     math.ts                   # Q64.64 math in BN.js
