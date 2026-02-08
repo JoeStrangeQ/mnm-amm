@@ -123,6 +123,34 @@ pub fn handler(
         let move_x = ((bin_array.bins[src_inner].liquidity_x as u128 * amount as u128) / src_total as u128) as u64;
         let move_y = ((bin_array.bins[src_inner].liquidity_y as u128 * amount as u128) / src_total as u128) as u64;
 
+        // Calculate proportional shift liquidity to move (before modifying source bin liquidity)
+        let shift_move_x = if bin_array.bins[src_inner].liquidity_x > 0 {
+            (move_x as u128)
+                .checked_mul(bin_array.bins[src_inner].shift_liquidity_x as u128)
+                .unwrap_or(0)
+                .checked_div(bin_array.bins[src_inner].liquidity_x as u128)
+                .unwrap_or(0) as u64
+        } else {
+            0
+        };
+        let shift_move_y = if bin_array.bins[src_inner].liquidity_y > 0 {
+            (move_y as u128)
+                .checked_mul(bin_array.bins[src_inner].shift_liquidity_y as u128)
+                .unwrap_or(0)
+                .checked_div(bin_array.bins[src_inner].liquidity_y as u128)
+                .unwrap_or(0) as u64
+        } else {
+            0
+        };
+
+        // Remove shift liquidity from source bin
+        bin_array.bins[src_inner].shift_liquidity_x = bin_array.bins[src_inner]
+            .shift_liquidity_x
+            .saturating_sub(shift_move_x);
+        bin_array.bins[src_inner].shift_liquidity_y = bin_array.bins[src_inner]
+            .shift_liquidity_y
+            .saturating_sub(shift_move_y);
+
         // Remove from source bin
         bin_array.bins[src_inner].liquidity_x = bin_array.bins[src_inner].liquidity_x.saturating_sub(move_x);
         bin_array.bins[src_inner].liquidity_y = bin_array.bins[src_inner].liquidity_y.saturating_sub(move_y);
@@ -144,6 +172,14 @@ pub fn handler(
             .liquidity_y
             .checked_add(move_y)
             .ok_or(VelocityError::MathOverflow)?;
+
+        // Add shift liquidity to destination bin
+        bin_array.bins[dst_inner].shift_liquidity_x = bin_array.bins[dst_inner]
+            .shift_liquidity_x
+            .saturating_add(shift_move_x);
+        bin_array.bins[dst_inner].shift_liquidity_y = bin_array.bins[dst_inner]
+            .shift_liquidity_y
+            .saturating_add(shift_move_y);
 
         // Set destination bits
         let dst_bit_index = dst_bin_id.rem_euclid(896) as u32;

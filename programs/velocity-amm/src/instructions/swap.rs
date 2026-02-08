@@ -164,6 +164,52 @@ pub fn handler(
 
             match next_inner {
                 Some(next) => {
+                    let new_inner_index = next as usize;
+                    let old_inner_index = inner_idx as usize;
+
+                    // Inline bin shifting: move shift liquidity from exhausted bin to next bin
+                    if pool.shift_enabled != 0 {
+                        let sx = bin_array.bins[old_inner_index].shift_liquidity_x;
+                        let sy = bin_array.bins[old_inner_index].shift_liquidity_y;
+
+                        if sx > 0 || sy > 0 {
+                            let should_shift = match pool.shift_default_mode {
+                                1 => swap_x_to_y,   // right: shift when price goes up (X->Y)
+                                2 => !swap_x_to_y,  // left: shift when price goes down (Y->X)
+                                3 => true,           // both: always shift
+                                _ => false,          // static: never
+                            };
+
+                            if should_shift {
+                                // Remove shift liquidity from exhausted bin
+                                bin_array.bins[old_inner_index].shift_liquidity_x = 0;
+                                bin_array.bins[old_inner_index].shift_liquidity_y = 0;
+                                bin_array.bins[old_inner_index].liquidity_x =
+                                    bin_array.bins[old_inner_index].liquidity_x.saturating_sub(sx);
+                                bin_array.bins[old_inner_index].liquidity_y =
+                                    bin_array.bins[old_inner_index].liquidity_y.saturating_sub(sy);
+
+                                // Add shift liquidity to destination (next active) bin
+                                bin_array.bins[new_inner_index].shift_liquidity_x =
+                                    bin_array.bins[new_inner_index].shift_liquidity_x.saturating_add(sx);
+                                bin_array.bins[new_inner_index].shift_liquidity_y =
+                                    bin_array.bins[new_inner_index].shift_liquidity_y.saturating_add(sy);
+                                bin_array.bins[new_inner_index].liquidity_x =
+                                    bin_array.bins[new_inner_index].liquidity_x.saturating_add(sx);
+                                bin_array.bins[new_inner_index].liquidity_y =
+                                    bin_array.bins[new_inner_index].liquidity_y.saturating_add(sy);
+
+                                // Update active_bins bitmap
+                                if bin_array.bins[old_inner_index].liquidity_x == 0
+                                    && bin_array.bins[old_inner_index].liquidity_y == 0
+                                {
+                                    bin_array.active_bins &= !(1u64 << old_inner_index);
+                                }
+                                bin_array.active_bins |= 1u64 << new_inner_index;
+                            }
+                        }
+                    }
+
                     // Reconstruct actual bin ID from inner index + array base
                     let array_base = bin_array.index * BINS_PER_ARRAY as i32;
                     current_bin_id = array_base + (next as i32);

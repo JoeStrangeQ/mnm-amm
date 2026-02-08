@@ -27,13 +27,13 @@ export const DISCRIMINATOR_LEN = 8;
 export const POOL_STATE_SIZE = 376;
 
 /** On-chain BinArray struct size (excluding discriminator). */
-export const BIN_ARRAY_SIZE = 3176;
+export const BIN_ARRAY_SIZE = 4200;
 
 /** On-chain TickMap struct size (excluding discriminator). */
 export const TICK_MAP_ACCOUNT_SIZE = 216;
 
 /** On-chain Position struct size (excluding discriminator). */
-export const POSITION_SIZE = 704;
+export const POSITION_SIZE = 2656;
 
 /** Single Bin struct size in bytes. */
-export const BIN_SIZE = 48;
+export const BIN_SIZE = 64;

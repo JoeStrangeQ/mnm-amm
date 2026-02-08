@@ -2,6 +2,21 @@ import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 
 /**
+ * Shift mode for a position's liquidity.
+ * Controls whether liquidity automatically follows the price during bin crossings.
+ */
+export enum ShiftMode {
+  /** Liquidity stays in place (default). */
+  Static = 0,
+  /** Liquidity shifts right (follows price increases, X->Y swaps). */
+  Right = 1,
+  /** Liquidity shifts left (follows price decreases, Y->X swaps). */
+  Left = 2,
+  /** Liquidity shifts in both directions. */
+  Both = 3,
+}
+
+/**
  * On-chain PoolState account data (376 bytes, zero-copy repr(C)).
  *
  * The pool is the central account for a Velocity AMM trading pair.
@@ -43,10 +58,18 @@ export interface PoolState {
   isPaused: boolean;
   /** PDA bump seed. */
   bump: number;
+  /** Whether on-chain bin shifting is enabled (0=disabled, 1=enabled). */
+  shiftEnabled: number;
+  /** Default shift mode for new positions. */
+  shiftDefaultMode: number;
+  /** Maximum bins shifted per bin crossing during swap. */
+  maxShiftBins: number;
+  /** Minimum slots between shift operations (0=no cooldown). */
+  shiftCooldownSlots: BN;
 }
 
 /**
- * A single bin storing liquidity and per-unit fee accumulators (48 bytes).
+ * A single bin storing liquidity and per-unit fee accumulators (64 bytes).
  *
  * Each bin represents a discrete price point in the AMM. Liquidity deposited
  * into a bin earns fees proportional to swap volume that crosses through it.
@@ -60,10 +83,14 @@ export interface Bin {
   feeGrowthX: BN;
   /** Fee growth per unit liquidity for token Y (Q64.64). */
   feeGrowthY: BN;
+  /** Token X liquidity that shifts with price (subset of liquidityX). */
+  shiftLiquidityX: BN;
+  /** Token Y liquidity that shifts with price (subset of liquidityY). */
+  shiftLiquidityY: BN;
 }
 
 /**
- * On-chain BinArray account data (3176 bytes, zero-copy repr(C)).
+ * On-chain BinArray account data (4200 bytes, zero-copy repr(C)).
  *
  * Stores a contiguous range of 64 bins. A bin at global bin_id maps to:
  *   arrayIndex = Math.floor(bin_id / 64)  (using Euclidean division for negatives)
@@ -125,6 +152,8 @@ export interface Position {
   feesOwedY: BN;
   /** PDA bump seed. */
   bump: number;
+  /** Shift mode: 0=static, 1=right, 2=left, 3=both. */
+  shiftMode: number;
 }
 
 /**

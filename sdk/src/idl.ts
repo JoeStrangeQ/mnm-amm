@@ -227,6 +227,19 @@ function buildIdl(): Idl {
         args: [],
       },
       {
+        name: "set_shift_mode",
+        discriminator: ixDisc("set_shift_mode"),
+        accounts: [
+          { name: "pool" },
+          { name: "position", writable: true },
+          { name: "bin_array", writable: true },
+          { name: "owner", signer: true },
+        ],
+        args: [
+          { name: "mode", type: "u8" },
+        ],
+      },
+      {
         name: "pause_pool",
         discriminator: ixDisc("pause_pool"),
         accounts: [
@@ -302,7 +315,12 @@ function buildIdl(): Idl {
             { name: "is_paused", type: "u8" },
             { name: "bump", type: "u8" },
             { name: "padding2", type: { array: ["u8", 6] as [string, number] } },
-            { name: "reserved", type: { array: ["u8", 128] as [string, number] } },
+            { name: "shift_enabled", type: "u8" },
+            { name: "shift_default_mode", type: "u8" },
+            { name: "max_shift_bins", type: "u8" },
+            { name: "shift_padding", type: { array: ["u8", 5] as [string, number] } },
+            { name: "shift_cooldown_slots", type: "u64" },
+            { name: "reserved", type: { array: ["u8", 112] as [string, number] } },
           ],
         },
       },
@@ -315,6 +333,8 @@ function buildIdl(): Idl {
             { name: "liquidity_y", type: "u64" },
             { name: "fee_growth_x", type: "u128" },
             { name: "fee_growth_y", type: "u128" },
+            { name: "shift_liquidity_x", type: "u64" },
+            { name: "shift_liquidity_y", type: "u64" },
           ],
         },
       },
@@ -369,7 +389,8 @@ function buildIdl(): Idl {
             { name: "fees_owed_x", type: "u64" },
             { name: "fees_owed_y", type: "u64" },
             { name: "bump", type: "u8" },
-            { name: "padding", type: { array: ["u8", 7] as [string, number] } },
+            { name: "shift_mode", type: "u8" },
+            { name: "padding", type: { array: ["u8", 6] as [string, number] } },
           ],
         },
       },
@@ -519,6 +540,9 @@ function buildIdl(): Idl {
       { code: 6014, name: "InvalidTokenPair", msg: "Invalid token pair" },
       { code: 6015, name: "ActiveBinIdOutOfRange", msg: "Active bin ID out of range" },
       { code: 6016, name: "PositionNotEmpty", msg: "Position still has liquidity or unclaimed fees" },
+      { code: 6017, name: "InvalidShiftMode", msg: "Invalid shift mode (must be 0-3)" },
+      { code: 6018, name: "ShiftNotEnabled", msg: "Bin shifting is not enabled on this pool" },
+      { code: 6019, name: "InvalidBinArray", msg: "Bin array does not cover this position's range" },
     ],
     events: [
       {
@@ -556,6 +580,10 @@ function buildIdl(): Idl {
       {
         name: "PoolPausedEvent",
         discriminator: eventDisc("PoolPausedEvent"),
+      },
+      {
+        name: "ShiftModeChanged",
+        discriminator: eventDisc("ShiftModeChanged"),
       },
     ],
   } as unknown as Idl;

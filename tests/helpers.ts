@@ -29,7 +29,7 @@ const ACCOUNT_SIZE = 165;
 // Anchor account sizes (with 8-byte discriminator)
 export const POOL_SIZE = 8 + 376; // 384
 export const TICK_MAP_SIZE = 8 + 216; // 224
-export const BIN_ARRAY_SIZE = 8 + 3176; // 3184
+export const BIN_ARRAY_SIZE = 8 + 4200; // 4208
 export const POSITION_SIZE = 8 + 2656; // 2664
 
 export const BINS_PER_ARRAY = 64;
@@ -727,6 +727,65 @@ export function buildMoveLiquidityIx(
   });
 }
 
+export function buildSetShiftModeIx(
+  pool: PublicKey,
+  position: PublicKey,
+  binArray: PublicKey,
+  owner: PublicKey,
+  mode: number
+): TransactionInstruction {
+  const disc = getInstructionDiscriminator("set_shift_mode");
+  const data = Buffer.alloc(8 + 1);
+  disc.copy(data, 0);
+  data.writeUInt8(mode, 8);
+
+  return new TransactionInstruction({
+    keys: [
+      { pubkey: pool, isSigner: false, isWritable: false },
+      { pubkey: position, isSigner: false, isWritable: true },
+      { pubkey: binArray, isSigner: false, isWritable: true },
+      { pubkey: owner, isSigner: true, isWritable: false },
+    ],
+    programId: PROGRAM_ID,
+    data,
+  });
+}
+
+// ============================================================================
+// Pool shift config patcher (directly writes shift fields into pool account)
+// ============================================================================
+
+export async function enablePoolShift(
+  context: ProgramTestContext,
+  pool: PublicKey,
+  shiftEnabled: number = 1,
+  shiftDefaultMode: number = 3,
+  maxShiftBins: number = 4,
+  shiftCooldownSlots: bigint = BigInt(0)
+): Promise<void> {
+  const acct = await context.banksClient.getAccount(pool);
+  if (!acct) throw new Error("Pool account not found");
+  const data = Buffer.from(acct.data);
+
+  // Shift fields are at offsets (after 8-byte discriminator):
+  // shift_enabled at disc(8) + 248 = 256
+  // shift_default_mode at disc(8) + 249 = 257
+  // max_shift_bins at disc(8) + 250 = 258
+  // _shift_padding at disc(8) + 251..255
+  // shift_cooldown_slots at disc(8) + 256 = 264
+  data.writeUInt8(shiftEnabled, 8 + 248);
+  data.writeUInt8(shiftDefaultMode, 8 + 249);
+  data.writeUInt8(maxShiftBins, 8 + 250);
+  data.writeBigUInt64LE(shiftCooldownSlots, 8 + 256);
+
+  context.setAccount(pool, {
+    lamports: acct.lamports,
+    data,
+    owner: acct.owner,
+    executable: false,
+  } as any);
+}
+
 // ============================================================================
 // Account state decoders
 // ============================================================================
@@ -749,6 +808,10 @@ export interface PoolState {
   protocolFeesY: BN;
   isPaused: number;
   bump: number;
+  shiftEnabled: number;
+  shiftDefaultMode: number;
+  maxShiftBins: number;
+  shiftCooldownSlots: BN;
 }
 
 export function decodePoolState(data: Buffer): PoolState {
@@ -773,6 +836,12 @@ export function decodePoolState(data: Buffer): PoolState {
     protocolFeesY: new BN(d.subarray(232, 240), "le"),
     isPaused: d.readUInt8(240),
     bump: d.readUInt8(241),
+    // skip 6 bytes _padding2 at 242-247
+    shiftEnabled: d.readUInt8(248),
+    shiftDefaultMode: d.readUInt8(249),
+    maxShiftBins: d.readUInt8(250),
+    // skip 5 bytes _shift_padding at 251-255
+    shiftCooldownSlots: new BN(d.subarray(256, 264), "le"),
   };
 }
 
@@ -781,6 +850,8 @@ export interface BinData {
   liquidityY: BN;
   feeGrowthX: BN;
   feeGrowthY: BN;
+  shiftLiquidityX: BN;
+  shiftLiquidityY: BN;
 }
 
 export interface BinArrayState {
@@ -800,17 +871,19 @@ export function decodeBinArray(data: Buffer): BinArrayState {
   const bins: BinData[] = [];
   const binsOffset = 40; // after pool(32) + index(4) + bump(1) + padding(3)
   for (let i = 0; i < 64; i++) {
-    const off = binsOffset + i * 48;
+    const off = binsOffset + i * 64; // Bin is now 64 bytes
     bins.push({
       liquidityX: new BN(d.subarray(off, off + 8), "le"),
       liquidityY: new BN(d.subarray(off + 8, off + 16), "le"),
       feeGrowthX: new BN(d.subarray(off + 16, off + 32), "le"),
       feeGrowthY: new BN(d.subarray(off + 32, off + 48), "le"),
+      shiftLiquidityX: new BN(d.subarray(off + 48, off + 56), "le"),
+      shiftLiquidityY: new BN(d.subarray(off + 56, off + 64), "le"),
     });
   }
 
-  // active_bins u64 at offset 3112 (= 40 + 64*48)
-  const activeBins = new BN(d.subarray(3112, 3120), "le");
+  // active_bins u64 at offset 4136 (= 40 + 64*64)
+  const activeBins = new BN(d.subarray(4136, 4144), "le");
 
   return { pool, index, bump, bins, activeBins };
 }
@@ -847,6 +920,7 @@ export interface PositionState {
   feesOwedX: BN;
   feesOwedY: BN;
   bump: number;
+  shiftMode: number;
 }
 
 export function decodePosition(data: Buffer): PositionState {
@@ -878,6 +952,7 @@ export function decodePosition(data: Buffer): PositionState {
   const feesOwedX = new BN(d.subarray(2632, 2640), "le");
   const feesOwedY = new BN(d.subarray(2640, 2648), "le");
   const bump = d.readUInt8(2648);
+  const shiftMode = d.readUInt8(2649);
 
   return {
     owner,
@@ -890,6 +965,7 @@ export function decodePosition(data: Buffer): PositionState {
     feesOwedX,
     feesOwedY,
     bump,
+    shiftMode,
   };
 }
 

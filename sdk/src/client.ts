@@ -550,6 +550,46 @@ export class VelocityClient {
   }
 
   // ---------------------------------------------------------------------------
+  // Shift Mode
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Set or change the shift mode for a position.
+   *
+   * Controls whether the position's liquidity automatically follows the price
+   * during bin crossings in swaps.
+   *
+   * @param pool - Pool public key
+   * @param positionLowerBinId - Lower bin ID of the position PDA
+   * @param mode - Shift mode: 0=static, 1=right, 2=left, 3=both
+   * @returns Transaction signature
+   */
+  async setShiftMode(
+    pool: PublicKey,
+    positionLowerBinId: number,
+    mode: number
+  ): Promise<string> {
+    const [position] = getPositionAddress(
+      pool,
+      this.provider.wallet.publicKey,
+      positionLowerBinId,
+      this.programId
+    );
+    const binArrayIndex = binIdToBinArrayIndex(positionLowerBinId);
+    const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
+
+    return this.program.methods
+      .setShiftMode(mode)
+      .accounts({
+        pool,
+        position,
+        binArray,
+        owner: this.provider.wallet.publicKey,
+      })
+      .rpc();
+  }
+
+  // ---------------------------------------------------------------------------
   // Position Management
   // ---------------------------------------------------------------------------
 
@@ -849,6 +889,10 @@ function deserializePoolState(raw: any): PoolState {
     protocolFeesY: raw.protocolFeesY as BN,
     isPaused: raw.isPaused !== 0,
     bump: raw.bump as number,
+    shiftEnabled: raw.shiftEnabled as number,
+    shiftDefaultMode: raw.shiftDefaultMode as number,
+    maxShiftBins: raw.maxShiftBins as number,
+    shiftCooldownSlots: raw.shiftCooldownSlots as BN,
   };
 }
 
@@ -861,6 +905,8 @@ function deserializeBin(raw: any): Bin {
     liquidityY: raw.liquidityY as BN,
     feeGrowthX: raw.feeGrowthX as BN,
     feeGrowthY: raw.feeGrowthY as BN,
+    shiftLiquidityX: raw.shiftLiquidityX as BN,
+    shiftLiquidityY: raw.shiftLiquidityY as BN,
   };
 }
 
@@ -904,5 +950,6 @@ function deserializePosition(raw: any): Position {
     feesOwedX: raw.feesOwedX as BN,
     feesOwedY: raw.feesOwedY as BN,
     bump: raw.bump as number,
+    shiftMode: raw.shiftMode as number,
   };
 }

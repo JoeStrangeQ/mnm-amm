@@ -30,8 +30,10 @@ pub struct Position {
     pub fees_owed_y: u64,
     /// PDA bump seed
     pub bump: u8,
+    /// Shift mode: 0=static (no shift), 1=right, 2=left, 3=both
+    pub shift_mode: u8,
     /// Alignment padding to 8-byte boundary
-    pub _padding: [u8; 7],
+    pub _padding: [u8; 6],
 }
 // Layout verification:
 //   Offset    0: owner              (32 bytes) Pubkey
@@ -44,5 +46,6 @@ pub struct Position {
 //   Offset 2632: fees_owed_x        (8 bytes)  u64
 //   Offset 2640: fees_owed_y        (8 bytes)  u64
 //   Offset 2648: bump               (1 byte)   u8
-//   Offset 2649: _padding           (7 bytes)  -> brings to 2656 (8-aligned)
-//   Total: 2656 bytes
+//   Offset 2649: shift_mode         (1 byte)   u8  (0=static, 1=right, 2=left, 3=both)
+//   Offset 2650: _padding           (6 bytes)  -> brings to 2656 (8-aligned)
+//   Total: 2656 bytes (unchanged)

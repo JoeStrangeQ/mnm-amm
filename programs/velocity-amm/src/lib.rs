@@ -106,4 +106,9 @@ pub mod velocity_amm {
     pub fn close_position(ctx: Context<ClosePosition>) -> Result<()> {
         instructions::close_position::handler(ctx)
     }
+
+    /// Set or change the shift mode for a position (0=static, 1=right, 2=left, 3=both).
+    pub fn set_shift_mode(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
+        instructions::set_shift_mode::handler(ctx, mode)
+    }
 }

@@ -35,6 +35,7 @@ export type {
   LiquidityParam,
   SwapResult,
 } from "./types";
+export { ShiftMode } from "./types";
 
 // PDA derivation
 export {

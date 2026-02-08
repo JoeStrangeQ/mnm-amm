@@ -125,6 +125,16 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .checked_add(param.amount_y)
             .ok_or(VelocityError::MathOverflow)?;
 
+        // Track shift liquidity for dynamic bin shifting positions
+        if position.shift_mode != 0 {
+            bin_array.bins[inner_index].shift_liquidity_x = bin_array.bins[inner_index]
+                .shift_liquidity_x
+                .saturating_add(param.amount_x);
+            bin_array.bins[inner_index].shift_liquidity_y = bin_array.bins[inner_index]
+                .shift_liquidity_y
+                .saturating_add(param.amount_y);
+        }
+
         // Set bit in tick_map bitmap (backwards compat)
         let bit_index = param.bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);

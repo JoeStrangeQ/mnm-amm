@@ -121,6 +121,24 @@ pub fn handler(
             0
         };
 
+        // Remove proportional shift liquidity (must be calculated before reducing bin liquidity)
+        if bin.liquidity_x > 0 {
+            let shift_remove_x = (withdraw_x as u128)
+                .checked_mul(bin.shift_liquidity_x as u128)
+                .unwrap_or(0)
+                .checked_div(bin.liquidity_x as u128)
+                .unwrap_or(0) as u64;
+            bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_sub(shift_remove_x);
+        }
+        if bin.liquidity_y > 0 {
+            let shift_remove_y = (withdraw_y as u128)
+                .checked_mul(bin.shift_liquidity_y as u128)
+                .unwrap_or(0)
+                .checked_div(bin.liquidity_y as u128)
+                .unwrap_or(0) as u64;
+            bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_sub(shift_remove_y);
+        }
+
         // Reduce bin liquidity
         bin.liquidity_x = bin.liquidity_x.saturating_sub(withdraw_x);
         bin.liquidity_y = bin.liquidity_y.saturating_sub(withdraw_y);

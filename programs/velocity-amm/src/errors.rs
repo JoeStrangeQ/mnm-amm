@@ -36,4 +36,10 @@ pub enum VelocityError {
     ActiveBinIdOutOfRange,
     #[msg("Position still has liquidity or unclaimed fees")]
     PositionNotEmpty,
+    #[msg("Invalid shift mode (must be 0-3)")]
+    InvalidShiftMode,
+    #[msg("Bin shifting is not enabled on this pool")]
+    ShiftNotEnabled,
+    #[msg("Bin array does not cover this position's range")]
+    InvalidBinArray,
 }

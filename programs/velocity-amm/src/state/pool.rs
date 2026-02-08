@@ -41,8 +41,18 @@ pub struct PoolState {
     pub bump: u8,
     /// Alignment padding to 8-byte boundary
     pub _padding2: [u8; 6],
+    /// Whether on-chain bin shifting is enabled for this pool (0=disabled, 1=enabled)
+    pub shift_enabled: u8,
+    /// Default shift mode for new positions (0=static, 1=right, 2=left, 3=both)
+    pub shift_default_mode: u8,
+    /// Maximum number of bins shifted per bin crossing during swap (default: 4)
+    pub max_shift_bins: u8,
+    /// Padding for shift config alignment
+    pub _shift_padding: [u8; 5],
+    /// Minimum slots between shift operations (0=no cooldown)
+    pub shift_cooldown_slots: u64,
     /// Reserved for future use
-    pub _reserved: [u8; 128],
+    pub _reserved: [u8; 112],
 }
 // Layout verification (repr(C), all fields 8-byte aligned):
 //   Offset   0: authority        (32 bytes)  -> Pubkey align=1
@@ -64,5 +74,10 @@ pub struct PoolState {
 //   Offset 240: is_paused        (1 byte)    u8
 //   Offset 241: bump             (1 byte)    u8
 //   Offset 242: _padding2        (6 bytes)   -> brings to 248 (8-aligned)
-//   Offset 248: _reserved        (128 bytes)
-//   Total: 376 bytes
+//   Offset 248: shift_enabled    (1 byte)    u8
+//   Offset 249: shift_default_mode (1 byte)  u8
+//   Offset 250: max_shift_bins   (1 byte)    u8
+//   Offset 251: _shift_padding   (5 bytes)   -> brings to 256 (8-aligned)
+//   Offset 256: shift_cooldown_slots (8 bytes) u64
+//   Offset 264: _reserved        (112 bytes)
+//   Total: 376 bytes (unchanged)
