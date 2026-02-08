@@ -268,12 +268,15 @@ function computeShift(
 async function main() {
   const config = parseArgs();
 
-  // Load wallet
-  const keypairPath = path.join(
-    process.env.HOME || "~",
-    ".config/solana/id.json"
-  );
-  const secretKey = JSON.parse(fs.readFileSync(keypairPath, "utf-8"));
+  // Load wallet — from WALLET_KEYPAIR env var (JSON array) or local file
+  const secretKey = process.env.WALLET_KEYPAIR
+    ? JSON.parse(process.env.WALLET_KEYPAIR)
+    : JSON.parse(
+        fs.readFileSync(
+          path.join(process.env.HOME || "~", ".config/solana/id.json"),
+          "utf-8"
+        )
+      );
   const wallet = Keypair.fromSecretKey(Uint8Array.from(secretKey));
 
   const connection = new Connection(config.rpcUrl, "confirmed");
