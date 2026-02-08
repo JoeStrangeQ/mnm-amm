@@ -1,6 +1,8 @@
 pub mod initialize_pool;
 pub mod initialize_tick_map;
 pub mod initialize_vaults;
+pub mod initialize_bin_array;
+pub mod initialize_position;
 pub mod add_liquidity;
 pub mod swap;
 pub mod remove_liquidity;
@@ -10,6 +12,8 @@ pub mod move_liquidity;
 pub use initialize_pool::*;
 pub use initialize_tick_map::*;
 pub use initialize_vaults::*;
+pub use initialize_bin_array::*;
+pub use initialize_position::*;
 pub use add_liquidity::*;
 pub use swap::*;
 pub use remove_liquidity::*;

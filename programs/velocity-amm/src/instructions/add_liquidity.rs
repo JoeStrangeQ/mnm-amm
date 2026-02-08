@@ -13,7 +13,6 @@ pub struct LiquidityParam {
 }
 
 #[derive(Accounts)]
-#[instruction(liquidity_params: Vec<LiquidityParam>)]
 pub struct AddLiquidity<'info> {
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
@@ -28,11 +27,9 @@ pub struct AddLiquidity<'info> {
     pub bin_array: AccountLoader<'info, BinArray>,
 
     #[account(
-        init_if_needed,
-        payer = owner,
-        space = 8 + std::mem::size_of::<Position>(),
-        seeds = [b"position", pool.key().as_ref(), owner.key().as_ref(), &liquidity_params[0].bin_id.to_le_bytes()],
-        bump,
+        mut,
+        has_one = pool,
+        has_one = owner,
     )]
     pub position: AccountLoader<'info, Position>,
 
@@ -58,7 +55,6 @@ pub struct AddLiquidity<'info> {
     pub owner: Signer<'info>,
 
     pub token_program: Program<'info, Token>,
-    pub system_program: Program<'info, System>,
 }
 
 pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>) -> Result<()> {
@@ -76,17 +72,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
     require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
 
     let mut position = ctx.accounts.position.load_mut()?;
-
-    // Initialize position if new (owner is default/zero)
-    if position.owner == Pubkey::default() {
-        position.owner = ctx.accounts.owner.key();
-        position.pool = pool_key;
-        position.lower_bin_id = liquidity_params[0].bin_id;
-        position.upper_bin_id = liquidity_params[0].bin_id;
-        position.bump = ctx.bumps.position;
-    }
-
-    require!(position.owner == ctx.accounts.owner.key(), VelocityError::Unauthorized);
 
     let mut total_x: u64 = 0;
     let mut total_y: u64 = 0;

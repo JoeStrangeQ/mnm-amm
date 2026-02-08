@@ -34,6 +34,16 @@ pub mod velocity_amm {
         instructions::initialize_vaults::handler(ctx)
     }
 
+    /// Initialize a bin array for a pool (called before add_liquidity).
+    pub fn initialize_bin_array(ctx: Context<InitializeBinArray>, index: i32) -> Result<()> {
+        instructions::initialize_bin_array::handler(ctx, index)
+    }
+
+    /// Initialize a position for an LP (called before add_liquidity).
+    pub fn initialize_position(ctx: Context<InitializePosition>, lower_bin_id: i32) -> Result<()> {
+        instructions::initialize_position::handler(ctx, lower_bin_id)
+    }
+
     /// Add concentrated liquidity to specified bins.
     pub fn add_liquidity(
         ctx: Context<AddLiquidity>,
