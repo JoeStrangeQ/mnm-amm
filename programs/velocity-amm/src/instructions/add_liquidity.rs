@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::VelocityError;
+use crate::events::LiquidityAdded;
 use crate::math::bitmap;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
 
@@ -134,6 +135,8 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         .checked_add(total_y)
         .ok_or(VelocityError::MathOverflow)?;
 
+    let bin_count = liquidity_params.len() as u8;
+
     // Drop mutable borrows before CPI
     drop(pool);
     drop(tick_map);
@@ -169,6 +172,15 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             total_y,
         )?;
     }
+
+    emit!(LiquidityAdded {
+        pool: pool_key,
+        position: ctx.accounts.position.key(),
+        owner: ctx.accounts.owner.key(),
+        total_x,
+        total_y,
+        bin_count,
+    });
 
     Ok(())
 }

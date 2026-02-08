@@ -31,6 +31,11 @@ function acctDisc(pascalCaseName: string): number[] {
   return disc("account:", pascalCaseName);
 }
 
+/** Event discriminator shorthand. */
+function eventDisc(pascalCaseName: string): number[] {
+  return disc("event:", pascalCaseName);
+}
+
 /**
  * Build the complete Velocity AMM IDL in the Anchor 0.30.x format.
  *
@@ -220,6 +225,38 @@ function buildIdl(): Idl {
         ],
         args: [],
       },
+      {
+        name: "pause_pool",
+        discriminator: ixDisc("pause_pool"),
+        accounts: [
+          { name: "pool", writable: true },
+          { name: "authority", signer: true },
+        ],
+        args: [],
+      },
+      {
+        name: "unpause_pool",
+        discriminator: ixDisc("unpause_pool"),
+        accounts: [
+          { name: "pool", writable: true },
+          { name: "authority", signer: true },
+        ],
+        args: [],
+      },
+      {
+        name: "claim_protocol_fees",
+        discriminator: ixDisc("claim_protocol_fees"),
+        accounts: [
+          { name: "pool", writable: true },
+          { name: "token_vault_x", writable: true },
+          { name: "token_vault_y", writable: true },
+          { name: "recipient_x", writable: true },
+          { name: "recipient_y", writable: true },
+          { name: "authority", signer: true },
+          { name: "token_program", address: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+        ],
+        args: [],
+      },
     ],
     accounts: [
       {
@@ -346,6 +383,122 @@ function buildIdl(): Idl {
           ],
         },
       },
+      {
+        name: "PoolCreated",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "authority", type: "pubkey" },
+            { name: "token_mint_x", type: "pubkey" },
+            { name: "token_mint_y", type: "pubkey" },
+            { name: "bin_step", type: "u16" },
+            { name: "active_bin_id", type: "i32" },
+          ],
+        },
+      },
+      {
+        name: "LiquidityAdded",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "owner", type: "pubkey" },
+            { name: "total_x", type: "u64" },
+            { name: "total_y", type: "u64" },
+            { name: "bin_count", type: "u8" },
+          ],
+        },
+      },
+      {
+        name: "LiquidityRemoved",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "owner", type: "pubkey" },
+            { name: "total_x", type: "u64" },
+            { name: "total_y", type: "u64" },
+            { name: "bin_count", type: "u8" },
+          ],
+        },
+      },
+      {
+        name: "SwapExecuted",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "user", type: "pubkey" },
+            { name: "amount_in", type: "u64" },
+            { name: "amount_out", type: "u64" },
+            { name: "fee", type: "u64" },
+            { name: "swap_x_to_y", type: "bool" },
+            { name: "active_bin_id", type: "i32" },
+          ],
+        },
+      },
+      {
+        name: "LiquidityMoved",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "owner", type: "pubkey" },
+            { name: "move_count", type: "u8" },
+          ],
+        },
+      },
+      {
+        name: "FeesClaimed",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "owner", type: "pubkey" },
+            { name: "fees_x", type: "u64" },
+            { name: "fees_y", type: "u64" },
+          ],
+        },
+      },
+      {
+        name: "ProtocolFeesClaimed",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "authority", type: "pubkey" },
+            { name: "fees_x", type: "u64" },
+            { name: "fees_y", type: "u64" },
+          ],
+        },
+      },
+      {
+        name: "PositionClosed",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "position", type: "pubkey" },
+            { name: "owner", type: "pubkey" },
+          ],
+        },
+      },
+      {
+        name: "PoolPausedEvent",
+        type: {
+          kind: "struct" as const,
+          fields: [
+            { name: "pool", type: "pubkey" },
+            { name: "authority", type: "pubkey" },
+            { name: "paused", type: "bool" },
+          ],
+        },
+      },
     ],
     errors: [
       { code: 6000, name: "InvalidBinStep", msg: "Bin step must be between 1 and 500" },
@@ -365,6 +518,44 @@ function buildIdl(): Idl {
       { code: 6014, name: "InvalidTokenPair", msg: "Invalid token pair" },
       { code: 6015, name: "ActiveBinIdOutOfRange", msg: "Active bin ID out of range" },
       { code: 6016, name: "PositionNotEmpty", msg: "Position still has liquidity or unclaimed fees" },
+    ],
+    events: [
+      {
+        name: "PoolCreated",
+        discriminator: eventDisc("PoolCreated"),
+      },
+      {
+        name: "LiquidityAdded",
+        discriminator: eventDisc("LiquidityAdded"),
+      },
+      {
+        name: "LiquidityRemoved",
+        discriminator: eventDisc("LiquidityRemoved"),
+      },
+      {
+        name: "SwapExecuted",
+        discriminator: eventDisc("SwapExecuted"),
+      },
+      {
+        name: "LiquidityMoved",
+        discriminator: eventDisc("LiquidityMoved"),
+      },
+      {
+        name: "FeesClaimed",
+        discriminator: eventDisc("FeesClaimed"),
+      },
+      {
+        name: "ProtocolFeesClaimed",
+        discriminator: eventDisc("ProtocolFeesClaimed"),
+      },
+      {
+        name: "PositionClosed",
+        discriminator: eventDisc("PositionClosed"),
+      },
+      {
+        name: "PoolPausedEvent",
+        discriminator: eventDisc("PoolPausedEvent"),
+      },
     ],
   } as unknown as Idl;
 }

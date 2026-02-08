@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
+use crate::events::FeesClaimed;
 use crate::math::fee_math;
 use crate::state::{PoolState, Position};
 
@@ -117,6 +118,14 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
             total_fees_y,
         )?;
     }
+
+    emit!(FeesClaimed {
+        pool: ctx.accounts.pool.key(),
+        position: ctx.accounts.position.key(),
+        owner: ctx.accounts.owner.key(),
+        fees_x: total_fees_x,
+        fees_y: total_fees_y,
+    });
 
     Ok(())
 }

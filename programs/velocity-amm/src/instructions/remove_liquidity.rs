@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::VelocityError;
+use crate::events::LiquidityRemoved;
 use crate::math::bitmap;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
 
@@ -126,6 +127,8 @@ pub fn handler(
     pool.total_liquidity_x = pool.total_liquidity_x.saturating_sub(total_x);
     pool.total_liquidity_y = pool.total_liquidity_y.saturating_sub(total_y);
 
+    let bin_count = bin_ids.len() as u8;
+
     // Build PDA signer seeds
     let mint_x = pool.token_mint_x;
     let mint_y = pool.token_mint_y;
@@ -175,6 +178,15 @@ pub fn handler(
             total_y,
         )?;
     }
+
+    emit!(LiquidityRemoved {
+        pool: pool_key,
+        position: ctx.accounts.position.key(),
+        owner: ctx.accounts.owner.key(),
+        total_x,
+        total_y,
+        bin_count,
+    });
 
     Ok(())
 }

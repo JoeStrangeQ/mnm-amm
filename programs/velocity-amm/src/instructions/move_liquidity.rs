@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::VelocityError;
+use crate::events::LiquidityMoved;
 use crate::math::bitmap;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
 
@@ -126,6 +127,13 @@ pub fn handler(
             .checked_add(amount)
             .ok_or(VelocityError::MathOverflow)?;
     }
+
+    emit!(LiquidityMoved {
+        pool: pool_key,
+        position: ctx.accounts.position.key(),
+        owner: ctx.accounts.owner.key(),
+        move_count: source_bins.len() as u8,
+    });
 
     Ok(())
 }

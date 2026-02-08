@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::VelocityError;
+use crate::events::SwapExecuted;
 use crate::math::{bin_math, bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, TickMap};
 
@@ -177,6 +178,7 @@ pub fn handler(
 
     // Update active bin
     pool.active_bin_id = current_bin_id;
+    let final_active_bin = current_bin_id;
 
     // Build PDA signer seeds for vault transfers
     let mint_x = pool.token_mint_x;
@@ -242,6 +244,16 @@ pub fn handler(
             total_out,
         )?;
     }
+
+    emit!(SwapExecuted {
+        pool: pool_key,
+        user: ctx.accounts.user.key(),
+        amount_in: actual_in,
+        amount_out: total_out,
+        fee: total_fee,
+        swap_x_to_y,
+        active_bin_id: final_active_bin,
+    });
 
     Ok(())
 }

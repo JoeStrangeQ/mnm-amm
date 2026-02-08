@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
 
 use crate::errors::VelocityError;
+use crate::events::PoolCreated;
 use crate::state::PoolState;
 
 #[derive(Accounts)]
@@ -55,6 +56,15 @@ pub fn handler(
     pool.protocol_fee_bps = protocol_fee_bps;
     pool.lp_fee_bps = lp_fee_bps;
     pool.bump = ctx.bumps.pool;
+
+    emit!(PoolCreated {
+        pool: ctx.accounts.pool.key(),
+        authority: ctx.accounts.authority.key(),
+        token_mint_x: ctx.accounts.token_mint_x.key(),
+        token_mint_y: ctx.accounts.token_mint_y.key(),
+        bin_step,
+        active_bin_id,
+    });
 
     Ok(())
 }

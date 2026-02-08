@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::VelocityError;
+use crate::events::PositionClosed;
 use crate::state::{PoolState, Position, MAX_BINS_PER_POSITION};
 
 #[derive(Accounts)]
@@ -35,6 +36,14 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
         position.fees_owed_x == 0 && position.fees_owed_y == 0,
         VelocityError::PositionNotEmpty
     );
+
+    drop(position);
+
+    emit!(PositionClosed {
+        pool: ctx.accounts.pool.key(),
+        position: ctx.accounts.position.key(),
+        owner: ctx.accounts.owner.key(),
+    });
 
     Ok(())
 }

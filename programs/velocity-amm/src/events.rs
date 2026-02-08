@@ -1,0 +1,81 @@
+use anchor_lang::prelude::*;
+
+#[event]
+pub struct PoolCreated {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+    pub token_mint_x: Pubkey,
+    pub token_mint_y: Pubkey,
+    pub bin_step: u16,
+    pub active_bin_id: i32,
+}
+
+#[event]
+pub struct LiquidityAdded {
+    pub pool: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub total_x: u64,
+    pub total_y: u64,
+    pub bin_count: u8,
+}
+
+#[event]
+pub struct LiquidityRemoved {
+    pub pool: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub total_x: u64,
+    pub total_y: u64,
+    pub bin_count: u8,
+}
+
+#[event]
+pub struct SwapExecuted {
+    pub pool: Pubkey,
+    pub user: Pubkey,
+    pub amount_in: u64,
+    pub amount_out: u64,
+    pub fee: u64,
+    pub swap_x_to_y: bool,
+    pub active_bin_id: i32,
+}
+
+#[event]
+pub struct LiquidityMoved {
+    pub pool: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub move_count: u8,
+}
+
+#[event]
+pub struct FeesClaimed {
+    pub pool: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub fees_x: u64,
+    pub fees_y: u64,
+}
+
+#[event]
+pub struct ProtocolFeesClaimed {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+    pub fees_x: u64,
+    pub fees_y: u64,
+}
+
+#[event]
+pub struct PositionClosed {
+    pub pool: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+}
+
+#[event]
+pub struct PoolPausedEvent {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+    pub paused: bool,
+}

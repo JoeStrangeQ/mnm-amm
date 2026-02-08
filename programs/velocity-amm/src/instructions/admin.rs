@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
+use crate::events::{PoolPausedEvent, ProtocolFeesClaimed};
 use crate::state::PoolState;
 
 #[derive(Accounts)]
@@ -15,12 +16,24 @@ pub struct PausePool<'info> {
 pub fn pause_handler(ctx: Context<PausePool>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     pool.is_paused = 1;
+    drop(pool);
+    emit!(PoolPausedEvent {
+        pool: ctx.accounts.pool.key(),
+        authority: ctx.accounts.authority.key(),
+        paused: true,
+    });
     Ok(())
 }
 
 pub fn unpause_handler(ctx: Context<PausePool>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     pool.is_paused = 0;
+    drop(pool);
+    emit!(PoolPausedEvent {
+        pool: ctx.accounts.pool.key(),
+        authority: ctx.accounts.authority.key(),
+        paused: false,
+    });
     Ok(())
 }
 
@@ -103,6 +116,13 @@ pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()
             fees_y,
         )?;
     }
+
+    emit!(ProtocolFeesClaimed {
+        pool: ctx.accounts.pool.key(),
+        authority: ctx.accounts.authority.key(),
+        fees_x,
+        fees_y,
+    });
 
     Ok(())
 }

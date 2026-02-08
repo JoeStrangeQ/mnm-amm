@@ -581,6 +581,72 @@ export class VelocityClient {
   }
 
   // ---------------------------------------------------------------------------
+  // Admin
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Pause the pool (authority only). Blocks swaps, adds, and moves.
+   *
+   * @param pool - Pool public key
+   * @returns Transaction signature
+   */
+  async pausePool(pool: PublicKey): Promise<string> {
+    return this.program.methods
+      .pausePool()
+      .accounts({
+        pool,
+        authority: this.provider.wallet.publicKey,
+      })
+      .rpc();
+  }
+
+  /**
+   * Unpause the pool (authority only).
+   *
+   * @param pool - Pool public key
+   * @returns Transaction signature
+   */
+  async unpausePool(pool: PublicKey): Promise<string> {
+    return this.program.methods
+      .unpausePool()
+      .accounts({
+        pool,
+        authority: this.provider.wallet.publicKey,
+      })
+      .rpc();
+  }
+
+  /**
+   * Claim accumulated protocol fees (authority only).
+   *
+   * @param pool - Pool public key
+   * @param recipientX - Recipient token X account
+   * @param recipientY - Recipient token Y account
+   * @returns Transaction signature
+   */
+  async claimProtocolFees(
+    pool: PublicKey,
+    recipientX: PublicKey,
+    recipientY: PublicKey
+  ): Promise<string> {
+    const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
+    const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
+
+    return this.program.methods
+      .claimProtocolFees()
+      .accounts({
+        pool,
+        tokenVaultX,
+        tokenVaultY,
+        recipientX,
+        recipientY,
+        authority: this.provider.wallet.publicKey,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .rpc();
+  }
+
+  // ---------------------------------------------------------------------------
   // Account Fetching & Deserialization
   // ---------------------------------------------------------------------------
 
