@@ -33,7 +33,10 @@ pub struct Swap<'info> {
     )]
     pub token_vault_y: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_in.owner == user.key() @ VelocityError::Unauthorized,
+    )]
     pub user_token_in: Box<Account<'info, TokenAccount>>,
 
     #[account(mut)]
@@ -98,9 +101,22 @@ pub fn handler(
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
         }
 
-        // Compute fee split
-        let fee_for_consumed = bin_math::compute_fee(amount_consumed, total_fee_bps);
-        let lp_fee = bin_math::compute_fee(amount_consumed, pool.lp_fee_bps);
+        // Determine fee and total consumed — avoid dust loss from double computation
+        let (fee_for_consumed, consumed_with_fee) = if amount_consumed >= amount_after_fee {
+            // Bin absorbed everything — consume all remaining input including full fee
+            (fee, remaining_in)
+        } else {
+            // Partial fill — proportional fee on consumed amount
+            let f = bin_math::compute_fee(amount_consumed, total_fee_bps);
+            (f, amount_consumed.saturating_add(f))
+        };
+
+        // Split fee proportionally between LP and protocol
+        let lp_fee = if total_fee_bps > 0 {
+            ((fee_for_consumed as u128 * pool.lp_fee_bps as u128) / total_fee_bps as u128) as u64
+        } else {
+            0
+        };
         let protocol_fee = fee_for_consumed.saturating_sub(lp_fee);
 
         // Update fee accumulators
@@ -118,8 +134,6 @@ pub fn handler(
         total_fee = total_fee.saturating_add(fee_for_consumed);
         total_out = total_out.saturating_add(amount_out);
 
-        // Consumed input plus proportional fee
-        let consumed_with_fee = amount_consumed.saturating_add(fee_for_consumed);
         remaining_in = remaining_in.saturating_sub(consumed_with_fee);
 
         // Check if bin is exhausted and we need to cross

@@ -546,6 +546,41 @@ export class VelocityClient {
   }
 
   // ---------------------------------------------------------------------------
+  // Position Management
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Close an empty position and reclaim rent.
+   *
+   * The position must have zero liquidity shares and zero unclaimed fees.
+   * Rent is refunded to the position owner.
+   *
+   * @param pool - Pool public key
+   * @param positionLowerBinId - Lower bin ID of the position PDA
+   * @returns Transaction signature
+   */
+  async closePosition(
+    pool: PublicKey,
+    positionLowerBinId: number
+  ): Promise<string> {
+    const [position] = getPositionAddress(
+      pool,
+      this.provider.wallet.publicKey,
+      positionLowerBinId,
+      this.programId
+    );
+
+    return this.program.methods
+      .closePosition()
+      .accounts({
+        pool,
+        position,
+        owner: this.provider.wallet.publicKey,
+      })
+      .rpc();
+  }
+
+  // ---------------------------------------------------------------------------
   // Account Fetching & Deserialization
   // ---------------------------------------------------------------------------
 

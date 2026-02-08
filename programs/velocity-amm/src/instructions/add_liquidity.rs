@@ -45,10 +45,16 @@ pub struct AddLiquidity<'info> {
     )]
     pub token_vault_y: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_x.owner == owner.key() @ VelocityError::Unauthorized,
+    )]
     pub user_token_x: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_y.owner == owner.key() @ VelocityError::Unauthorized,
+    )]
     pub user_token_y: Box<Account<'info, TokenAccount>>,
 
     #[account(mut)]
@@ -98,17 +104,18 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         let bit_index = param.bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);
 
-        // Update position bounds
-        if param.bin_id < position.lower_bin_id {
-            position.lower_bin_id = param.bin_id;
-        }
+        // Validate bin is within position's fixed range (lower_bin_id is immutable after init)
+        require!(
+            param.bin_id >= position.lower_bin_id,
+            VelocityError::BinIndexOutOfRange
+        );
+        let pos_index = (param.bin_id - position.lower_bin_id) as usize;
+        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+
+        // Track upper bound (informational, doesn't affect indexing)
         if param.bin_id > position.upper_bin_id {
             position.upper_bin_id = param.bin_id;
         }
-
-        // Update position shares
-        let pos_index = (param.bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::MaxBinsExceeded);
 
         let shares = param.amount_x.saturating_add(param.amount_y);
         position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]

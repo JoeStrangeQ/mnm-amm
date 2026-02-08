@@ -57,8 +57,12 @@ Pool setup is a 5-step process, followed by core AMM operations:
 | `swap` | Execute a swap through the pool (up to 4 bin crossings) | < 80,000 |
 | `claim_fees` | Collect accumulated trading fees from a position | < 20,000 |
 | `move_liquidity` | Shift liquidity between bins without withdraw/re-deposit | < 150,000 |
+| `pause_pool` | Emergency pause (authority only) | < 10,000 |
+| `unpause_pool` | Resume pool operations (authority only) | < 10,000 |
+| `claim_protocol_fees` | Withdraw accumulated protocol fees (authority only) | < 30,000 |
+| `close_position` | Close empty position and reclaim rent | < 15,000 |
 
-CU targets are enforced through zero-copy accounts, fixed-size arrays, no heap allocation in hot paths, and bitmap-based O(1) bin traversal.
+14 instructions total. CU targets are enforced through zero-copy accounts, fixed-size arrays, no heap allocation in hot paths, and bitmap-based O(1) bin traversal.
 
 ## Dynamic Bin Shifting
 
@@ -152,7 +156,7 @@ anchor deploy --provider.cluster mainnet
 ```
 velocity-amm/
   programs/velocity-amm/src/
-    lib.rs                    # Program entrypoint, 10 instructions
+    lib.rs                    # Program entrypoint, 14 instructions
     errors.rs                 # Error codes (VelocityError enum)
     state/
       pool.rs                 # PoolState (376 bytes, zero-copy)
@@ -174,6 +178,8 @@ velocity-amm/
       remove_liquidity.rs     # Withdraw from bins
       claim_fees.rs           # Collect trading fees
       move_liquidity.rs       # Dynamic bin shifting
+      admin.rs                # pause/unpause + claim protocol fees
+      close_position.rs       # Close empty position, reclaim rent
   sdk/src/                    # TypeScript SDK (7 modules)
     client.ts                 # VelocityClient class
     idl.ts                    # Inline IDL definition

@@ -100,4 +100,9 @@ pub mod velocity_amm {
     pub fn claim_protocol_fees(ctx: Context<ClaimProtocolFees>) -> Result<()> {
         instructions::admin::claim_protocol_fees_handler(ctx)
     }
+
+    /// Close an empty position and reclaim rent (LP only).
+    pub fn close_position(ctx: Context<ClosePosition>) -> Result<()> {
+        instructions::close_position::handler(ctx)
+    }
 }

@@ -39,7 +39,7 @@ pub struct ClaimFees<'info> {
 }
 
 pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
-    let mut pool = ctx.accounts.pool.load_mut()?;
+    let pool = ctx.accounts.pool.load()?;
     let mut position = ctx.accounts.position.load_mut()?;
 
     // Compute total position liquidity for fee calculation

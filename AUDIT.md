@@ -14,7 +14,17 @@ The Velocity AMM is a Maverick-style dynamic bin shifting AMM built on Solana us
 
 **Critical findings: 4** | **High findings: 7** | **Medium findings: 8** | **Low findings: 5** | **Informational: 4**
 
-The program contains several critical and high-severity vulnerabilities that would allow attackers to drain pool vaults, steal other users' liquidity and fees, manipulate prices, and corrupt program state. The program is **not safe for deployment** in its current state.
+### Remediation Status (2026-02-08)
+
+All critical and most high/medium findings have been resolved:
+
+| Status | Findings |
+|--------|----------|
+| **RESOLVED** | C-01, C-02, C-03, C-04, H-01, H-02, H-04, H-06, H-07, M-01, M-03, M-04, M-05, M-06, M-07, M-08, L-05 |
+| **ACKNOWLEDGED** | H-03 (bitmap aliasing — requires architectural redesign, deferred to V2) |
+| **ACKNOWLEDGED** | H-05 (per-bin fee claiming — requires state layout change, deferred to V2) |
+| **ACKNOWLEDGED** | M-02 (bin_array PDA validation — mitigated by AccountLoader discriminator + owner checks) |
+| **NO ACTION** | L-01, L-02, L-03, L-04, I-01, I-02, I-03, I-04 |
 
 ---
 

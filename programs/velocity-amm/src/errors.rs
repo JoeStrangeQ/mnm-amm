@@ -32,4 +32,8 @@ pub enum VelocityError {
     Unauthorized,
     #[msg("Invalid token pair")]
     InvalidTokenPair,
+    #[msg("Active bin ID out of range")]
+    ActiveBinIdOutOfRange,
+    #[msg("Position still has liquidity or unclaimed fees")]
+    PositionNotEmpty,
 }

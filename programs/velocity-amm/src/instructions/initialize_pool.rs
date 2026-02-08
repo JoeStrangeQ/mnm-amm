@@ -39,6 +39,12 @@ pub fn handler(
         ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
         VelocityError::InvalidTokenPair
     );
+    // Cap active_bin_id to range where Q64.64 price math is safe
+    // For bin_step=1 (0.01%): (1.0001)^443636 ≈ 2^64
+    require!(
+        active_bin_id >= -100_000 && active_bin_id <= 100_000,
+        VelocityError::ActiveBinIdOutOfRange
+    );
 
     let mut pool = ctx.accounts.pool.load_init()?;
     pool.authority = ctx.accounts.authority.key();

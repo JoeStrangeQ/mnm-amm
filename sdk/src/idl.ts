@@ -183,7 +183,7 @@ function buildIdl(): Idl {
         name: "claim_fees",
         discriminator: ixDisc("claim_fees"),
         accounts: [
-          { name: "pool" },
+          { name: "pool", writable: true },
           { name: "position", writable: true },
           { name: "token_vault_x", writable: true },
           { name: "token_vault_y", writable: true },
@@ -209,6 +209,16 @@ function buildIdl(): Idl {
           { name: "dest_bins", type: { vec: "i32" } },
           { name: "amounts", type: { vec: "u64" } },
         ],
+      },
+      {
+        name: "close_position",
+        discriminator: ixDisc("close_position"),
+        accounts: [
+          { name: "pool" },
+          { name: "position", writable: true },
+          { name: "owner", writable: true, signer: true },
+        ],
+        args: [],
       },
     ],
     accounts: [
@@ -353,6 +363,8 @@ function buildIdl(): Idl {
       { code: 6012, name: "MismatchedBinCounts", msg: "Source and destination bin counts must match" },
       { code: 6013, name: "Unauthorized", msg: "Unauthorized" },
       { code: 6014, name: "InvalidTokenPair", msg: "Invalid token pair" },
+      { code: 6015, name: "ActiveBinIdOutOfRange", msg: "Active bin ID out of range" },
+      { code: 6016, name: "PositionNotEmpty", msg: "Position still has liquidity or unclaimed fees" },
     ],
   } as unknown as Idl;
 }

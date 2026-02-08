@@ -110,16 +110,18 @@ pub fn handler(
             .checked_sub(amount)
             .ok_or(VelocityError::MathOverflow)?;
 
-        // Expand position bounds if needed
-        if dst_bin_id < position.lower_bin_id {
-            position.lower_bin_id = dst_bin_id;
-        }
+        // Validate destination bin is within position's fixed range
+        require!(
+            dst_bin_id >= position.lower_bin_id,
+            VelocityError::BinIndexOutOfRange
+        );
+        let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
+        require!(dst_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+
+        // Track upper bound (informational, doesn't affect indexing)
         if dst_bin_id > position.upper_bin_id {
             position.upper_bin_id = dst_bin_id;
         }
-
-        let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
-        require!(dst_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
         position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
             .checked_add(amount)
             .ok_or(VelocityError::MathOverflow)?;
