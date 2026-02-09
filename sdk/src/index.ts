@@ -24,6 +24,7 @@
 
 // Client
 export { VelocityClient } from "./client";
+export type { TxOptions } from "./client";
 
 // Types
 export type {

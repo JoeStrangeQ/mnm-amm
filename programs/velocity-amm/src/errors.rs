@@ -42,4 +42,6 @@ pub enum VelocityError {
     ShiftNotEnabled,
     #[msg("Bin array does not cover this position's range")]
     InvalidBinArray,
+    #[msg("Shift cooldown is active, try again later")]
+    ShiftCooldownActive,
 }

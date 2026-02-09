@@ -45,6 +45,15 @@ pub fn handler(
     let pool_key = ctx.accounts.pool.key();
     let pool = ctx.accounts.pool.load()?;
     require!(pool.is_paused == 0, VelocityError::PoolPaused);
+
+    // Enforce shift cooldown — reject if cooldown is active
+    if pool.shift_cooldown_slots > 0 {
+        let clock = Clock::get()?;
+        require!(
+            clock.slot >= pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots),
+            VelocityError::ShiftCooldownActive
+        );
+    }
     drop(pool);
 
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;

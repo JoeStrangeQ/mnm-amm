@@ -233,7 +233,9 @@ export function priceToDecimal(priceQ64: BN): number {
   const fracPart = priceQ64.and(Q64_ONE.subn(1));
 
   // Convert fractional part: fracPart / 2^64
-  const fracDecimal = fracPart.toNumber() / Math.pow(2, 64);
+  // Shift right by 32 first to stay within 53-bit safe integer range,
+  // then divide by remaining 2^32 in floating point.
+  const fracDecimal = fracPart.shrn(32).toNumber() / Math.pow(2, 32);
   return intPart.toNumber() + fracDecimal;
 }
 

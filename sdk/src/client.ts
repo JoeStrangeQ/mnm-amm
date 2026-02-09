@@ -5,9 +5,11 @@ import {
   type Idl,
 } from "@coral-xyz/anchor";
 import {
+  ComputeBudgetProgram,
   PublicKey,
   SystemProgram,
   SYSVAR_RENT_PUBKEY,
+  type TransactionSignature,
 } from "@solana/web3.js";
 
 import { PROGRAM_ID } from "./constants";
@@ -33,6 +35,19 @@ import type {
 const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 );
+
+/**
+ * Optional transaction configuration for priority fees and compute budget.
+ *
+ * When provided to a transaction method, ComputeBudgetProgram instructions
+ * are prepended to the transaction before sending.
+ */
+export interface TxOptions {
+  /** Compute unit limit for the transaction. */
+  computeUnitLimit?: number;
+  /** Price per compute unit in microlamports (priority fee). */
+  computeUnitPrice?: number;
+}
 
 /**
  * VelocityClient provides a high-level TypeScript interface to the Velocity AMM
@@ -89,6 +104,57 @@ export class VelocityClient {
     this.programId = programId ?? PROGRAM_ID;
   }
 
+  /**
+   * Send a transaction with optional compute budget instructions prepended.
+   *
+   * When txOptions is undefined the method builder's `.rpc()` is used directly
+   * (preserving backward-compatible behavior).  When txOptions is provided the
+   * transaction is built, compute budget instructions are prepended, and it is
+   * sent via `provider.sendAndConfirm()`.
+   */
+  private async sendTx(
+    methodBuilder: any,
+    txOptions?: TxOptions
+  ): Promise<string> {
+    if (!txOptions) {
+      return methodBuilder.rpc();
+    }
+
+    const tx = await methodBuilder.transaction();
+
+    if (txOptions.computeUnitLimit !== undefined) {
+      tx.instructions.unshift(
+        ComputeBudgetProgram.setComputeUnitLimit({
+          units: txOptions.computeUnitLimit,
+        })
+      );
+    }
+    if (txOptions.computeUnitPrice !== undefined) {
+      tx.instructions.unshift(
+        ComputeBudgetProgram.setComputeUnitPrice({
+          microLamports: txOptions.computeUnitPrice,
+        })
+      );
+    }
+
+    return this.provider.sendAndConfirm(tx);
+  }
+
+  /**
+   * Wait for a transaction to reach 'confirmed' commitment.
+   *
+   * @param signature - Transaction signature to confirm
+   * @returns The confirmed transaction signature
+   */
+  async confirmTransaction(signature: TransactionSignature): Promise<TransactionSignature> {
+    const latestBlockhash = await this.provider.connection.getLatestBlockhash("confirmed");
+    await this.provider.connection.confirmTransaction(
+      { signature, ...latestBlockhash },
+      "confirmed"
+    );
+    return signature;
+  }
+
   // ---------------------------------------------------------------------------
   // Pool Initialization (5-step process)
   // ---------------------------------------------------------------------------
@@ -114,20 +180,23 @@ export class VelocityClient {
     binStep: number,
     activeBinId: number,
     protocolFeeBps: number,
-    lpFeeBps: number
+    lpFeeBps: number,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
 
-    return this.program.methods
-      .initializePool(binStep, activeBinId, protocolFeeBps, lpFeeBps)
-      .accounts({
-        pool,
-        tokenMintX: mintX,
-        tokenMintY: mintY,
-        authority: this.provider.wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .initializePool(binStep, activeBinId, protocolFeeBps, lpFeeBps)
+        .accounts({
+          pool,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
+          authority: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -139,18 +208,20 @@ export class VelocityClient {
    * @param pool - Pool public key
    * @returns Transaction signature
    */
-  async initializeTickMap(pool: PublicKey): Promise<string> {
+  async initializeTickMap(pool: PublicKey, txOptions?: TxOptions): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
 
-    return this.program.methods
-      .initializeTickMap()
-      .accounts({
-        pool,
-        tickMap,
-        authority: this.provider.wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .initializeTickMap()
+        .accounts({
+          pool,
+          tickMap,
+          authority: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -167,25 +238,28 @@ export class VelocityClient {
   async initializeVaults(
     pool: PublicKey,
     mintX: PublicKey,
-    mintY: PublicKey
+    mintY: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
-    return this.program.methods
-      .initializeVaults()
-      .accounts({
-        pool,
-        tokenMintX: mintX,
-        tokenMintY: mintY,
-        tokenVaultX,
-        tokenVaultY,
-        authority: this.provider.wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-        tokenProgram: TOKEN_PROGRAM_ID,
-        rent: SYSVAR_RENT_PUBKEY,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .initializeVaults()
+        .accounts({
+          pool,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
+          tokenVaultX,
+          tokenVaultY,
+          authority: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          rent: SYSVAR_RENT_PUBKEY,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -199,18 +273,20 @@ export class VelocityClient {
    * @param index - Bin array index (signed i32, e.g. 0 for bins 0-63)
    * @returns Transaction signature
    */
-  async initializeBinArray(pool: PublicKey, index: number): Promise<string> {
+  async initializeBinArray(pool: PublicKey, index: number, txOptions?: TxOptions): Promise<string> {
     const [binArray] = getBinArrayAddress(pool, index, this.programId);
 
-    return this.program.methods
-      .initializeBinArray(index)
-      .accounts({
-        pool,
-        binArray,
-        authority: this.provider.wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .initializeBinArray(index)
+        .accounts({
+          pool,
+          binArray,
+          authority: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -225,7 +301,8 @@ export class VelocityClient {
    */
   async initializePosition(
     pool: PublicKey,
-    lowerBinId: number
+    lowerBinId: number,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
       pool,
@@ -234,15 +311,17 @@ export class VelocityClient {
       this.programId
     );
 
-    return this.program.methods
-      .initializePosition(lowerBinId)
-      .accounts({
-        pool,
-        position,
-        owner: this.provider.wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .initializePosition(lowerBinId)
+        .accounts({
+          pool,
+          position,
+          owner: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -269,7 +348,8 @@ export class VelocityClient {
     activeBinId: number,
     protocolFeeBps: number,
     lpFeeBps: number,
-    binArrayIndex: number = 0
+    binArrayIndex: number = 0,
+    txOptions?: TxOptions
   ): Promise<PublicKey> {
     const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
 
@@ -279,11 +359,12 @@ export class VelocityClient {
       binStep,
       activeBinId,
       protocolFeeBps,
-      lpFeeBps
+      lpFeeBps,
+      txOptions
     );
-    await this.initializeTickMap(pool);
-    await this.initializeVaults(pool, mintX, mintY);
-    await this.initializeBinArray(pool, binArrayIndex);
+    await this.initializeTickMap(pool, txOptions);
+    await this.initializeVaults(pool, mintX, mintY, txOptions);
+    await this.initializeBinArray(pool, binArrayIndex, txOptions);
 
     return pool;
   }
@@ -312,7 +393,8 @@ export class VelocityClient {
     liquidityParams: LiquidityParam[],
     positionLowerBinId: number,
     userTokenX: PublicKey,
-    userTokenY: PublicKey
+    userTokenY: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
@@ -332,21 +414,23 @@ export class VelocityClient {
       amountY: p.amountY,
     }));
 
-    return this.program.methods
-      .addLiquidity(params)
-      .accounts({
-        pool,
-        tickMap,
-        binArray,
-        position,
-        tokenVaultX,
-        tokenVaultY,
-        userTokenX,
-        userTokenY,
-        owner: this.provider.wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .addLiquidity(params)
+        .accounts({
+          pool,
+          tickMap,
+          binArray,
+          position,
+          tokenVaultX,
+          tokenVaultY,
+          userTokenX,
+          userTokenY,
+          owner: this.provider.wallet.publicKey,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -371,7 +455,8 @@ export class VelocityClient {
     binIds: number[],
     amounts: BN[],
     userTokenX: PublicKey,
-    userTokenY: PublicKey
+    userTokenY: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
@@ -384,21 +469,23 @@ export class VelocityClient {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
-    return this.program.methods
-      .removeLiquidity(binIds, amounts)
-      .accounts({
-        pool,
-        tickMap,
-        binArray,
-        position,
-        tokenVaultX,
-        tokenVaultY,
-        userTokenX,
-        userTokenY,
-        owner: this.provider.wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .removeLiquidity(binIds, amounts)
+        .accounts({
+          pool,
+          tickMap,
+          binArray,
+          position,
+          tokenVaultX,
+          tokenVaultY,
+          userTokenX,
+          userTokenY,
+          owner: this.provider.wallet.publicKey,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -427,27 +514,30 @@ export class VelocityClient {
     minAmountOut: BN,
     swapXtoY: boolean,
     userTokenIn: PublicKey,
-    userTokenOut: PublicKey
+    userTokenOut: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
-    return this.program.methods
-      .swap(amountIn, minAmountOut, swapXtoY)
-      .accounts({
-        pool,
-        tickMap,
-        binArray,
-        tokenVaultX,
-        tokenVaultY,
-        userTokenIn,
-        userTokenOut,
-        user: this.provider.wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .swap(amountIn, minAmountOut, swapXtoY)
+        .accounts({
+          pool,
+          tickMap,
+          binArray,
+          tokenVaultX,
+          tokenVaultY,
+          userTokenIn,
+          userTokenOut,
+          user: this.provider.wallet.publicKey,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -473,7 +563,8 @@ export class VelocityClient {
     binArrayIndex: number,
     positionLowerBinId: number,
     userTokenX: PublicKey,
-    userTokenY: PublicKey
+    userTokenY: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
       pool,
@@ -485,20 +576,22 @@ export class VelocityClient {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
-    return this.program.methods
-      .claimFees()
-      .accounts({
-        pool,
-        position,
-        binArray,
-        tokenVaultX,
-        tokenVaultY,
-        userTokenX,
-        userTokenY,
-        owner: this.provider.wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .claimFees()
+        .accounts({
+          pool,
+          position,
+          binArray,
+          tokenVaultX,
+          tokenVaultY,
+          userTokenX,
+          userTokenY,
+          owner: this.provider.wallet.publicKey,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -526,7 +619,8 @@ export class VelocityClient {
     positionLowerBinId: number,
     sourceBins: number[],
     destBins: number[],
-    amounts: BN[]
+    amounts: BN[],
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
@@ -537,16 +631,18 @@ export class VelocityClient {
       this.programId
     );
 
-    return this.program.methods
-      .moveLiquidity(sourceBins, destBins, amounts)
-      .accounts({
-        pool,
-        tickMap,
-        binArray,
-        position,
-        owner: this.provider.wallet.publicKey,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .moveLiquidity(sourceBins, destBins, amounts)
+        .accounts({
+          pool,
+          tickMap,
+          binArray,
+          position,
+          owner: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -567,7 +663,8 @@ export class VelocityClient {
   async setShiftMode(
     pool: PublicKey,
     positionLowerBinId: number,
-    mode: number
+    mode: number,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
       pool,
@@ -578,15 +675,17 @@ export class VelocityClient {
     const binArrayIndex = binIdToBinArrayIndex(positionLowerBinId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
 
-    return this.program.methods
-      .setShiftMode(mode)
-      .accounts({
-        pool,
-        position,
-        binArray,
-        owner: this.provider.wallet.publicKey,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .setShiftMode(mode)
+        .accounts({
+          pool,
+          position,
+          binArray,
+          owner: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -605,7 +704,8 @@ export class VelocityClient {
    */
   async closePosition(
     pool: PublicKey,
-    positionLowerBinId: number
+    positionLowerBinId: number,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
       pool,
@@ -614,14 +714,16 @@ export class VelocityClient {
       this.programId
     );
 
-    return this.program.methods
-      .closePosition()
-      .accounts({
-        pool,
-        position,
-        owner: this.provider.wallet.publicKey,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .closePosition()
+        .accounts({
+          pool,
+          position,
+          owner: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -643,15 +745,18 @@ export class VelocityClient {
     shiftEnabled: number,
     shiftDefaultMode: number,
     maxShiftBins: number,
-    shiftCooldownSlots: BN
+    shiftCooldownSlots: BN,
+    txOptions?: TxOptions
   ): Promise<string> {
-    return this.program.methods
-      .configureShift(shiftEnabled, shiftDefaultMode, maxShiftBins, shiftCooldownSlots)
-      .accounts({
-        pool,
-        authority: this.provider.wallet.publicKey,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .configureShift(shiftEnabled, shiftDefaultMode, maxShiftBins, shiftCooldownSlots)
+        .accounts({
+          pool,
+          authority: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -660,14 +765,16 @@ export class VelocityClient {
    * @param pool - Pool public key
    * @returns Transaction signature
    */
-  async pausePool(pool: PublicKey): Promise<string> {
-    return this.program.methods
-      .pausePool()
-      .accounts({
-        pool,
-        authority: this.provider.wallet.publicKey,
-      })
-      .rpc();
+  async pausePool(pool: PublicKey, txOptions?: TxOptions): Promise<string> {
+    return this.sendTx(
+      this.program.methods
+        .pausePool()
+        .accounts({
+          pool,
+          authority: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -676,14 +783,16 @@ export class VelocityClient {
    * @param pool - Pool public key
    * @returns Transaction signature
    */
-  async unpausePool(pool: PublicKey): Promise<string> {
-    return this.program.methods
-      .unpausePool()
-      .accounts({
-        pool,
-        authority: this.provider.wallet.publicKey,
-      })
-      .rpc();
+  async unpausePool(pool: PublicKey, txOptions?: TxOptions): Promise<string> {
+    return this.sendTx(
+      this.program.methods
+        .unpausePool()
+        .accounts({
+          pool,
+          authority: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
   }
 
   /**
@@ -697,23 +806,26 @@ export class VelocityClient {
   async claimProtocolFees(
     pool: PublicKey,
     recipientX: PublicKey,
-    recipientY: PublicKey
+    recipientY: PublicKey,
+    txOptions?: TxOptions
   ): Promise<string> {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
-    return this.program.methods
-      .claimProtocolFees()
-      .accounts({
-        pool,
-        tokenVaultX,
-        tokenVaultY,
-        recipientX,
-        recipientY,
-        authority: this.provider.wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+    return this.sendTx(
+      this.program.methods
+        .claimProtocolFees()
+        .accounts({
+          pool,
+          tokenVaultX,
+          tokenVaultY,
+          recipientX,
+          recipientY,
+          authority: this.provider.wallet.publicKey,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        }),
+      txOptions
+    );
   }
 
   // ---------------------------------------------------------------------------

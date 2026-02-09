@@ -51,8 +51,10 @@ pub struct PoolState {
     pub _shift_padding: [u8; 5],
     /// Minimum slots between shift operations (0=no cooldown)
     pub shift_cooldown_slots: u64,
+    /// Slot of the last shift operation (0=never shifted)
+    pub last_shift_slot: u64,
     /// Reserved for future use
-    pub _reserved: [u8; 112],
+    pub _reserved: [u8; 104],
 }
 // Layout verification (repr(C), all fields 8-byte aligned):
 //   Offset   0: authority        (32 bytes)  -> Pubkey align=1
@@ -79,5 +81,6 @@ pub struct PoolState {
 //   Offset 250: max_shift_bins   (1 byte)    u8
 //   Offset 251: _shift_padding   (5 bytes)   -> brings to 256 (8-aligned)
 //   Offset 256: shift_cooldown_slots (8 bytes) u64
-//   Offset 264: _reserved        (112 bytes)
+//   Offset 264: last_shift_slot  (8 bytes)   u64
+//   Offset 272: _reserved        (104 bytes)
 //   Total: 376 bytes (unchanged)
