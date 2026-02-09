@@ -2,6 +2,7 @@
 
 interface BadgeProps {
   variant?: 'default' | 'success' | 'warning' | 'error' | 'info';
+  size?: 'sm' | 'md';
   dot?: boolean;
   children: React.ReactNode;
   className?: string;
@@ -23,15 +24,21 @@ const dotColors = {
   info: 'bg-m-accent',
 };
 
+const sizeStyles = {
+  sm: 'px-2 py-0.5 text-[10px]',
+  md: 'px-2.5 py-0.5 text-xs',
+};
+
 export function Badge({
   variant = 'default',
+  size = 'md',
   dot = false,
   className = '',
   children,
 }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${variantStyles[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-medium ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
     >
       {dot && (
         <span

@@ -11,3 +11,5 @@ sdk/dist
 app/.next
 app/.env.local
 app/.env.mainnet
+.vercel
+.env*.local

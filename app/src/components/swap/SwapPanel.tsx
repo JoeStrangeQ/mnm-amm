@@ -213,6 +213,7 @@ export function SwapPanel({
             setError('');
             setSuccess('');
           }}
+          className="text-xl font-semibold"
         />
         {balance && (
           <div className="flex items-center gap-2 mt-1">
@@ -246,8 +247,10 @@ export function SwapPanel({
             <path d="M3 5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-        {showSlippage && (
-          <div className="mt-2 flex items-center gap-1.5">
+        <div className={`overflow-hidden transition-all duration-200 ease-snap ${
+          showSlippage ? 'max-h-20 opacity-100 mt-2' : 'max-h-0 opacity-0'
+        }`}>
+          <div className="flex items-center gap-1.5">
             {SLIPPAGE_PRESETS.map((bps, i) => (
               <button
                 key={bps}
@@ -273,7 +276,7 @@ export function SwapPanel({
             />
             <span className="text-xs text-m-text-tertiary">%</span>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Preview */}
@@ -299,7 +302,7 @@ export function SwapPanel({
             return (
               <div key={stage} className="flex items-center gap-1">
                 <div
-                  className={`w-1.5 h-1.5 rounded-full transition-all duration-flow ${
+                  className={`w-2.5 h-2.5 rounded-full transition-all duration-flow ${
                     isCompleted
                       ? 'bg-m-accent-hot'
                       : isCurrent
@@ -347,10 +350,14 @@ export function SwapPanel({
 
       {/* Status messages */}
       {error && (
-        <p className="mt-3 text-sm text-m-accent-danger font-mono">{error}</p>
+        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-danger/30 bg-m-accent-danger/5">
+          <p className="text-sm text-m-accent-danger font-mono">{error}</p>
+        </div>
       )}
       {success && (
-        <p className="mt-3 text-sm text-m-accent-hot font-mono">{success}</p>
+        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-hot/30 bg-m-accent-hot/5">
+          <p className="text-sm text-m-accent-hot font-mono">{success}</p>
+        </div>
       )}
     </Card>
   );

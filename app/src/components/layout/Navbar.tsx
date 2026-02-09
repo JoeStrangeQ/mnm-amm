@@ -24,7 +24,7 @@ export function Navbar() {
       className="sticky top-0 z-50 bg-m-void/80 backdrop-blur-md border-b border-transparent"
       style={{
         borderImage:
-          'linear-gradient(90deg, transparent, #A866DD40, #B6D16240, transparent) 1',
+          'linear-gradient(90deg, transparent, var(--m-accent-dim), rgba(182, 209, 98, 0.15), transparent) 1',
       }}
     >
       <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -79,26 +79,31 @@ export function Navbar() {
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-            >
-              {mobileOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-              )}
-            </svg>
+            <div className="relative w-5 h-5 flex flex-col justify-center items-center">
+              <span className={`block w-5 h-0.5 bg-current rounded-full transition-all duration-200 ${
+                mobileOpen ? 'rotate-45 translate-y-0' : '-translate-y-1.5'
+              }`} />
+              <span className={`block w-5 h-0.5 bg-current rounded-full transition-all duration-200 ${
+                mobileOpen ? 'opacity-0' : 'opacity-100'
+              }`} />
+              <span className={`block w-5 h-0.5 bg-current rounded-full transition-all duration-200 ${
+                mobileOpen ? '-rotate-45 translate-y-0' : 'translate-y-1.5'
+              }`} />
+            </div>
           </button>
         </div>
       </div>
 
+      {/* Backdrop overlay */}
+      {mobileOpen && (
+        <div
+          className="sm:hidden fixed inset-0 top-16 bg-black/50 backdrop-blur-sm z-40 animate-fade-in"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
       {/* Mobile menu dropdown */}
       {mobileOpen && (
-        <div className="sm:hidden border-t border-m-border bg-m-surface/95 backdrop-blur-md animate-slide-up">
+        <div className="sm:hidden relative z-50 border-t border-m-border bg-m-surface/95 backdrop-blur-md animate-menu-slide-down">
           <div className="px-4 py-3 space-y-1">
             {NAV_LINKS.map((link) => {
               const isActive = pathname === link.href || pathname.startsWith(link.href + '/');
@@ -109,7 +114,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className={`block px-3 py-2.5 text-sm rounded-lg transition-all duration-snap ${
                     isActive
-                      ? 'text-m-text-primary bg-m-surface-raised'
+                      ? 'text-m-text-primary bg-m-surface-raised border-l-2 border-m-accent pl-4'
                       : 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised'
                   }`}
                 >

@@ -17,6 +17,7 @@ import { BinChart } from '@/components/pool/BinChart';
 import { PositionList } from '@/components/position/PositionList';
 import { AddLiquidityForm } from '@/components/position/AddLiquidityForm';
 import { RemoveLiquidityForm } from '@/components/position/RemoveLiquidityForm';
+import { formatAddress } from '@/lib/format';
 
 export default function PositionPage() {
   const params = useParams();
@@ -73,37 +74,52 @@ export default function PositionPage() {
     return (
       <Card className="max-w-lg mx-auto mt-20 text-center">
         <h2 className="text-xl font-semibold mb-2">Pool Not Found</h2>
-        <p className="text-white/50">{poolError || 'Invalid pool address'}</p>
+        <p className="text-m-text-secondary">{poolError || 'Invalid pool address'}</p>
       </Card>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Back link */}
-      <Link
-        href={`/pool/${address}`}
-        className="text-sm text-white/40 hover:text-white transition-colors"
-      >
-        &larr; Back to Pool
-      </Link>
+      {/* Page header */}
+      <div className="flex items-center gap-4">
+        <Link
+          href={`/pool/${address}`}
+          className="p-2 rounded-lg text-m-text-tertiary hover:text-m-text-primary hover:bg-m-surface-raised transition-all duration-snap"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 10H5M5 10l4-4M5 10l4 4"/>
+          </svg>
+        </Link>
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-m-text-primary">Position Management</h1>
+          <p className="text-sm text-m-text-tertiary font-mono">{formatAddress(address)}</p>
+        </div>
+      </div>
 
-      <h1 className="text-2xl font-bold">Position Management</h1>
-
-      {/* Bin chart */}
+      {/* ── Liquidity Distribution ──────────────── */}
       {chartData && (
-        <Card>
-          <BinChart
-            bins={chartData.bins}
-            maxLiquidity={chartData.maxLiquidity}
-            activeBinId={pool.activeBinId}
-          />
-        </Card>
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <span className="w-0.5 h-5 bg-m-accent rounded-full" />
+            <h2 className="text-base font-heading font-semibold text-m-text-primary">Liquidity Distribution</h2>
+          </div>
+          <Card>
+            <BinChart
+              bins={chartData.bins}
+              maxLiquidity={chartData.maxLiquidity}
+              activeBinId={pool.activeBinId}
+            />
+          </Card>
+        </div>
       )}
 
-      {/* Positions */}
+      {/* ── Your Positions ─────────────────────── */}
       <div>
-        <h2 className="text-lg font-semibold mb-4">Your Positions</h2>
+        <div className="flex items-center gap-2 mb-3">
+          <span className="w-0.5 h-5 bg-m-accent rounded-full" />
+          <h2 className="text-base font-heading font-semibold text-m-text-primary">Your Positions</h2>
+        </div>
         {posLoading ? (
           <div className="flex justify-center py-8">
             <Spinner size="md" />
@@ -134,12 +150,18 @@ export default function PositionPage() {
         />
       )}
 
-      {/* Add liquidity */}
-      <AddLiquidityForm
-        pool={pool}
-        poolAddress={poolKey}
-        onSuccess={refreshPositions}
-      />
+      {/* ── Add Liquidity ──────────────────────── */}
+      <div>
+        <div className="flex items-center gap-2 mb-3">
+          <span className="w-0.5 h-5 bg-m-accent rounded-full" />
+          <h2 className="text-base font-heading font-semibold text-m-text-primary">Add Liquidity</h2>
+        </div>
+        <AddLiquidityForm
+          pool={pool}
+          poolAddress={poolKey}
+          onSuccess={refreshPositions}
+        />
+      </div>
     </div>
   );
 }

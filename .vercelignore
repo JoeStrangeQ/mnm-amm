@@ -1,0 +1,12 @@
+node_modules
+target
+app/node_modules
+app/.next
+dist
+.anchor
+programs
+tests
+migrations
+scripts
+Cargo.lock
+*.lock

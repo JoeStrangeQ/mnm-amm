@@ -12,6 +12,7 @@ export function Spinner({ size = 'md', className = '' }: SpinnerProps) {
   return (
     <svg
       className={`animate-spin ${className}`}
+      style={{ animation: 'spin 1s linear infinite, pulse 2s ease-in-out infinite' }}
       width={s}
       height={s}
       viewBox="0 0 24 24"

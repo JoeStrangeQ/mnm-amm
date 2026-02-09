@@ -81,18 +81,23 @@ export default function Home() {
           <button
             className="px-8 py-3.5 rounded-xl text-base font-semibold
               bg-m-accent text-m-void
-              shadow-md shadow-m-accent/20 hover:shadow-lg hover:shadow-m-accent/30
+              shadow-lg shadow-m-accent/25 hover:shadow-xl hover:shadow-m-accent/40
               hover:brightness-110 active:brightness-95
               hover:scale-[1.02] active:scale-[0.98]
-              transition-all duration-200 ease-snap cursor-pointer"
+              transition-all duration-200 ease-snap cursor-pointer
+              inline-flex items-center gap-2"
             onClick={() => router.push('/pools')}
           >
             Launch App
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="transition-transform group-hover:translate-x-0.5">
+              <path d="M6 3l5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
           </button>
           {DEMO_POOL_ADDRESS && (
             <button
               className="px-6 py-3 rounded-xl text-sm font-medium text-m-accent
                 border border-m-accent/30 hover:bg-m-accent/10 hover:border-m-accent/50
+                hover:scale-[1.02] active:scale-[0.98]
                 transition-all duration-flow ease-flow animate-pulse-glow cursor-pointer"
               onClick={() => router.push(`/pool/${DEMO_POOL_ADDRESS}`)}
             >
@@ -124,9 +129,20 @@ export default function Home() {
           ].map((prop) => (
             <div
               key={prop.title}
-              className="glow-card bg-m-surface border border-m-border rounded-xl p-6 animate-slide-up"
+              className="group relative bg-m-surface border border-m-border rounded-xl p-6 animate-slide-up
+                hover:border-transparent transition-all duration-flow ease-flow"
               style={{ animationDelay: prop.delay, animationFillMode: 'both' }}
             >
+              {/* Gradient border overlay on hover */}
+              <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-flow pointer-events-none"
+                style={{
+                  background: 'linear-gradient(135deg, var(--m-accent), var(--m-accent-hot))',
+                  padding: '1px',
+                  mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                  maskComposite: 'exclude',
+                  WebkitMaskComposite: 'xor',
+                }}
+              />
               <h3 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
                 {prop.title}
               </h3>
@@ -169,28 +185,31 @@ export default function Home() {
           <span className="font-mono">MnM AMM &mdash; Dynamic Bin Shifting on Solana</span>
           <div className="flex items-center gap-4">
             <button
-              className="hover:text-m-text-secondary transition-colors cursor-pointer"
+              className="relative hover:text-m-text-secondary transition-colors cursor-pointer group"
               onClick={() => router.push('/analytics')}
             >
               Analytics
+              <span className="absolute bottom-0 left-0 w-0 h-px bg-m-text-secondary transition-all duration-200 group-hover:w-full" />
             </button>
             <span className="text-m-border">|</span>
             <a
               href="https://docs.mnm.ag"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-m-text-secondary transition-colors"
+              className="relative hover:text-m-text-secondary transition-colors group"
             >
               Docs
+              <span className="absolute bottom-0 left-0 w-0 h-px bg-m-text-secondary transition-all duration-200 group-hover:w-full" />
             </a>
             <span className="text-m-border">|</span>
             <a
               href="https://github.com/JoeStrangeQ/velocity-amm"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-m-text-secondary transition-colors"
+              className="relative hover:text-m-text-secondary transition-colors group"
             >
               GitHub
+              <span className="absolute bottom-0 left-0 w-0 h-px bg-m-text-secondary transition-all duration-200 group-hover:w-full" />
             </a>
           </div>
         </div>

@@ -5,10 +5,12 @@ import { useParams } from 'next/navigation';
 import { PublicKey } from '@solana/web3.js';
 import { binIdToBinArrayIndex } from '@sdk/pda';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
+import Link from 'next/link';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
 import { binArrayToChartData } from '@/lib/bin-utils';
 import { DEMO_POOL_ADDRESS } from '@/lib/constants';
+import { formatAddress, getTokenSymbol } from '@/lib/format';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { PoolHeader } from '@/components/pool/PoolHeader';
@@ -100,6 +102,19 @@ export default function PoolPage() {
   /* ── 3-column layout ──────────────────────────────────────── */
   return (
     <div className="flex flex-col gap-4">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-sm animate-fade-in">
+        <Link href="/pools" className="text-m-text-tertiary hover:text-m-text-secondary transition-colors">
+          Pools
+        </Link>
+        <span className="text-m-text-tertiary">/</span>
+        <span className="text-m-text-secondary font-mono">
+          {pool ? `${getTokenSymbol(pool.tokenMintX.toBase58(), 'X')} / ${getTokenSymbol(pool.tokenMintY.toBase58(), 'Y')}` : formatAddress(address)}
+        </span>
+        <span className="text-m-text-tertiary">/</span>
+        <span className="text-m-text-primary">Details</span>
+      </nav>
+
       {/* Sticky header bar */}
       <div
         className="animate-slide-up sticky top-16 z-10 -mx-1 px-1"

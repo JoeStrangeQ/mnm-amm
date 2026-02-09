@@ -10,11 +10,11 @@ export function shiftModeLabel(mode: number): string {
 
 export function shiftModeColor(mode: number): string {
   switch (mode) {
-    case 0: return 'text-white/60';
-    case 1: return 'text-green-400';
-    case 2: return 'text-red-400';
-    case 3: return 'text-blue-400';
-    default: return 'text-white/40';
+    case 0: return 'text-m-text-secondary';
+    case 1: return 'text-m-accent-hot';
+    case 2: return 'text-m-accent-danger';
+    case 3: return 'text-m-accent';
+    default: return 'text-m-text-tertiary';
   }
 }
 

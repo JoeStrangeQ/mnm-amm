@@ -21,7 +21,7 @@ export function PositionList({
 }: PositionListProps) {
   if (positions.length === 0) {
     return (
-      <div className="text-center py-12 text-white/30">
+      <div className="text-center py-12 text-m-text-tertiary">
         <p className="text-lg mb-2">No positions found</p>
         <p className="text-sm">Add liquidity below to create a position</p>
       </div>

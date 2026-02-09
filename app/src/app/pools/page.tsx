@@ -49,7 +49,7 @@ function PoolRow({ address }: { address: string }) {
 
   return (
     <Link href={`/pool/${address}`}>
-      <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5 hover:border-m-border-active transition-all duration-flow ease-flow">
+      <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5 hover:border-m-accent/20 hover:shadow-md hover:shadow-m-accent/5 hover:-translate-y-0.5 transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex -space-x-2">
@@ -75,7 +75,7 @@ function PoolRow({ address }: { address: string }) {
           </div>
 
           <div className="flex items-center gap-6">
-            <div className="text-right hidden sm:block">
+            <div className="text-right">
               <div className="text-xs text-m-text-tertiary mb-0.5">Price</div>
               <div className="text-sm font-mono tabular-nums text-m-text-primary">
                 {formatPriceNumber(price)}
@@ -140,12 +140,20 @@ export default function PoolExplorer() {
       </div>
 
       <div
-        className="mt-6 text-center animate-slide-up"
+        className="mt-6 animate-slide-up"
         style={{ animationDelay: '300ms', animationFillMode: 'both' }}
       >
-        <p className="text-m-text-tertiary text-sm">
-          More pools coming soon
-        </p>
+        <Card className="text-center py-10">
+          <div className="flex flex-col items-center">
+            <div className="w-14 h-14 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center mb-4">
+              <svg className="w-6 h-6 text-m-text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+            </div>
+            <p className="text-m-text-secondary text-sm font-medium mb-1">More pools coming soon</p>
+            <p className="text-m-text-tertiary text-xs">New pools will appear here as they are deployed</p>
+          </div>
+        </Card>
       </div>
     </div>
   );

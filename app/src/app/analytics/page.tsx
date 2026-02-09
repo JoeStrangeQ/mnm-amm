@@ -21,12 +21,14 @@ function StatCard({
   sub,
   accent = false,
   delay = '0ms',
+  icon,
 }: {
   label: string;
   value: string;
   sub?: string;
   accent?: boolean;
   delay?: string;
+  icon?: React.ReactNode;
 }) {
   return (
     <div
@@ -34,8 +36,13 @@ function StatCard({
       style={{ animationDelay: delay, animationFillMode: 'both' }}
     >
       <Card>
-        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-2">
-          {label}
+        <div className="flex items-start justify-between mb-2">
+          <div className="text-xs text-m-text-tertiary uppercase tracking-wider">
+            {label}
+          </div>
+          {icon && (
+            <div className="text-m-text-tertiary">{icon}</div>
+          )}
         </div>
         <div
           className={`text-2xl font-mono tabular-nums font-semibold ${
@@ -175,31 +182,35 @@ export default function AnalyticsDashboard() {
       ) : (
         <>
           {/* ── Top Stats Grid ──────────────────────── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <StatCard
               label="Active Price"
               value={formatPriceNumber(activeBinPrice)}
               sub={`${symbolX} per ${symbolY}`}
               accent
               delay="100ms"
+              icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 14h12M4 10v4M8 6v8M12 2v12"/></svg>}
             />
             <StatCard
               label="Active Bin"
               value={`#${pool.activeBinId}`}
               sub={`Step: ${pool.binStep} bps`}
               delay="150ms"
+              icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M6 2v12M10 2v12M2 6h12M2 10h12"/></svg>}
             />
             <StatCard
               label="Protocol Fees"
               value={`${pool.protocolFeeBps} bps`}
               sub={`LP: ${pool.lpFeeBps} bps`}
               delay="200ms"
+              icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="6" cy="8" r="4"/><path d="M10 4a4 4 0 0 1 0 8"/></svg>}
             />
             <StatCard
               label="Total Fee"
               value={`${((pool.protocolFeeBps + pool.lpFeeBps) / 100).toFixed(2)}%`}
               sub="Protocol + LP"
               delay="250ms"
+              icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M13 3L3 13"/><circle cx="4.5" cy="4.5" r="1.5"/><circle cx="11.5" cy="11.5" r="1.5"/></svg>}
             />
           </div>
 

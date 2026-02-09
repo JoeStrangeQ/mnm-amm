@@ -51,6 +51,7 @@ const config: Config = {
         shimmer: 'shimmer 1.8s ease-in-out infinite',
         float: 'float 3s ease-in-out infinite',
         'gradient-shift': 'gradient-shift 8s ease infinite',
+        'menu-slide-down': 'menuSlideDown 0.2s ease-out forwards',
       },
       keyframes: {
         fadeIn: {
@@ -77,6 +78,10 @@ const config: Config = {
           '0%': { backgroundPosition: '0% 50%' },
           '50%': { backgroundPosition: '100% 50%' },
           '100%': { backgroundPosition: '0% 50%' },
+        },
+        menuSlideDown: {
+          from: { opacity: '0', transform: 'translateY(-8px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
         },
       },
       backgroundImage: {

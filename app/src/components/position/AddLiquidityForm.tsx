@@ -122,106 +122,101 @@ export function AddLiquidityForm({
 
   return (
     <Card>
-      <h3 className="text-lg font-semibold mb-4">Add Liquidity</h3>
+      <h3 className="text-lg font-semibold mb-6">Add Liquidity</h3>
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <Input
-          label="Lower Bin ID"
-          type="number"
-          value={lowerBin}
-          onChange={(e) => setLowerBin(e.target.value)}
-        />
-        <Input
-          label="Upper Bin ID"
-          type="number"
-          value={upperBin}
-          onChange={(e) => setUpperBin(e.target.value)}
-        />
-      </div>
-
-      <div className="flex items-center gap-2 mb-4">
-        <span className="text-xs text-white/40">Active bin: {pool.activeBinId}</span>
-        <button
-          className="text-xs text-accent hover:underline"
-          onClick={() => {
-            setLowerBin(String(pool.activeBinId - 5));
-            setUpperBin(String(pool.activeBinId + 5));
-          }}
-        >
-          Center on active
-        </button>
-      </div>
-
-      <div className="space-y-3 mb-4">
-        <div>
-          <Input
-            label="Amount X (token X)"
-            type="text"
-            placeholder="0"
-            value={amountX}
-            onChange={(e) => setAmountX(e.target.value.replace(/[^0-9]/g, ''))}
-          />
-          {balanceX && (
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-white/40">
-                Balance: {formatBN(balanceX)}
-              </span>
-              <button
-                className="text-xs text-accent hover:underline"
-                onClick={() => setAmountX(balanceX.toString())}
-              >
-                MAX
-              </button>
-            </div>
-          )}
+      {/* ── Bin Range Section ──────────────────── */}
+      <div className="pb-5 mb-5 border-b border-m-border">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
+          Bin Range
         </div>
-        <div>
-          <Input
-            label="Amount Y (token Y)"
-            type="text"
-            placeholder="0"
-            value={amountY}
-            onChange={(e) => setAmountY(e.target.value.replace(/[^0-9]/g, ''))}
-          />
-          {balanceY && (
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-white/40">
-                Balance: {formatBN(balanceY)}
-              </span>
-              <button
-                className="text-xs text-accent hover:underline"
-                onClick={() => setAmountY(balanceY.toString())}
-              >
-                MAX
-              </button>
-            </div>
-          )}
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => setLowerBin(e.target.value)} />
+          <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => setUpperBin(e.target.value)} />
+        </div>
+        <div className="flex items-center gap-3 mt-3">
+          <span className="text-xs text-m-text-tertiary">Active bin: {pool.activeBinId}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setLowerBin(String(pool.activeBinId - 5));
+              setUpperBin(String(pool.activeBinId + 5));
+            }}
+          >
+            Center on active
+          </Button>
         </div>
       </div>
 
-      <div className="mb-4">
-        <label className="text-sm text-white/50 font-medium mb-2 block">
+      {/* ── Token Amounts Section ──────────────── */}
+      <div className="pb-5 mb-5 border-b border-m-border">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
+          Token Amounts
+        </div>
+        <div className="space-y-4">
+          <div>
+            <Input label="Amount X (token X)" type="text" placeholder="0"
+              value={amountX} onChange={(e) => setAmountX(e.target.value.replace(/[^0-9]/g, ''))} />
+            {balanceX && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className="text-xs text-m-text-tertiary">
+                  Balance: {formatBN(balanceX)}
+                </span>
+                <button
+                  className="rounded-full px-3 py-0.5 bg-m-surface-raised hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
+                  onClick={() => setAmountX(balanceX.toString())}
+                >
+                  MAX
+                </button>
+              </div>
+            )}
+          </div>
+          <div>
+            <Input label="Amount Y (token Y)" type="text" placeholder="0"
+              value={amountY} onChange={(e) => setAmountY(e.target.value.replace(/[^0-9]/g, ''))} />
+            {balanceY && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className="text-xs text-m-text-tertiary">
+                  Balance: {formatBN(balanceY)}
+                </span>
+                <button
+                  className="rounded-full px-3 py-0.5 bg-m-surface-raised hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
+                  onClick={() => setAmountY(balanceY.toString())}
+                >
+                  MAX
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Shift Mode Section ─────────────────── */}
+      <div className="mb-6">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
           Shift Mode
-        </label>
-        <ShiftModeSelector
-          currentMode={shiftMode}
-          onSelect={setShiftMode}
-        />
+        </div>
+        <ShiftModeSelector currentMode={shiftMode} onSelect={setShiftMode} />
       </div>
 
-      <Button
-        variant="primary"
-        size="lg"
-        className="w-full"
-        loading={loading}
-        disabled={!tokenAccountX || !tokenAccountY}
-        onClick={handleSubmit}
-      >
+      <Button variant="primary" size="lg" className="w-full" loading={loading}
+        disabled={!tokenAccountX || !tokenAccountY} onClick={handleSubmit}>
         Add Liquidity
       </Button>
 
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      {success && <p className="mt-3 text-sm text-green-400">{success}</p>}
+      {error && (
+        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-danger/30 bg-m-accent-danger/5">
+          <p className="text-sm text-m-accent-danger">{error}</p>
+        </div>
+      )}
+      {success && (
+        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-hot/30 bg-m-accent-hot/5">
+          <p className="text-sm text-m-accent-hot">{success}</p>
+        </div>
+      )}
     </Card>
   );
 }

@@ -50,14 +50,14 @@ function BinRangeBar({
           className="absolute inset-0 rounded-full"
           style={{
             background: inRange
-              ? 'linear-gradient(90deg, #A866DD40, #A866DD, #B6D16280)'
-              : '#A866DD30',
+              ? 'linear-gradient(90deg, rgba(168, 102, 221, 0.25), var(--m-accent), rgba(182, 209, 98, 0.5))'
+              : 'rgba(168, 102, 221, 0.19)',
           }}
         />
         {/* Active bin marker */}
         {activePos !== null && (
           <div
-            className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_6px_#A866DD]"
+            className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_6px_rgba(168,102,221,0.8)]"
             style={{ left: `${activePos}%` }}
           />
         )}
@@ -102,7 +102,7 @@ function PositionCard({
 
   return (
     <Link href={`/pool/${poolAddress}`}>
-      <Card className="hover:border-m-border-active transition-all duration-flow ease-flow">
+      <Card className="hover:border-m-accent/20 hover:shadow-[0_0_20px_rgba(168,102,221,0.06)] transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <div className="flex -space-x-2">

@@ -109,30 +109,27 @@ export function RemoveLiquidityForm({
     <Card>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold">Remove Liquidity</h3>
-        <button
-          className="text-sm text-white/40 hover:text-white"
-          onClick={onCancel}
-        >
+        <Button variant="ghost" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
 
-      <p className="text-sm text-white/50 mb-4">
+      <p className="text-sm text-m-text-secondary mb-4">
         Position: bins {position.lowerBinId} — {position.upperBinId} ({activeBins.length}{' '}
         active bins)
       </p>
 
-      {/* Percentage selector */}
-      <div className="flex gap-2 mb-6">
+      {/* Segmented percentage control */}
+      <div className="flex rounded-full bg-m-surface-raised p-1 mb-6">
         {PERCENT_OPTIONS.map((p) => (
           <button
             key={p}
             onClick={() => setPercent(p)}
-            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all
+            className={`flex-1 py-2 rounded-full text-sm font-medium transition-all duration-200 ease-snap
               ${
                 percent === p
-                  ? 'bg-accent text-black'
-                  : 'bg-white/5 text-white/60 hover:bg-white/10'
+                  ? 'bg-m-accent text-m-void shadow-sm'
+                  : 'text-m-text-secondary hover:text-m-text-primary'
               }`}
           >
             {p}%
@@ -140,18 +137,17 @@ export function RemoveLiquidityForm({
         ))}
       </div>
 
-      <Button
-        variant="primary"
-        size="lg"
-        className="w-full"
-        loading={loading}
+      <Button variant="primary" size="lg" className="w-full" loading={loading}
         disabled={activeBins.length === 0 || !tokenAccountX || !tokenAccountY}
-        onClick={handleRemove}
-      >
+        onClick={handleRemove}>
         {percent === 100 ? 'Remove All & Close' : `Remove ${percent}%`}
       </Button>
 
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && (
+        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-danger/30 bg-m-accent-danger/5">
+          <p className="text-sm text-m-accent-danger">{error}</p>
+        </div>
+      )}
     </Card>
   );
 }
