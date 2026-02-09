@@ -1,0 +1,45 @@
+import BN from 'bn.js';
+import { priceToDecimal } from '@sdk/math';
+import { TOKEN_SYMBOLS } from './constants';
+
+export function formatAddress(addr: string): string {
+  if (addr.length <= 8) return addr;
+  return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
+}
+
+export function formatBN(bn: BN, decimals = 9): string {
+  const str = bn.toString();
+  if (str.length <= decimals) {
+    const padded = str.padStart(decimals + 1, '0');
+    const whole = padded.slice(0, padded.length - decimals);
+    const frac = padded.slice(padded.length - decimals).replace(/0+$/, '');
+    return frac ? `${whole}.${frac}` : whole;
+  }
+  const whole = str.slice(0, str.length - decimals);
+  const frac = str.slice(str.length - decimals).replace(/0+$/, '');
+  const formattedWhole = Number(whole).toLocaleString('en-US');
+  return frac ? `${formattedWhole}.${frac}` : formattedWhole;
+}
+
+export function formatPrice(priceQ64: BN): string {
+  const decimal = priceToDecimal(priceQ64);
+  if (decimal < 0.001) return decimal.toExponential(3);
+  if (decimal < 1) return decimal.toFixed(6);
+  if (decimal < 1000) return decimal.toFixed(4);
+  return decimal.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+export function formatPriceNumber(price: number): string {
+  if (price < 0.001) return price.toExponential(3);
+  if (price < 1) return price.toFixed(6);
+  if (price < 1000) return price.toFixed(4);
+  return price.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+export function formatUsd(n: number): string {
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function getTokenSymbol(mint: string, fallback?: string): string {
+  return TOKEN_SYMBOLS[mint] || fallback || formatAddress(mint);
+}

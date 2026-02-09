@@ -1,0 +1,46 @@
+'use client';
+
+import { PublicKey } from '@solana/web3.js';
+import type { Position, PoolState } from '@sdk/types';
+import { PositionCard } from './PositionCard';
+
+interface PositionListProps {
+  positions: Array<{ address: PublicKey; account: Position }>;
+  pool: PoolState;
+  poolAddress: PublicKey;
+  onRefresh: () => void;
+  onRemove: (position: Position, address: PublicKey) => void;
+}
+
+export function PositionList({
+  positions,
+  pool,
+  poolAddress,
+  onRefresh,
+  onRemove,
+}: PositionListProps) {
+  if (positions.length === 0) {
+    return (
+      <div className="text-center py-12 text-white/30">
+        <p className="text-lg mb-2">No positions found</p>
+        <p className="text-sm">Add liquidity below to create a position</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {positions.map((p) => (
+        <PositionCard
+          key={p.address.toBase58()}
+          position={p.account}
+          address={p.address}
+          pool={pool}
+          poolAddress={poolAddress}
+          onRefresh={onRefresh}
+          onRemove={() => onRemove(p.account, p.address)}
+        />
+      ))}
+    </div>
+  );
+}

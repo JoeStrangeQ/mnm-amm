@@ -1,0 +1,172 @@
+'use client';
+
+import { useMemo, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import { PublicKey } from '@solana/web3.js';
+import { binIdToBinArrayIndex } from '@sdk/pda';
+import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
+import { usePool } from '@/hooks/usePool';
+import { useBinArray } from '@/hooks/useBinArray';
+import { binArrayToChartData } from '@/lib/bin-utils';
+import { DEMO_POOL_ADDRESS } from '@/lib/constants';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { PoolHeader } from '@/components/pool/PoolHeader';
+import { StatsCards } from '@/components/pool/StatsCards';
+import { BinChart } from '@/components/pool/BinChart';
+import { SwapPanel } from '@/components/swap/SwapPanel';
+
+function ShimmerBlock({ className = '' }: { className?: string }) {
+  return (
+    <div
+      className={`rounded-xl border border-v-border overflow-hidden min-h-[3rem] ${className}`}
+    >
+      <div className="animate-shimmer h-full w-full min-h-[inherit]" />
+    </div>
+  );
+}
+
+export default function PoolPage() {
+  const params = useParams();
+  const address = params.address as string;
+  const isDemo = address === DEMO_POOL_ADDRESS;
+
+  const {
+    pool,
+    loading: poolLoading,
+    error: poolError,
+    refresh: refreshPool,
+  } = usePool(address);
+
+  const poolKey = useMemo(() => {
+    try {
+      return new PublicKey(address);
+    } catch {
+      return null;
+    }
+  }, [address]);
+
+  const binArrayIndex = useMemo(() => {
+    if (!pool) return null;
+    return binIdToBinArrayIndex(pool.activeBinId);
+  }, [pool]);
+
+  const { binArray, loading: binLoading, refresh: refreshBins } = useBinArray(poolKey, binArrayIndex);
+
+  const handleSwapComplete = useCallback(() => {
+    refreshPool();
+    refreshBins();
+  }, [refreshPool, refreshBins]);
+
+  const chartData = useMemo(() => {
+    if (!binArray || !pool) return null;
+    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId);
+  }, [binArray, pool]);
+
+  const activeBinPrice = useMemo(() => {
+    if (!pool) return 0;
+    const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
+    return priceToDecimal(priceQ64);
+  }, [pool]);
+
+  /* ── Loading skeleton ─────────────────────────────────────── */
+  if (poolLoading) {
+    return (
+      <div className="flex flex-col gap-4 animate-fade-in">
+        <ShimmerBlock className="h-20" />
+        <div className="grid grid-cols-1 md:grid-cols-[280px_1fr_260px] gap-4">
+          <ShimmerBlock className="h-96" />
+          <ShimmerBlock className="h-96" />
+          <ShimmerBlock className="h-96" />
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Error state ──────────────────────────────────────────── */
+  if (poolError || !pool) {
+    return (
+      <Card className="max-w-lg mx-auto mt-20 text-center animate-fade-in">
+        <h2 className="text-xl font-heading font-semibold text-v-text-primary mb-2">
+          Pool Not Found
+        </h2>
+        <p className="text-v-text-secondary">
+          {poolError || 'Unable to load pool data. Check the address and try again.'}
+        </p>
+      </Card>
+    );
+  }
+
+  /* ── 3-column layout ──────────────────────────────────────── */
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Sticky header bar */}
+      <div
+        className="animate-slide-up sticky top-16 z-10 -mx-1 px-1"
+        style={{ animationDelay: '0ms', animationFillMode: 'both' }}
+      >
+        <Card className="backdrop-blur-sm bg-v-surface/90">
+          <PoolHeader
+            pool={pool}
+            address={address}
+            activeBinPrice={activeBinPrice}
+          />
+          {isDemo && (
+            <div className="mt-3 flex items-center gap-2">
+              <Badge variant="success" dot>
+                Live Devnet
+              </Badge>
+              <span className="text-xs text-v-text-tertiary">
+                Real on-chain pool with bin shifting enabled
+              </span>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* 3-column grid: Swap | Chart | Stats */}
+      {/* On mobile: Chart first, then Swap, then Stats */}
+      <div
+        className="grid grid-cols-1 md:grid-cols-[280px_1fr_260px] gap-4 animate-slide-up"
+        style={{ animationDelay: '100ms', animationFillMode: 'both' }}
+      >
+        {/* Left column: Swap Panel (order-2 on mobile, order-1 on md+) */}
+        <div className="order-2 md:order-1">
+          {poolKey && (
+            <SwapPanel
+              pool={pool}
+              poolAddress={poolKey}
+              binArray={binArray}
+              onSwapComplete={handleSwapComplete}
+            />
+          )}
+        </div>
+
+        {/* Center column: Bin Chart (order-1 on mobile, order-2 on md+) */}
+        <Card className="order-1 md:order-2 min-h-0">
+          <h2 className="text-base font-heading font-semibold text-v-text-primary mb-3">
+            Liquidity Distribution
+          </h2>
+          {binLoading && !binArray ? (
+            <div className="h-64 animate-shimmer rounded-lg" />
+          ) : chartData ? (
+            <BinChart
+              bins={chartData.bins}
+              maxLiquidity={chartData.maxLiquidity}
+              activeBinId={pool.activeBinId}
+            />
+          ) : (
+            <div className="flex items-center justify-center h-64 text-v-text-tertiary">
+              No bin data available
+            </div>
+          )}
+        </Card>
+
+        {/* Right column: Stats (order-3 on all) */}
+        <div className="order-3">
+          <StatsCards pool={pool} activeBinPrice={activeBinPrice} />
+        </div>
+      </div>
+    </div>
+  );
+}

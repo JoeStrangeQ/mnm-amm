@@ -1,0 +1,320 @@
+'use client';
+
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { PublicKey } from '@solana/web3.js';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
+import { usePositions } from '@/hooks/usePositions';
+import { usePool } from '@/hooks/usePool';
+import { DEMO_POOL_ADDRESS } from '@/lib/constants';
+import { formatAddress, formatBN, getTokenSymbol } from '@/lib/format';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import {
+  shiftModeLabel,
+  shiftModeBadgeVariant,
+} from '@/lib/shift-mode';
+import type { Position } from '@sdk/types';
+
+function BinRangeBar({
+  lowerBinId,
+  upperBinId,
+  activeBinId,
+}: {
+  lowerBinId: number;
+  upperBinId: number;
+  activeBinId: number | null;
+}) {
+  const rangeSize = upperBinId - lowerBinId + 1;
+  const inRange =
+    activeBinId !== null &&
+    activeBinId >= lowerBinId &&
+    activeBinId <= upperBinId;
+  const activePos = inRange
+    ? ((activeBinId! - lowerBinId) / rangeSize) * 100
+    : null;
+  const isBelow = activeBinId !== null && activeBinId < lowerBinId;
+
+  return (
+    <div className="mt-4 pt-3 border-t border-v-border">
+      <div className="flex items-center justify-between text-xs text-v-text-tertiary mb-1.5">
+        <span className="font-mono">{lowerBinId}</span>
+        <span className="uppercase tracking-wider">Bin Range</span>
+        <span className="font-mono">{upperBinId}</span>
+      </div>
+      <div className="relative h-2 rounded-full bg-v-surface-raised overflow-hidden">
+        {/* Filled range */}
+        <div
+          className="absolute inset-0 rounded-full"
+          style={{
+            background: inRange
+              ? 'linear-gradient(90deg, #00E5FF40, #00E5FF, #00FFC880)'
+              : '#00E5FF30',
+          }}
+        />
+        {/* Active bin marker */}
+        {activePos !== null && (
+          <div
+            className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_6px_#00E5FF]"
+            style={{ left: `${activePos}%` }}
+          />
+        )}
+      </div>
+      {activeBinId !== null && !inRange && (
+        <div className={`text-xs mt-1 font-mono ${isBelow ? 'text-left' : 'text-right'}`}>
+          <span className="text-v-accent-warn">
+            {isBelow ? `← active bin ${activeBinId - lowerBinId} below` : `active bin ${activeBinId - upperBinId} above →`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PositionCard({
+  position,
+  positionAddress,
+  poolAddress,
+}: {
+  position: Position;
+  positionAddress: PublicKey;
+  poolAddress: string;
+}) {
+  const { pool } = usePool(poolAddress);
+
+  const symbolX = pool
+    ? getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')
+    : 'Token X';
+  const symbolY = pool
+    ? getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')
+    : 'Token Y';
+
+  const hasLiquidity = position.liquidityShares.some((s) => !s.isZero());
+
+  const activeBins = position.liquidityShares.filter((s) => !s.isZero()).length;
+
+  const inRange = pool
+    ? pool.activeBinId >= position.lowerBinId &&
+      pool.activeBinId <= position.upperBinId
+    : false;
+
+  return (
+    <Link href={`/pool/${poolAddress}`}>
+      <Card className="hover:border-v-border-active transition-all duration-flow ease-flow">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex -space-x-2">
+              <div className="w-8 h-8 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent">
+                {symbolX.slice(0, 2)}
+              </div>
+              <div className="w-8 h-8 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent-hot">
+                {symbolY.slice(0, 2)}
+              </div>
+            </div>
+            <div>
+              <span className="text-v-text-primary font-heading font-semibold">
+                {symbolX} / {symbolY}
+              </span>
+              <div className="text-xs font-mono text-v-text-tertiary">
+                {formatAddress(positionAddress.toBase58())}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {inRange ? (
+              <Badge variant="success" dot>In Range</Badge>
+            ) : (
+              <Badge variant="warning">Out of Range</Badge>
+            )}
+            <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
+              {shiftModeLabel(position.shiftMode)}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 text-sm">
+          <div>
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
+            <div className="font-mono tabular-nums text-v-text-primary">
+              {position.lowerBinId} — {position.upperBinId}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Active Bins</div>
+            <div className="font-mono tabular-nums text-v-text-primary">
+              {activeBins} / {position.upperBinId - position.lowerBinId + 1}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Status</div>
+            <div className={`font-mono ${hasLiquidity ? 'text-v-accent-hot' : 'text-v-text-tertiary'}`}>
+              {hasLiquidity ? 'Active' : 'Empty'}
+            </div>
+          </div>
+        </div>
+
+        <BinRangeBar
+          lowerBinId={position.lowerBinId}
+          upperBinId={position.upperBinId}
+          activeBinId={pool ? pool.activeBinId : null}
+        />
+
+        {(!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
+          <div className="mt-4 pt-3 border-t border-v-border">
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Unclaimed Fees</div>
+            <div className="flex gap-4 font-mono tabular-nums text-sm">
+              {!position.feesOwedX.isZero() && (
+                <span className="text-v-accent">{formatBN(position.feesOwedX)} {symbolX}</span>
+              )}
+              {!position.feesOwedY.isZero() && (
+                <span className="text-v-accent-hot">{formatBN(position.feesOwedY)} {symbolY}</span>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+    </Link>
+  );
+}
+
+export default function PositionManager() {
+  const { publicKey, connecting } = useWallet();
+  const { setVisible } = useWalletModal();
+
+  const poolKey = useMemo(() => {
+    if (!DEMO_POOL_ADDRESS) return null;
+    try {
+      return new PublicKey(DEMO_POOL_ADDRESS);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const { positions, loading, error } = usePositions(poolKey);
+
+  return (
+    <div className="max-w-4xl mx-auto">
+      <div
+        className="mb-8 animate-slide-up"
+        style={{ animationDelay: '0ms', animationFillMode: 'both' }}
+      >
+        <h1 className="text-3xl font-heading font-bold text-v-text-primary mb-2">
+          Your Positions
+        </h1>
+        <p className="text-v-text-secondary">
+          Manage your Velocity liquidity positions
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3 text-xs">
+          <div className="flex items-center gap-1.5">
+            <Badge variant="default">Static</Badge>
+            <span className="text-v-text-tertiary">No shifting</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="success">Right</Badge>
+            <span className="text-v-text-tertiary">Follows uptrend</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="error">Left</Badge>
+            <span className="text-v-text-tertiary">Follows downtrend</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="info">Both</Badge>
+            <span className="text-v-text-tertiary">Bi-directional</span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="animate-slide-up"
+        style={{ animationDelay: '150ms', animationFillMode: 'both' }}
+      >
+        {!publicKey ? (
+          <Card className="flex flex-col items-center py-16">
+            <div className="w-16 h-16 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center mb-6">
+              <svg
+                className="w-7 h-7 text-v-text-tertiary"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1-6 0H5.25A2.25 2.25 0 0 0 3 12m18 0v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 9m18 0V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v3"
+                />
+              </svg>
+            </div>
+            <h2 className="text-v-text-primary font-heading font-semibold text-lg mb-2">
+              Connect your wallet
+            </h2>
+            <p className="text-v-text-secondary text-sm mb-6 max-w-sm text-center">
+              Connect a Solana wallet to view your active liquidity positions.
+            </p>
+            <Button
+              size="lg"
+              loading={connecting}
+              onClick={() => setVisible(true)}
+            >
+              Connect Wallet
+            </Button>
+          </Card>
+        ) : loading ? (
+          <div className="space-y-3">
+            {[0, 1].map((i) => (
+              <div key={i} className="rounded-xl border border-v-border overflow-hidden h-36">
+                <div className="animate-shimmer h-full w-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <Card className="text-center py-12">
+            <p className="text-v-accent-danger text-sm font-mono">{error}</p>
+          </Card>
+        ) : positions.length > 0 ? (
+          <div className="space-y-3">
+            {positions.map((p) => (
+              <PositionCard
+                key={p.address.toBase58()}
+                position={p.account}
+                positionAddress={p.address}
+                poolAddress={DEMO_POOL_ADDRESS}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card className="flex flex-col items-center py-16">
+            <div className="w-16 h-16 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center mb-6">
+              <svg
+                className="w-7 h-7 text-v-text-tertiary"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"
+                />
+              </svg>
+            </div>
+            <h2 className="text-v-text-primary font-heading font-semibold text-lg mb-2">
+              No positions found
+            </h2>
+            <p className="text-v-text-secondary text-sm mb-6 max-w-sm text-center">
+              You don&apos;t have any active positions. Browse pools to add liquidity.
+            </p>
+            <Link href="/pools">
+              <Button variant="secondary" size="lg">
+                Browse Pools
+              </Button>
+            </Link>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

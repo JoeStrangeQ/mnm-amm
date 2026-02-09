@@ -1,0 +1,157 @@
+'use client';
+
+import { useState, useCallback, useMemo } from 'react';
+import { PublicKey } from '@solana/web3.js';
+import BN from 'bn.js';
+import type { PoolState, Position } from '@sdk/types';
+import { binIdToBinArrayIndex } from '@sdk/pda';
+import { useVelocity } from '@/hooks/useVelocity';
+import { useTokenAccounts } from '@/hooks/useTokenAccounts';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+
+interface RemoveLiquidityFormProps {
+  pool: PoolState;
+  poolAddress: PublicKey;
+  position: Position;
+  positionAddress: PublicKey;
+  onSuccess: () => void;
+  onCancel: () => void;
+}
+
+const PERCENT_OPTIONS = [25, 50, 75, 100];
+
+export function RemoveLiquidityForm({
+  pool,
+  poolAddress,
+  position,
+  positionAddress,
+  onSuccess,
+  onCancel,
+}: RemoveLiquidityFormProps) {
+  const client = useVelocity();
+  const { tokenAccountX, tokenAccountY } = useTokenAccounts(
+    pool.tokenMintX,
+    pool.tokenMintY
+  );
+  const [percent, setPercent] = useState(100);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const activeBins = useMemo(() => {
+    const bins: { binId: number; shares: BN }[] = [];
+    for (
+      let i = 0;
+      i < position.liquidityShares.length;
+      i++
+    ) {
+      const shares = position.liquidityShares[i];
+      if (shares && !shares.isZero()) {
+        bins.push({
+          binId: position.lowerBinId + i,
+          shares,
+        });
+      }
+    }
+    return bins;
+  }, [position]);
+
+  const handleRemove = useCallback(async () => {
+    if (!tokenAccountX || !tokenAccountY || activeBins.length === 0) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const binIds = activeBins.map((b) => b.binId);
+      const amounts = activeBins.map((b) =>
+        b.shares.mul(new BN(percent)).div(new BN(100))
+      );
+
+      const binArrayIndex = binIdToBinArrayIndex(position.lowerBinId);
+
+      await client.removeLiquidity(
+        poolAddress,
+        binArrayIndex,
+        position.lowerBinId,
+        binIds,
+        amounts,
+        tokenAccountX,
+        tokenAccountY
+      );
+
+      if (percent === 100) {
+        try {
+          await client.closePosition(poolAddress, position.lowerBinId);
+        } catch {
+          // Position may not be fully empty; non-critical
+        }
+      }
+
+      onSuccess();
+    } catch (err: any) {
+      setError(err.message || 'Failed to remove liquidity');
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    client,
+    poolAddress,
+    position,
+    activeBins,
+    percent,
+    tokenAccountX,
+    tokenAccountY,
+    onSuccess,
+  ]);
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold">Remove Liquidity</h3>
+        <button
+          className="text-sm text-white/40 hover:text-white"
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+
+      <p className="text-sm text-white/50 mb-4">
+        Position: bins {position.lowerBinId} — {position.upperBinId} ({activeBins.length}{' '}
+        active bins)
+      </p>
+
+      {/* Percentage selector */}
+      <div className="flex gap-2 mb-6">
+        {PERCENT_OPTIONS.map((p) => (
+          <button
+            key={p}
+            onClick={() => setPercent(p)}
+            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all
+              ${
+                percent === p
+                  ? 'bg-accent text-black'
+                  : 'bg-white/5 text-white/60 hover:bg-white/10'
+              }`}
+          >
+            {p}%
+          </button>
+        ))}
+      </div>
+
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full"
+        loading={loading}
+        disabled={activeBins.length === 0 || !tokenAccountX || !tokenAccountY}
+        onClick={handleRemove}
+      >
+        {percent === 100 ? 'Remove All & Close' : `Remove ${percent}%`}
+      </Button>
+
+      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+    </Card>
+  );
+}

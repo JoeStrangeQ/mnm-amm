@@ -8,3 +8,6 @@ test-ledger
 dist
 sdk/dist
 *.so
+app/.next
+app/.env.local
+app/.env.mainnet

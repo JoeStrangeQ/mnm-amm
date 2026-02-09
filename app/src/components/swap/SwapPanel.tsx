@@ -1,0 +1,357 @@
+'use client';
+
+import { useState, useMemo, useCallback } from 'react';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
+import { PublicKey } from '@solana/web3.js';
+import BN from 'bn.js';
+import type { PoolState, BinArray } from '@sdk/types';
+import { binIdToBinArrayIndex } from '@sdk/pda';
+import { useVelocity } from '@/hooks/useVelocity';
+import { useSwapPreview } from '@/hooks/useSwapPreview';
+import { useTokenAccounts } from '@/hooks/useTokenAccounts';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { SwapPreview } from './SwapPreview';
+import { formatBN, getTokenSymbol } from '@/lib/format';
+
+interface SwapPanelProps {
+  pool: PoolState;
+  poolAddress: PublicKey;
+  binArray: BinArray | null;
+  onSwapComplete?: () => void;
+}
+
+type SwapStage = 'idle' | 'building' | 'signing' | 'submitted' | 'confirming' | 'finalized' | 'error';
+
+const SLIPPAGE_PRESETS = [10, 50, 100]; // 0.1%, 0.5%, 1% in bps
+const SLIPPAGE_LABELS = ['0.1%', '0.5%', '1%'];
+
+export function SwapPanel({
+  pool,
+  poolAddress,
+  binArray,
+  onSwapComplete,
+}: SwapPanelProps) {
+  const client = useVelocity();
+  const { publicKey } = useWallet();
+  const { setVisible } = useWalletModal();
+  const [amountStr, setAmountStr] = useState('');
+  const [swapXtoY, setSwapXtoY] = useState(true);
+  const [swapStage, setSwapStage] = useState<SwapStage>('idle');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [slippageBps, setSlippageBps] = useState(50); // default 0.5%
+  const [customSlippage, setCustomSlippage] = useState('');
+  const [showSlippage, setShowSlippage] = useState(false);
+
+  const { balanceX, balanceY, tokenAccountX, tokenAccountY } =
+    useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
+
+  const amountIn = useMemo(() => {
+    if (!amountStr) return null;
+    try {
+      return new BN(amountStr);
+    } catch {
+      return null;
+    }
+  }, [amountStr]);
+
+  const preview = useSwapPreview(amountIn, swapXtoY, binArray, pool);
+
+  const balance = swapXtoY ? balanceX : balanceY;
+  const mintIn = swapXtoY ? pool.tokenMintX : pool.tokenMintY;
+  const mintOut = swapXtoY ? pool.tokenMintY : pool.tokenMintX;
+  const symbolIn = getTokenSymbol(mintIn.toBase58(), swapXtoY ? 'Token X' : 'Token Y');
+  const symbolOut = getTokenSymbol(mintOut.toBase58(), swapXtoY ? 'Token Y' : 'Token X');
+
+  const isSwapping = swapStage !== 'idle' && swapStage !== 'error' && swapStage !== 'finalized';
+
+  const stageLabel: Record<SwapStage, string> = {
+    idle: 'Swap',
+    building: 'Building...',
+    signing: 'Signing...',
+    submitted: 'Submitted',
+    confirming: 'Confirming...',
+    finalized: 'Done',
+    error: 'Swap',
+  };
+
+  const handleSwap = useCallback(async () => {
+    if (!publicKey || !amountIn || !preview.amountOut || !tokenAccountX || !tokenAccountY) return;
+
+    setSwapStage('building');
+    setError('');
+    setSuccess('');
+
+    try {
+      const minAmountOut = preview.amountOut.mul(new BN(10000 - slippageBps)).div(new BN(10000));
+      const binArrayIndex = binIdToBinArrayIndex(pool.activeBinId);
+
+      setSwapStage('signing');
+
+      const sig = await client.swap(
+        poolAddress,
+        binArrayIndex,
+        amountIn,
+        minAmountOut,
+        swapXtoY,
+        swapXtoY ? tokenAccountX : tokenAccountY,
+        swapXtoY ? tokenAccountY : tokenAccountX
+      );
+
+      setSwapStage('submitted');
+
+      const connection = client.provider.connection;
+      const { blockhash, lastValidBlockHeight } =
+        await connection.getLatestBlockhash('confirmed');
+
+      setSwapStage('confirming');
+
+      // Soft timeout: show "Still confirming..." after 30s without erroring
+      const slowTimer = setTimeout(() => {
+        setSuccess('Still confirming...');
+      }, 30_000);
+
+      const confirmation = await connection.confirmTransaction(
+        { signature: sig, blockhash, lastValidBlockHeight },
+        'confirmed'
+      );
+
+      clearTimeout(slowTimer);
+
+      if (confirmation.value.err) {
+        throw new Error(
+          `Transaction failed: ${JSON.stringify(confirmation.value.err)}`
+        );
+      }
+
+      setSwapStage('finalized');
+      setSuccess(`Confirmed: ${sig.slice(0, 8)}...`);
+      setAmountStr('');
+      onSwapComplete?.();
+
+      // Reset after showing finalized
+      setTimeout(() => setSwapStage('idle'), 2000);
+    } catch (err: any) {
+      setSwapStage('error');
+      setError(err.message || 'Swap failed');
+      setTimeout(() => setSwapStage('idle'), 100);
+    }
+  }, [
+    publicKey,
+    amountIn,
+    preview.amountOut,
+    tokenAccountX,
+    tokenAccountY,
+    pool.activeBinId,
+    swapXtoY,
+    slippageBps,
+    client,
+    poolAddress,
+    onSwapComplete,
+  ]);
+
+  const handleSlippagePreset = (bps: number) => {
+    setSlippageBps(bps);
+    setCustomSlippage('');
+  };
+
+  const handleCustomSlippage = (val: string) => {
+    const clean = val.replace(/[^0-9.]/g, '');
+    setCustomSlippage(clean);
+    const parsed = parseFloat(clean);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 50) {
+      setSlippageBps(Math.round(parsed * 100));
+    }
+  };
+
+  return (
+    <Card className="sticky top-24">
+      <h2 className="text-lg font-heading font-semibold text-v-text-primary mb-4">Swap</h2>
+
+      {/* Direction toggle */}
+      <button
+        onClick={() => {
+          setSwapXtoY(!swapXtoY);
+          setAmountStr('');
+          setError('');
+          setSuccess('');
+        }}
+        className="w-full flex items-center justify-between p-3 mb-4 rounded-xl
+          bg-v-surface border border-v-border
+          hover:border-v-accent/30 hover:bg-v-surface-raised/50
+          transition-all duration-flow ease-flow group"
+      >
+        <span className={`text-sm font-semibold transition-colors duration-snap ${
+          swapXtoY ? 'text-v-accent' : 'text-v-text-secondary'
+        }`}>
+          {symbolIn}
+        </span>
+        <span className="text-v-accent group-hover:scale-110 transition-transform duration-snap">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10h12m0 0l-3-3m3 3l-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </span>
+        <span className={`text-sm font-semibold transition-colors duration-snap ${
+          !swapXtoY ? 'text-v-accent' : 'text-v-text-secondary'
+        }`}>
+          {symbolOut}
+        </span>
+      </button>
+
+      {/* Amount input */}
+      <div className="relative">
+        <Input
+          label={`Amount In (${symbolIn})`}
+          type="text"
+          placeholder="0"
+          value={amountStr}
+          onChange={(e) => {
+            setAmountStr(e.target.value.replace(/[^0-9]/g, ''));
+            setError('');
+            setSuccess('');
+          }}
+        />
+        {balance && (
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-xs text-v-text-tertiary font-mono tabular-nums">
+              Balance: {formatBN(balance)}
+            </span>
+            <button
+              className="text-xs text-v-accent hover:text-v-accent-hot transition-colors duration-snap"
+              onClick={() => setAmountStr(balance.toString())}
+            >
+              MAX
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Slippage control */}
+      <div className="mt-3">
+        <button
+          onClick={() => setShowSlippage(!showSlippage)}
+          className="text-xs text-v-text-tertiary hover:text-v-text-secondary transition-colors duration-snap flex items-center gap-1"
+        >
+          Slippage: {(slippageBps / 100).toFixed(1)}%
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            className={`transition-transform duration-snap ${showSlippage ? 'rotate-180' : ''}`}
+          >
+            <path d="M3 5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </button>
+        {showSlippage && (
+          <div className="mt-2 flex items-center gap-1.5">
+            {SLIPPAGE_PRESETS.map((bps, i) => (
+              <button
+                key={bps}
+                onClick={() => handleSlippagePreset(bps)}
+                className={`px-2.5 py-1 text-xs rounded-lg font-mono transition-all duration-snap ${
+                  slippageBps === bps && !customSlippage
+                    ? 'bg-v-accent text-v-void font-semibold'
+                    : 'bg-v-surface-raised text-v-text-secondary border border-v-border hover:border-v-border-active'
+                }`}
+              >
+                {SLIPPAGE_LABELS[i]}
+              </button>
+            ))}
+            <input
+              type="text"
+              placeholder="Custom"
+              value={customSlippage}
+              onChange={(e) => handleCustomSlippage(e.target.value)}
+              className="w-16 px-2 py-1 text-xs font-mono bg-v-surface border border-v-border rounded-lg
+                text-v-text-primary placeholder:text-v-text-tertiary
+                focus:border-v-accent focus:outline-none focus:ring-1 focus:ring-v-accent/30
+                transition-all duration-snap"
+            />
+            <span className="text-xs text-v-text-tertiary">%</span>
+          </div>
+        )}
+      </div>
+
+      {/* Preview */}
+      <SwapPreview
+        amountOut={preview.amountOut}
+        fee={preview.fee}
+        priceImpact={preview.priceImpact}
+        symbolOut={symbolOut}
+      />
+
+      {/* Swap lifecycle stages indicator */}
+      {isSwapping && (
+        <div className="mt-3 flex items-center gap-2">
+          {(['building', 'signing', 'submitted', 'confirming', 'finalized'] as string[]).map((stage) => {
+            const stageOrder: Record<string, number> = {
+              building: 0, signing: 1, submitted: 2, confirming: 3, finalized: 4,
+            };
+            const currentIdx = stageOrder[swapStage] ?? -1;
+            const stageIdx = stageOrder[stage] ?? -1;
+            const isCompleted = stageIdx < currentIdx;
+            const isCurrent = stage === swapStage;
+
+            return (
+              <div key={stage} className="flex items-center gap-1">
+                <div
+                  className={`w-1.5 h-1.5 rounded-full transition-all duration-flow ${
+                    isCompleted
+                      ? 'bg-v-accent-hot'
+                      : isCurrent
+                        ? 'bg-v-accent animate-pulse'
+                        : 'bg-v-border'
+                  }`}
+                />
+                <span
+                  className={`text-[10px] font-mono uppercase tracking-wider ${
+                    isCurrent ? 'text-v-accent' : isCompleted ? 'text-v-accent-hot' : 'text-v-text-tertiary'
+                  }`}
+                >
+                  {stage}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Swap button */}
+      <div className="mt-4">
+        {!publicKey ? (
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            onClick={() => setVisible(true)}
+          >
+            Connect Wallet
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            loading={isSwapping || preview.loading}
+            disabled={!amountIn || !preview.amountOut}
+            onClick={handleSwap}
+          >
+            {stageLabel[swapStage]}
+          </Button>
+        )}
+      </div>
+
+      {/* Status messages */}
+      {error && (
+        <p className="mt-3 text-sm text-v-accent-danger font-mono">{error}</p>
+      )}
+      {success && (
+        <p className="mt-3 text-sm text-v-accent-hot font-mono">{success}</p>
+      )}
+    </Card>
+  );
+}

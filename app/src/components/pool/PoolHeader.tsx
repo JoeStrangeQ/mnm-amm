@@ -1,0 +1,87 @@
+'use client';
+
+import Link from 'next/link';
+import type { PoolState } from '@sdk/types';
+import { Badge } from '@/components/ui/Badge';
+import { formatAddress, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import {
+  shiftModeLabel,
+  shiftModeBadgeVariant,
+} from '@/lib/shift-mode';
+
+interface PoolHeaderProps {
+  pool: PoolState;
+  address: string;
+  activeBinPrice: number;
+  priceChange24h?: number;
+  volume24h?: number;
+}
+
+export function PoolHeader({
+  pool,
+  address,
+  activeBinPrice,
+  priceChange24h,
+  volume24h,
+}: PoolHeaderProps) {
+  const symbolX = getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X');
+  const symbolY = getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y');
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-heading font-bold tracking-tight text-v-text-primary">
+            {symbolX} / {symbolY}
+          </h1>
+          <p className="text-sm text-v-text-tertiary mt-0.5 font-mono tracking-wide">
+            {formatAddress(address)}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge>{pool.binStep} bps</Badge>
+          <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
+            {shiftModeLabel(pool.shiftDefaultMode)}
+          </Badge>
+          {pool.isPaused && <Badge variant="error">Paused</Badge>}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-6">
+        <div className="text-right">
+          <div className="text-xs text-v-text-tertiary uppercase tracking-wider">Price</div>
+          <div className="text-xl font-mono font-semibold tabular-nums text-v-text-primary">
+            {formatPriceNumber(activeBinPrice)}
+          </div>
+        </div>
+        {priceChange24h !== undefined && (
+          <div className="text-right">
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider">24h</div>
+            <div
+              className={`text-lg font-mono font-semibold tabular-nums ${
+                priceChange24h >= 0 ? 'text-v-accent-hot' : 'text-v-accent-danger'
+              }`}
+            >
+              {priceChange24h >= 0 ? '+' : ''}
+              {priceChange24h.toFixed(2)}%
+            </div>
+          </div>
+        )}
+        {volume24h !== undefined && (
+          <div className="text-right">
+            <div className="text-xs text-v-text-tertiary uppercase tracking-wider">Volume</div>
+            <div className="text-lg font-mono font-semibold tabular-nums text-v-text-primary">
+              ${volume24h.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            </div>
+          </div>
+        )}
+        <Link
+          href={`/pool/${address}/position`}
+          className="text-sm text-v-accent hover:text-v-accent-hot transition-colors duration-snap"
+        >
+          Positions &rarr;
+        </Link>
+      </div>
+    </div>
+  );
+}
