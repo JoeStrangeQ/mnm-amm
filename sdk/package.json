@@ -1,7 +1,7 @@
 {
-  "name": "@velocity-amm/sdk",
+  "name": "@mnm-amm/sdk",
   "version": "0.1.0",
-  "description": "TypeScript SDK for the Velocity Dynamic Bin Shifting AMM on Solana",
+  "description": "TypeScript SDK for the MnM Dynamic Bin Shifting AMM on Solana",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

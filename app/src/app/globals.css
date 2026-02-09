@@ -3,44 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --v-void: #06080C;
-  --v-surface: #0D1117;
-  --v-surface-raised: #161B22;
-  --v-border: #21262D;
-  --v-border-active: #30363D;
-  --v-text-primary: #E6EDF3;
-  --v-text-secondary: #8B949E;
-  --v-text-tertiary: #484F58;
-  --v-accent: #00E5FF;
-  --v-accent-dim: #00E5FF26;
-  --v-accent-hot: #00FFC8;
-  --v-accent-warn: #FFB800;
-  --v-accent-danger: #FF3D57;
-  --v-bin-active: #00E5FF;
-  --v-bin-adjacent: #00E5FF80;
-  --v-bin-distant: #00E5FF20;
-  --v-bin-empty: #161B22;
-  --v-ease-snap: cubic-bezier(0.2, 0, 0, 1);
-  --v-ease-flow: cubic-bezier(0.4, 0, 0.2, 1);
-  --v-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --m-void: #06080C;
+  --m-surface: #0D1117;
+  --m-surface-raised: #161B22;
+  --m-border: #21262D;
+  --m-border-active: #30363D;
+  --m-text-primary: #E6EDF3;
+  --m-text-secondary: #8B949E;
+  --m-text-tertiary: #484F58;
+  --m-accent: #A866DD;
+  --m-accent-dim: #A866DD26;
+  --m-accent-hot: #B6D162;
+  --m-accent-warn: #FFB800;
+  --m-accent-danger: #FF3D57;
+  --m-bin-active: #A866DD;
+  --m-bin-adjacent: #A866DD80;
+  --m-bin-distant: #A866DD20;
+  --m-bin-empty: #161B22;
+  --m-ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --m-ease-flow: cubic-bezier(0.4, 0, 0.2, 1);
+  --m-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Legacy aliases */
   --bg-primary: #06080C;
   --bg-card: #0D1117;
   --border-subtle: #21262D;
-  --accent: #00E5FF;
+  --accent: #A866DD;
 }
 
 body {
-  background-color: var(--v-void);
-  color: var(--v-text-primary);
+  background-color: var(--m-void);
+  color: var(--m-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* Wallet adapter modal overrides */
 .wallet-adapter-modal-wrapper {
-  background-color: var(--v-surface) !important;
+  background-color: var(--m-surface) !important;
 }
 
 .wallet-adapter-button {
@@ -53,16 +53,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--v-void);
+  background: var(--m-void);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--v-border);
+  background: var(--m-border);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--v-border-active);
+  background: var(--m-border-active);
 }
 
 /* ── Animation keyframes ───────────────────────────────────── */
@@ -99,10 +99,10 @@ body {
 @keyframes pulse-glow {
   0%,
   100% {
-    box-shadow: 0 0 8px rgba(0, 229, 255, 0.3);
+    box-shadow: 0 0 8px rgba(168, 102, 221, 0.3);
   }
   50% {
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.6);
+    box-shadow: 0 0 20px rgba(168, 102, 221, 0.6);
   }
 }
 
@@ -168,19 +168,19 @@ body {
 }
 
 .gradient-text {
-  background: linear-gradient(135deg, var(--v-accent), var(--v-accent-hot));
+  background: linear-gradient(135deg, #A866DD, #B6D162);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .glow-card {
-  transition: border-color var(--v-ease-flow) 350ms, box-shadow var(--v-ease-flow) 350ms;
+  transition: border-color var(--m-ease-flow) 350ms, box-shadow var(--m-ease-flow) 350ms;
 }
 
 .glow-card:hover {
-  border-color: rgba(0, 229, 255, 0.2);
-  box-shadow: 0 0 24px rgba(0, 229, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  border-color: rgba(168, 102, 221, 0.2);
+  box-shadow: 0 0 24px rgba(168, 102, 221, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .active-bin-line {

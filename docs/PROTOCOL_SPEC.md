@@ -1,8 +1,8 @@
-# Velocity AMM -- Protocol Specification
+# MnM -- Protocol Specification
 
 ## 1. Overview
 
-Velocity is a bin-based concentrated liquidity AMM on Solana. Liquidity is deposited into discrete price bins. Each bin holds reserves of token X and token Y at a fixed price. Swaps traverse bins from the active bin outward, consuming liquidity at each price point. The `move_liquidity` instruction enables dynamic bin shifting, allowing liquidity to follow price.
+MnM is a bin-based concentrated liquidity AMM on Solana. Liquidity is deposited into discrete price bins. Each bin holds reserves of token X and token Y at a fixed price. Swaps traverse bins from the active bin outward, consuming liquidity at each price point. The `move_liquidity` instruction enables dynamic bin shifting, allowing liquidity to follow price.
 
 **Program ID:** `AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo`
 
@@ -366,7 +366,7 @@ Wrapping arithmetic (`wrapping_add`, `wrapping_sub`) handles u128 overflow grace
 
 ## 7. Dynamic Bin Shifting
 
-The `move_liquidity` instruction is the core of Velocity's Maverick-style engine. It allows liquidity to be repositioned across bins without withdrawing and redepositing.
+The `move_liquidity` instruction is the core of MnM's Maverick-style engine. It allows liquidity to be repositioned across bins without withdrawing and redepositing.
 
 **Use cases:**
 - Follow-price strategies: shift liquidity to track the active bin

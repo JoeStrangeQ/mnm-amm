@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::PositionClosed;
 use crate::state::{PoolState, Position, MAX_BINS_PER_POSITION};
 
@@ -27,14 +27,14 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
     for i in 0..MAX_BINS_PER_POSITION {
         require!(
             position.liquidity_shares[i] == 0,
-            VelocityError::PositionNotEmpty
+            MnmError::PositionNotEmpty
         );
     }
 
     // Verify no unclaimed fees
     require!(
         position.fees_owed_x == 0 && position.fees_owed_y == 0,
-        VelocityError::PositionNotEmpty
+        MnmError::PositionNotEmpty
     );
 
     drop(position);

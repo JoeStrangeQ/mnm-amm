@@ -8,19 +8,19 @@ interface BadgeProps {
 }
 
 const variantStyles = {
-  default: 'bg-v-surface-raised text-v-text-secondary border border-v-border',
-  success: 'bg-v-accent-hot/15 text-v-accent-hot',
-  warning: 'bg-v-accent-warn/15 text-v-accent-warn',
-  error: 'bg-v-accent-danger/15 text-v-accent-danger',
-  info: 'bg-v-accent/15 text-v-accent',
+  default: 'bg-m-surface-raised text-m-text-secondary border border-m-border',
+  success: 'bg-m-accent-hot/15 text-m-accent-hot',
+  warning: 'bg-m-accent-warn/15 text-m-accent-warn',
+  error: 'bg-m-accent-danger/15 text-m-accent-danger',
+  info: 'bg-m-accent/15 text-m-accent',
 };
 
 const dotColors = {
-  default: 'bg-v-text-tertiary',
-  success: 'bg-v-accent-hot',
-  warning: 'bg-v-accent-warn',
-  error: 'bg-v-accent-danger',
-  info: 'bg-v-accent',
+  default: 'bg-m-text-tertiary',
+  success: 'bg-m-accent-hot',
+  warning: 'bg-m-accent-warn',
+  error: 'bg-m-accent-danger',
+  info: 'bg-m-accent',
 };
 
 export function Badge({

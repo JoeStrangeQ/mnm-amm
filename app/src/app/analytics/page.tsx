@@ -34,18 +34,18 @@ function StatCard({
       style={{ animationDelay: delay, animationFillMode: 'both' }}
     >
       <Card>
-        <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-2">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-2">
           {label}
         </div>
         <div
           className={`text-2xl font-mono tabular-nums font-semibold ${
-            accent ? 'text-v-accent' : 'text-v-text-primary'
+            accent ? 'text-m-accent' : 'text-m-text-primary'
           }`}
         >
           {value}
         </div>
         {sub && (
-          <div className="text-xs text-v-text-tertiary mt-1">{sub}</div>
+          <div className="text-xs text-m-text-tertiary mt-1">{sub}</div>
         )}
       </Card>
     </div>
@@ -66,14 +66,14 @@ function LiquidityBar({
   const pct = max > 0 ? (value / max) * 100 : 0;
   return (
     <div className="flex items-center gap-3">
-      <span className="text-xs text-v-text-tertiary w-20 shrink-0">{label}</span>
-      <div className="flex-1 h-2 rounded-full bg-v-surface-raised overflow-hidden">
+      <span className="text-xs text-m-text-tertiary w-20 shrink-0">{label}</span>
+      <div className="flex-1 h-2 rounded-full bg-m-surface-raised overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-flow"
           style={{ width: `${pct}%`, background: color }}
         />
       </div>
-      <span className="text-xs font-mono tabular-nums text-v-text-secondary w-24 text-right">
+      <span className="text-xs font-mono tabular-nums text-m-text-secondary w-24 text-right">
         {value.toLocaleString()}
       </span>
     </div>
@@ -150,10 +150,10 @@ export default function AnalyticsDashboard() {
         className="mb-8 animate-slide-up"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <h1 className="text-3xl font-heading font-bold text-v-text-primary mb-2">
+        <h1 className="text-3xl font-heading font-bold text-m-text-primary mb-2">
           Analytics
         </h1>
-        <p className="text-v-text-secondary">
+        <p className="text-m-text-secondary">
           Pool performance and liquidity metrics
         </p>
       </div>
@@ -161,14 +161,14 @@ export default function AnalyticsDashboard() {
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="rounded-xl border border-v-border overflow-hidden h-24">
+            <div key={i} className="rounded-xl border border-m-border overflow-hidden h-24">
               <div className="animate-shimmer h-full w-full" />
             </div>
           ))}
         </div>
       ) : error || !pool ? (
         <Card className="text-center py-12">
-          <p className="text-v-accent-danger text-sm font-mono">
+          <p className="text-m-accent-danger text-sm font-mono">
             {error || 'No pool configured'}
           </p>
         </Card>
@@ -209,30 +209,30 @@ export default function AnalyticsDashboard() {
             style={{ animationDelay: '300ms', animationFillMode: 'both' }}
           >
             <Card>
-              <h3 className="text-sm font-heading font-semibold text-v-text-primary mb-4">
+              <h3 className="text-sm font-heading font-semibold text-m-text-primary mb-4">
                 Pool Configuration
               </h3>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-v-text-tertiary">Token X</span>
-                  <span className="font-mono text-v-accent">{symbolX}</span>
+                  <span className="text-m-text-tertiary">Token X</span>
+                  <span className="font-mono text-m-accent">{symbolX}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-v-text-tertiary">Token Y</span>
-                  <span className="font-mono text-v-accent-hot">{symbolY}</span>
+                  <span className="text-m-text-tertiary">Token Y</span>
+                  <span className="font-mono text-m-accent-hot">{symbolY}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-v-text-tertiary">Bin Step</span>
-                  <span className="font-mono text-v-text-primary">{pool.binStep} bps ({(pool.binStep / 100).toFixed(2)}%)</span>
+                  <span className="text-m-text-tertiary">Bin Step</span>
+                  <span className="font-mono text-m-text-primary">{pool.binStep} bps ({(pool.binStep / 100).toFixed(2)}%)</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-v-text-tertiary">Status</span>
+                  <span className="text-m-text-tertiary">Status</span>
                   <Badge variant={pool.isPaused ? 'error' : 'success'} dot={!pool.isPaused}>
                     {pool.isPaused ? 'Paused' : 'Active'}
                   </Badge>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-v-text-tertiary">Shift</span>
+                  <span className="text-m-text-tertiary">Shift</span>
                   <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)} dot={pool.shiftEnabled === 1}>
                     {pool.shiftEnabled ? shiftModeLabel(pool.shiftDefaultMode) : 'Disabled'}
                   </Badge>
@@ -241,34 +241,34 @@ export default function AnalyticsDashboard() {
             </Card>
 
             <Card>
-              <h3 className="text-sm font-heading font-semibold text-v-text-primary mb-4">
+              <h3 className="text-sm font-heading font-semibold text-m-text-primary mb-4">
                 Accumulated Protocol Fees
               </h3>
               <div className="space-y-4">
                 <div>
                   <div className="flex justify-between items-baseline mb-1">
-                    <span className="text-xs text-v-text-tertiary">{symbolX}</span>
-                    <span className="font-mono tabular-nums text-v-accent text-lg">
+                    <span className="text-xs text-m-text-tertiary">{symbolX}</span>
+                    <span className="font-mono tabular-nums text-m-accent text-lg">
                       {formatBN(pool.protocolFeesX)}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-v-surface-raised overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-m-surface-raised overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-v-accent/60"
+                      className="h-full rounded-full bg-m-accent/60"
                       style={{ width: pool.protocolFeesX.isZero() ? '0%' : '100%' }}
                     />
                   </div>
                 </div>
                 <div>
                   <div className="flex justify-between items-baseline mb-1">
-                    <span className="text-xs text-v-text-tertiary">{symbolY}</span>
-                    <span className="font-mono tabular-nums text-v-accent-hot text-lg">
+                    <span className="text-xs text-m-text-tertiary">{symbolY}</span>
+                    <span className="font-mono tabular-nums text-m-accent-hot text-lg">
                       {formatBN(pool.protocolFeesY)}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-v-surface-raised overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-m-surface-raised overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-v-accent-hot/60"
+                      className="h-full rounded-full bg-m-accent-hot/60"
                       style={{ width: pool.protocolFeesY.isZero() ? '0%' : '100%' }}
                     />
                   </div>
@@ -284,32 +284,32 @@ export default function AnalyticsDashboard() {
               style={{ animationDelay: '400ms', animationFillMode: 'both' }}
             >
               <Card>
-                <h3 className="text-sm font-heading font-semibold text-v-text-primary mb-4">
+                <h3 className="text-sm font-heading font-semibold text-m-text-primary mb-4">
                   Liquidity Breakdown — Bin Array {binArray?.index}
                 </h3>
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                   <div>
-                    <div className="text-xs text-v-text-tertiary mb-1">Active Bins</div>
-                    <div className="text-lg font-mono tabular-nums text-v-text-primary">
-                      {binStats.activeBins} <span className="text-v-text-tertiary text-sm">/ 64</span>
+                    <div className="text-xs text-m-text-tertiary mb-1">Active Bins</div>
+                    <div className="text-lg font-mono tabular-nums text-m-text-primary">
+                      {binStats.activeBins} <span className="text-m-text-tertiary text-sm">/ 64</span>
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-v-text-tertiary mb-1">Total {symbolX}</div>
-                    <div className="text-lg font-mono tabular-nums text-v-accent">
+                    <div className="text-xs text-m-text-tertiary mb-1">Total {symbolX}</div>
+                    <div className="text-lg font-mono tabular-nums text-m-accent">
                       {binStats.totalX.toLocaleString()}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-v-text-tertiary mb-1">Total {symbolY}</div>
-                    <div className="text-lg font-mono tabular-nums text-v-accent-hot">
+                    <div className="text-xs text-m-text-tertiary mb-1">Total {symbolY}</div>
+                    <div className="text-lg font-mono tabular-nums text-m-accent-hot">
                       {binStats.totalY.toLocaleString()}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-v-text-tertiary mb-1">Shift Liquidity</div>
-                    <div className="text-lg font-mono tabular-nums text-v-text-primary">
+                    <div className="text-xs text-m-text-tertiary mb-1">Shift Liquidity</div>
+                    <div className="text-lg font-mono tabular-nums text-m-text-primary">
                       {(binStats.shiftX + binStats.shiftY).toLocaleString()}
                     </div>
                   </div>
@@ -318,35 +318,35 @@ export default function AnalyticsDashboard() {
                 {/* Per-bin distribution bars */}
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-3 mb-2">
-                    <span className="text-xs text-v-text-tertiary w-20">Bin</span>
+                    <span className="text-xs text-m-text-tertiary w-20">Bin</span>
                     <div className="flex-1 flex gap-2">
                       <div className="flex items-center gap-1">
-                        <div className="w-2 h-2 rounded-full bg-v-accent" />
-                        <span className="text-xs text-v-text-tertiary">{symbolX}</span>
+                        <div className="w-2 h-2 rounded-full bg-m-accent" />
+                        <span className="text-xs text-m-text-tertiary">{symbolX}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <div className="w-2 h-2 rounded-full bg-v-accent-hot" />
-                        <span className="text-xs text-v-text-tertiary">{symbolY}</span>
+                        <div className="w-2 h-2 rounded-full bg-m-accent-hot" />
+                        <span className="text-xs text-m-text-tertiary">{symbolY}</span>
                       </div>
                     </div>
                   </div>
                   {binStats.distribution.map((d) => (
                     <div key={d.binId} className="flex items-center gap-3">
                       <span className={`text-xs font-mono w-20 shrink-0 ${
-                        pool.activeBinId === d.binId ? 'text-v-accent font-semibold' : 'text-v-text-tertiary'
+                        pool.activeBinId === d.binId ? 'text-m-accent font-semibold' : 'text-m-text-tertiary'
                       }`}>
                         {d.binId}{pool.activeBinId === d.binId ? ' *' : ''}
                       </span>
                       <div className="flex-1 flex gap-0.5 h-3">
                         {d.liqX > 0 && (
                           <div
-                            className="h-full rounded-l bg-v-accent/70"
+                            className="h-full rounded-l bg-m-accent/70"
                             style={{ width: `${(d.liqX / binStats.maxLiq) * 100}%` }}
                           />
                         )}
                         {d.liqY > 0 && (
                           <div
-                            className={`h-full bg-v-accent-hot/70 ${d.liqX === 0 ? 'rounded-l' : ''} rounded-r`}
+                            className={`h-full bg-m-accent-hot/70 ${d.liqX === 0 ? 'rounded-l' : ''} rounded-r`}
                             style={{ width: `${(d.liqY / binStats.maxLiq) * 100}%` }}
                           />
                         )}

@@ -5,7 +5,7 @@ import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
 import type { PoolState, Position } from '@sdk/types';
 import { binIdToBinArrayIndex } from '@sdk/pda';
-import { useVelocity } from '@/hooks/useVelocity';
+import { useMnm } from '@/hooks/useMnm';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -29,7 +29,7 @@ export function RemoveLiquidityForm({
   onSuccess,
   onCancel,
 }: RemoveLiquidityFormProps) {
-  const client = useVelocity();
+  const client = useMnm();
   const { tokenAccountX, tokenAccountY } = useTokenAccounts(
     pool.tokenMintX,
     pool.tokenMintY

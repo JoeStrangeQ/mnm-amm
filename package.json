@@ -1,7 +1,7 @@
 {
-  "name": "velocity-amm",
+  "name": "mnm-amm",
   "version": "0.1.0",
-  "description": "Velocity: Dynamic Bin Shifting AMM on Solana",
+  "description": "MnM: Dynamic Bin Shifting AMM on Solana",
   "license": "MIT",
   "scripts": {
     "lint:fix": "prettier */*.js \"*/**/*{.js,.ts}\" -w",

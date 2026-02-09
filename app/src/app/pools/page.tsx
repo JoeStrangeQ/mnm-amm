@@ -17,15 +17,15 @@ function PoolRow({ address }: { address: string }) {
 
   if (loading) {
     return (
-      <div className="glow-card bg-v-surface border border-v-border rounded-xl p-5">
+      <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5">
         <div className="flex items-center gap-4">
           <div className="flex -space-x-2">
-            <div className="w-9 h-9 rounded-full bg-v-surface-raised border border-v-border animate-shimmer" />
-            <div className="w-9 h-9 rounded-full bg-v-surface-raised border border-v-border animate-shimmer" />
+            <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border animate-shimmer" />
+            <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border animate-shimmer" />
           </div>
           <div className="flex-1">
-            <div className="h-4 w-32 bg-v-surface-raised rounded animate-shimmer mb-2" />
-            <div className="h-3 w-24 bg-v-surface-raised rounded animate-shimmer" />
+            <div className="h-4 w-32 bg-m-surface-raised rounded animate-shimmer mb-2" />
+            <div className="h-3 w-24 bg-m-surface-raised rounded animate-shimmer" />
           </div>
         </div>
       </div>
@@ -34,8 +34,8 @@ function PoolRow({ address }: { address: string }) {
 
   if (error || !pool) {
     return (
-      <div className="bg-v-surface border border-v-border rounded-xl p-5">
-        <p className="text-v-text-tertiary text-sm">
+      <div className="bg-m-surface border border-m-border rounded-xl p-5">
+        <p className="text-m-text-tertiary text-sm">
           Failed to load pool {formatAddress(address)}
         </p>
       </div>
@@ -49,26 +49,26 @@ function PoolRow({ address }: { address: string }) {
 
   return (
     <Link href={`/pool/${address}`}>
-      <div className="glow-card bg-v-surface border border-v-border rounded-xl p-5 hover:border-v-border-active transition-all duration-flow ease-flow">
+      <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5 hover:border-m-border-active transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex -space-x-2">
-              <div className="w-9 h-9 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent">
+              <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent">
                 {symbolX.slice(0, 2)}
               </div>
-              <div className="w-9 h-9 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent-hot">
+              <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent-hot">
                 {symbolY.slice(0, 2)}
               </div>
             </div>
 
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-v-text-primary font-heading font-semibold">
+                <span className="text-m-text-primary font-heading font-semibold">
                   {symbolX} / {symbolY}
                 </span>
                 <Badge variant="info">Active</Badge>
               </div>
-              <span className="text-xs font-mono text-v-text-tertiary">
+              <span className="text-xs font-mono text-m-text-tertiary">
                 {formatAddress(address)}
               </span>
             </div>
@@ -76,28 +76,28 @@ function PoolRow({ address }: { address: string }) {
 
           <div className="flex items-center gap-6">
             <div className="text-right hidden sm:block">
-              <div className="text-xs text-v-text-tertiary mb-0.5">Price</div>
-              <div className="text-sm font-mono tabular-nums text-v-text-primary">
+              <div className="text-xs text-m-text-tertiary mb-0.5">Price</div>
+              <div className="text-sm font-mono tabular-nums text-m-text-primary">
                 {formatPriceNumber(price)}
               </div>
             </div>
             <div className="text-right hidden sm:block">
-              <div className="text-xs text-v-text-tertiary mb-0.5">Bin Step</div>
-              <div className="text-sm font-mono text-v-text-primary">{pool.binStep} bps</div>
+              <div className="text-xs text-m-text-tertiary mb-0.5">Bin Step</div>
+              <div className="text-sm font-mono text-m-text-primary">{pool.binStep} bps</div>
             </div>
             <div className="text-right hidden sm:block">
-              <div className="text-xs text-v-text-tertiary mb-0.5">Fee</div>
-              <div className="text-sm font-mono text-v-text-primary">
+              <div className="text-xs text-m-text-tertiary mb-0.5">Fee</div>
+              <div className="text-sm font-mono text-m-text-primary">
                 {(pool.lpFeeBps / 100).toFixed(2)}%
               </div>
             </div>
             <div className="text-right">
-              <div className="text-xs text-v-text-tertiary mb-0.5">Shift</div>
+              <div className="text-xs text-m-text-tertiary mb-0.5">Shift</div>
               <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)} dot={pool.shiftEnabled === 1}>
                 {shiftModeLabel(pool.shiftDefaultMode)}
               </Badge>
             </div>
-            <div className="text-v-text-tertiary">
+            <div className="text-m-text-tertiary">
               &rarr;
             </div>
           </div>
@@ -114,11 +114,11 @@ export default function PoolExplorer() {
         className="mb-8 animate-slide-up"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <h1 className="text-3xl font-heading font-bold text-v-text-primary mb-2">
+        <h1 className="text-3xl font-heading font-bold text-m-text-primary mb-2">
           Pool Explorer
         </h1>
-        <p className="text-v-text-secondary">
-          Browse active Velocity AMM pools on Devnet
+        <p className="text-m-text-secondary">
+          Browse active MnM AMM pools on Devnet
         </p>
       </div>
 
@@ -130,9 +130,9 @@ export default function PoolExplorer() {
           <PoolRow address={DEMO_POOL_ADDRESS} />
         ) : (
           <Card className="text-center py-12">
-            <p className="text-v-text-secondary">
+            <p className="text-m-text-secondary">
               No pools configured. Set{' '}
-              <code className="font-mono text-v-accent text-xs">NEXT_PUBLIC_DEMO_POOL_ADDRESS</code>{' '}
+              <code className="font-mono text-m-accent text-xs">NEXT_PUBLIC_DEMO_POOL_ADDRESS</code>{' '}
               in your .env.local file.
             </p>
           </Card>
@@ -143,7 +143,7 @@ export default function PoolExplorer() {
         className="mt-6 text-center animate-slide-up"
         style={{ animationDelay: '300ms', animationFillMode: 'both' }}
       >
-        <p className="text-v-text-tertiary text-sm">
+        <p className="text-m-text-tertiary text-sm">
           More pools coming soon
         </p>
       </div>

@@ -1,6 +1,6 @@
-# Velocity AMM Security Audit Report
+# MnM Security Audit Report
 
-**Program:** Velocity AMM (Dynamic Bin Shifting AMM)
+**Program:** MnM (Dynamic Bin Shifting AMM)
 **Framework:** Anchor 0.30.1
 **Auditor:** SENTINEL
 **Date:** 2026-02-07
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-The Velocity AMM is a Maverick-style dynamic bin shifting AMM built on Solana using Anchor 0.30.1 with `zero_copy(unsafe)` accounts. The audit covers 10 instruction handlers, 4 state structures, 3 math modules, and the error definitions.
+The MnM is a Maverick-style dynamic bin shifting AMM built on Solana using Anchor 0.30.1 with `zero_copy(unsafe)` accounts. The audit covers 10 instruction handlers, 4 state structures, 3 math modules, and the error definitions.
 
 **Critical findings: 4** | **High findings: 7** | **Medium findings: 8** | **Low findings: 5** | **Informational: 4**
 
@@ -31,7 +31,7 @@ All critical and high findings have been resolved. V2 fixes (H-03 bitmap aliasin
 ### C-01: Unvalidated Token Mints in `initialize_pool` Allow Fake Pools
 
 **Severity:** CRITICAL
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/initialize_pool.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/initialize_pool.rs`
 **Lines:** 18-21
 
 **Description:**
@@ -59,7 +59,7 @@ pool.token_mint_y = ctx.accounts.token_mint_y.key();
 ### C-02: Unvalidated Mint Linkage in `initialize_vaults` Allows Mismatched Vaults
 
 **Severity:** CRITICAL
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/initialize_vaults.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/initialize_vaults.rs`
 **Lines:** 10-12
 
 **Description:**
@@ -85,9 +85,9 @@ constraint = token_mint_y.key() == pool.load()?.token_mint_y
 ### C-03: Missing Ownership Validation on `user_token_*` Accounts in `add_liquidity`, `remove_liquidity`, `claim_fees`, and `swap` Enable Token Theft
 
 **Severity:** CRITICAL
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/remove_liquidity.rs` (Lines 41-45)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/claim_fees.rs` (Lines 30-34)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs` (Lines 36-40)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/remove_liquidity.rs` (Lines 41-45)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/claim_fees.rs` (Lines 30-34)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs` (Lines 36-40)
 
 **Description:**
 In `remove_liquidity` and `claim_fees`, the `user_token_x` and `user_token_y` destination accounts have no constraint verifying that their owner is the signing `owner`. The PDA-signed vault transfer will send tokens to *any* token account the caller specifies.
@@ -119,7 +119,7 @@ pub user_token_out: Box<Account<'info, TokenAccount>>,
 ### C-04: Remove Liquidity Has No Position Shares Validation - Anyone Can Drain Bins They Don't Own
 
 **Severity:** CRITICAL
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/remove_liquidity.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/remove_liquidity.rs`
 **Lines:** 73-98
 
 **Description:**
@@ -149,7 +149,7 @@ position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
 ### H-01: `add_liquidity` Position Index Corruption When `lower_bin_id` Changes
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/add_liquidity.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/add_liquidity.rs`
 **Lines:** 101-116
 
 **Description:**
@@ -172,7 +172,7 @@ let pos_index = (param.bin_id - position.lower_bin_id) as usize; // Now stale fo
 ### H-02: Same-Bin Position Index Collision in `move_liquidity`
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/move_liquidity.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/move_liquidity.rs`
 **Lines:** 103-122
 
 **Description:**
@@ -201,10 +201,10 @@ if dst_bin_id < position.lower_bin_id {
 ### H-03: Bitmap Collision - `bin_id.rem_euclid(896)` Causes Aliasing Across Bin Arrays
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/add_liquidity.rs` (Line 98)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs` (Line 137)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/remove_liquidity.rs` (Line 106)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/move_liquidity.rs` (Lines 84, 99)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/add_liquidity.rs` (Line 98)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs` (Line 137)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/remove_liquidity.rs` (Line 106)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/move_liquidity.rs` (Lines 84, 99)
 
 **Description:**
 The tick map has only 896 bits (`[u64; 14]`), and bin IDs are mapped to bitmap positions using `bin_id.rem_euclid(896)`. Since bin IDs can span a much larger range (i32), multiple distinct bin IDs map to the same bit. For example, bin 0 and bin 896 both map to bit 0.
@@ -226,7 +226,7 @@ bitmap::set_bit(&mut tick_map.bitmap, bit_index);
 ### H-04: Swap Bin Crossing Resets `current_bin_id` to Bitmap Index Instead of Actual Bin ID
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs`
 **Lines:** 149-153
 
 **Description:**
@@ -252,7 +252,7 @@ The swap loop then validates `expected_array_index == bin_array.index` on line 7
 ### H-05: Fee Computation Uses Global Fee Growth Instead of Per-Bin Fee Growth
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/claim_fees.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/claim_fees.rs`
 **Lines:** 51-60
 
 **Description:**
@@ -280,7 +280,7 @@ Meanwhile, per-bin fee growth (`bin.fee_growth_x`, `bin.fee_growth_y`) is comput
 ### H-06: `claim_fees` Does Not Subtract Claimed Fees From Pool Vault Accounting
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/claim_fees.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/claim_fees.rs`
 **Lines:** 40-121
 
 **Description:**
@@ -297,7 +297,7 @@ Furthermore, there is no check that the vault actually contains enough tokens to
 ### H-07: No Protocol Fee Withdrawal Mechanism
 
 **Severity:** HIGH
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/state/pool.rs` (Lines 35-37)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/state/pool.rs` (Lines 35-37)
 **File:** All instruction handlers
 
 **Description:**
@@ -314,7 +314,7 @@ The pool accumulates `protocol_fees_x` and `protocol_fees_y` (incremented in swa
 ### M-01: `init-if-needed` Feature Enabled But Not Used
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/Cargo.toml`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/Cargo.toml`
 **Line:** 20
 
 **Description:**
@@ -334,10 +334,10 @@ This feature is known to be dangerous as it allows account reinitialization atta
 ### M-02: `bin_array` Has No PDA Validation in `add_liquidity`, `swap`, `remove_liquidity`, `move_liquidity`
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/add_liquidity.rs` (Lines 27-28)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs` (Lines 21-22)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/remove_liquidity.rs` (Lines 19-20)
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/move_liquidity.rs` (Lines 18-19)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/add_liquidity.rs` (Lines 27-28)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs` (Lines 21-22)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/remove_liquidity.rs` (Lines 19-20)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/move_liquidity.rs` (Lines 18-19)
 
 **Description:**
 The `bin_array` account is declared as:
@@ -361,7 +361,7 @@ bump = bin_array.load()?.bump,
 ### M-03: Fee Calculation Applied Before Swap, Then Re-Applied Per Consumed Amount
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs`
 **Lines:** 80-104
 
 **Description:**
@@ -385,11 +385,11 @@ Example: remaining_in = 1000, fee_bps = 100 (1%). fee = 10, amount_after_fee = 9
 ### M-04: No Pause/Unpause Mechanism
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/state/pool.rs` (Line 39)
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/state/pool.rs` (Line 39)
 **File:** All instruction handlers
 
 **Description:**
-The `is_paused` field exists and is checked in handlers (`require!(pool.is_paused == 0, VelocityError::PoolPaused)`), but there is no instruction to set `is_paused = 1` or `is_paused = 0`. The emergency pause mechanism is non-functional.
+The `is_paused` field exists and is checked in handlers (`require!(pool.is_paused == 0, MnmError::PoolPaused)`), but there is no instruction to set `is_paused = 1` or `is_paused = 0`. The emergency pause mechanism is non-functional.
 
 **Impact:** In case of an exploit or emergency, the pool cannot be paused. The emergency mechanism exists in state but cannot be activated.
 
@@ -400,7 +400,7 @@ The `is_paused` field exists and is checked in handlers (`require!(pool.is_pause
 ### M-05: `active_bin_id` Range Not Validated in `initialize_pool`
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/initialize_pool.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/initialize_pool.rs`
 **Lines:** 29-51
 
 **Description:**
@@ -415,7 +415,7 @@ The `active_bin_id` parameter is an i32 with no range validation. Given the bitm
 ### M-06: Token Pair Ordering Not Enforced
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/initialize_pool.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/initialize_pool.rs`
 **Lines:** 13, 29-51
 
 **Description:**
@@ -432,7 +432,7 @@ Additionally, there is no check that `token_mint_x != token_mint_y`, allowing a 
 ### M-07: `move_liquidity` Position Shares Silently Skipped When Out of Bounds
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/move_liquidity.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/move_liquidity.rs`
 **Lines:** 103-122
 
 **Description:**
@@ -457,7 +457,7 @@ if dst_pos_idx < MAX_BINS_PER_POSITION {
 ### M-08: `remove_liquidity` Position Index Can Silently Skip for Out-of-Bounds
 
 **Severity:** MEDIUM
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/remove_liquidity.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/remove_liquidity.rs`
 **Lines:** 111-115
 
 **Description:**
@@ -482,7 +482,7 @@ if pos_index < MAX_BINS_PER_POSITION {
 ### L-01: `initialize_bin_array` Restricted to Pool Authority
 
 **Severity:** LOW
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/initialize_bin_array.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/initialize_bin_array.rs`
 **Lines:** 20-23
 
 **Description:**
@@ -502,7 +502,7 @@ This means LPs cannot add liquidity to bins whose bin array hasn't been initiali
 ### L-02: `q64_mul` Can Silently Overflow
 
 **Severity:** LOW
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/math/bin_math.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/math/bin_math.rs`
 **Lines:** 56-71
 
 **Description:**
@@ -522,7 +522,7 @@ hi_hi.checked_shl(64).unwrap_or(0) + mid  // Can overflow u128
 ### L-03: `q64_div` Approximate Division for Large Values
 
 **Severity:** LOW
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/math/bin_math.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/math/bin_math.rs`
 **Lines:** 75-112
 
 **Description:**
@@ -537,7 +537,7 @@ The `q64_div` function uses an approximation for the case when `a >= 2^64`. Line
 ### L-04: `compute_swap_amount` Uses `q64_mul` With u64-as-u128 (Precision Loss)
 
 **Severity:** LOW
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/math/bin_math.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/math/bin_math.rs`
 **Lines:** 118-157
 
 **Description:**
@@ -552,7 +552,7 @@ In `compute_swap_amount`, `amount_in as u128` is treated as a Q64.64 value in `q
 ### L-05: No `close` Instruction for Position Accounts
 
 **Severity:** LOW
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/state/position.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/state/position.rs`
 
 **Description:**
 Position accounts are initialized with rent-exempt balance but there is no instruction to close them and reclaim the SOL rent. Empty positions (after full withdrawal) permanently occupy space.
@@ -596,7 +596,7 @@ No instruction emits Anchor events. This makes it impossible for off-chain index
 ### I-03: `MAX_BIN_CROSSINGS` Is Very Low
 
 **Severity:** INFO
-**File:** `/Users/clawd/velocity-amm/programs/velocity-amm/src/instructions/swap.rs`
+**File:** `/Users/clawd/velocity-amm/programs/mnm-amm/src/instructions/swap.rs`
 **Line:** 8
 
 **Description:**
@@ -654,7 +654,7 @@ All CPI calls are to the SPL Token program, which does not invoke callbacks. All
 
 ## Conclusion
 
-The Velocity AMM contains multiple critical vulnerabilities that would allow fund theft in a production environment. The most severe issues are:
+The MnM contains multiple critical vulnerabilities that would allow fund theft in a production environment. The most severe issues are:
 
 1. **C-04 (Remove Liquidity Shares Bypass):** Any LP can drain any bin's liquidity regardless of their actual shares, enabling direct theft of other users' funds.
 2. **H-04 (Bitmap-to-BinID Mapping):** After any bin crossing in a swap, the active bin ID is permanently corrupted, breaking all subsequent swaps and price discovery.

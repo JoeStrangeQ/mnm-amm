@@ -13,7 +13,7 @@ const NAV_LINKS = [
   { href: '/preflight', label: 'Preflight' },
 ];
 
-const DOCS_URL = 'https://docs.velocity-amm.com';
+const DOCS_URL = 'https://docs.mnm.ag';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -21,10 +21,10 @@ export function Navbar() {
 
   return (
     <nav
-      className="sticky top-0 z-50 bg-v-void/80 backdrop-blur-md border-b border-transparent"
+      className="sticky top-0 z-50 bg-m-void/80 backdrop-blur-md border-b border-transparent"
       style={{
         borderImage:
-          'linear-gradient(90deg, transparent, #00E5FF40, #00FFC840, transparent) 1',
+          'linear-gradient(90deg, transparent, #A866DD40, #B6D16240, transparent) 1',
       }}
     >
       <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -33,10 +33,10 @@ export function Navbar() {
             href="/"
             className="text-xl font-heading font-bold gradient-text hover:opacity-80 transition-opacity"
           >
-            Velocity
+            MnM
           </Link>
           {!IS_MAINNET && (
-            <span className="text-xs text-v-text-tertiary bg-v-surface-raised rounded-full px-2.5 py-0.5 border border-v-border">
+            <span className="text-xs text-m-text-tertiary bg-m-surface-raised rounded-full px-2.5 py-0.5 border border-m-border">
               Devnet
             </span>
           )}
@@ -51,8 +51,8 @@ export function Navbar() {
                   href={link.href}
                   className={`px-3 py-1.5 text-sm rounded-lg transition-all duration-snap ${
                     isActive
-                      ? 'text-v-text-primary bg-v-surface-raised'
-                      : 'text-v-text-secondary hover:text-v-text-primary hover:bg-v-surface-raised'
+                      ? 'text-m-text-primary bg-m-surface-raised'
+                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised'
                   }`}
                 >
                   {link.label}
@@ -63,7 +63,7 @@ export function Navbar() {
               href={DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 text-sm text-v-text-secondary hover:text-v-text-primary hover:bg-v-surface-raised rounded-lg transition-all duration-snap"
+              className="px-3 py-1.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised rounded-lg transition-all duration-snap"
             >
               Docs
             </a>
@@ -75,7 +75,7 @@ export function Navbar() {
 
           {/* Mobile hamburger */}
           <button
-            className="sm:hidden p-2 text-v-text-secondary hover:text-v-text-primary transition-colors"
+            className="sm:hidden p-2 text-m-text-secondary hover:text-m-text-primary transition-colors"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
@@ -98,7 +98,7 @@ export function Navbar() {
 
       {/* Mobile menu dropdown */}
       {mobileOpen && (
-        <div className="sm:hidden border-t border-v-border bg-v-surface/95 backdrop-blur-md animate-slide-up">
+        <div className="sm:hidden border-t border-m-border bg-m-surface/95 backdrop-blur-md animate-slide-up">
           <div className="px-4 py-3 space-y-1">
             {NAV_LINKS.map((link) => {
               const isActive = pathname === link.href || pathname.startsWith(link.href + '/');
@@ -109,8 +109,8 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className={`block px-3 py-2.5 text-sm rounded-lg transition-all duration-snap ${
                     isActive
-                      ? 'text-v-text-primary bg-v-surface-raised'
-                      : 'text-v-text-secondary hover:text-v-text-primary hover:bg-v-surface-raised'
+                      ? 'text-m-text-primary bg-m-surface-raised'
+                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised'
                   }`}
                 >
                   {link.label}
@@ -122,7 +122,7 @@ export function Navbar() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2.5 text-sm text-v-text-secondary hover:text-v-text-primary hover:bg-v-surface-raised rounded-lg transition-all duration-snap"
+              className="block px-3 py-2.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised rounded-lg transition-all duration-snap"
             >
               Docs &nearr;
             </a>

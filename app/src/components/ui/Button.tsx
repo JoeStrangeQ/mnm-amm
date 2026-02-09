@@ -11,10 +11,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles = {
   primary:
-    'bg-v-accent text-v-void font-semibold hover:brightness-110 active:brightness-95 shadow-md shadow-v-accent/20 hover:shadow-lg hover:shadow-v-accent/30',
+    'bg-m-accent text-m-void font-semibold hover:brightness-110 active:brightness-95 shadow-md shadow-m-accent/20 hover:shadow-lg hover:shadow-m-accent/30',
   secondary:
-    'bg-v-surface-raised text-v-text-primary border border-v-border hover:border-v-border-active hover:bg-v-border/50',
-  ghost: 'text-v-text-primary hover:bg-v-surface-raised active:bg-v-border/30',
+    'bg-m-surface-raised text-m-text-primary border border-m-border hover:border-m-border-active hover:bg-m-border/50',
+  ghost: 'text-m-text-primary hover:bg-m-surface-raised active:bg-m-border/30',
 };
 
 const sizeStyles = {

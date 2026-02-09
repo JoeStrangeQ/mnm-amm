@@ -8,10 +8,10 @@ import {
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { Keypair, Transaction, VersionedTransaction } from '@solana/web3.js';
 import { AnchorProvider } from '@coral-xyz/anchor';
-import { VelocityClient } from '@sdk/client';
+import { MnmClient } from '@sdk/client';
 import { PROGRAM_ID } from '@/lib/constants';
 
-export const VelocityContext = createContext<VelocityClient | null>(null);
+export const MnmContext = createContext<MnmClient | null>(null);
 
 const dummyKeypair = Keypair.generate();
 const dummyWallet = {
@@ -28,7 +28,7 @@ const dummyWallet = {
   },
 };
 
-export function VelocityProvider({ children }: { children: ReactNode }) {
+export function MnmProvider({ children }: { children: ReactNode }) {
   const { connection } = useConnection();
   const wallet = useWallet();
 
@@ -54,12 +54,12 @@ export function VelocityProvider({ children }: { children: ReactNode }) {
       commitment: 'confirmed',
     });
 
-    return new VelocityClient(provider, PROGRAM_ID);
+    return new MnmClient(provider, PROGRAM_ID);
   }, [connection, wallet.publicKey, wallet.signTransaction, wallet.signAllTransactions]);
 
   return (
-    <VelocityContext.Provider value={client}>
+    <MnmContext.Provider value={client}>
       {children}
-    </VelocityContext.Provider>
+    </MnmContext.Provider>
   );
 }

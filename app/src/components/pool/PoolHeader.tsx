@@ -31,10 +31,10 @@ export function PoolHeader({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
         <div>
-          <h1 className="text-2xl font-heading font-bold tracking-tight text-v-text-primary">
+          <h1 className="text-2xl font-heading font-bold tracking-tight text-m-text-primary">
             {symbolX} / {symbolY}
           </h1>
-          <p className="text-sm text-v-text-tertiary mt-0.5 font-mono tracking-wide">
+          <p className="text-sm text-m-text-tertiary mt-0.5 font-mono tracking-wide">
             {formatAddress(address)}
           </p>
         </div>
@@ -49,17 +49,17 @@ export function PoolHeader({
 
       <div className="flex items-center gap-6">
         <div className="text-right">
-          <div className="text-xs text-v-text-tertiary uppercase tracking-wider">Price</div>
-          <div className="text-xl font-mono font-semibold tabular-nums text-v-text-primary">
+          <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Price</div>
+          <div className="text-xl font-mono font-semibold tabular-nums text-m-text-primary">
             {formatPriceNumber(activeBinPrice)}
           </div>
         </div>
         {priceChange24h !== undefined && (
           <div className="text-right">
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider">24h</div>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider">24h</div>
             <div
               className={`text-lg font-mono font-semibold tabular-nums ${
-                priceChange24h >= 0 ? 'text-v-accent-hot' : 'text-v-accent-danger'
+                priceChange24h >= 0 ? 'text-m-accent-hot' : 'text-m-accent-danger'
               }`}
             >
               {priceChange24h >= 0 ? '+' : ''}
@@ -69,15 +69,15 @@ export function PoolHeader({
         )}
         {volume24h !== undefined && (
           <div className="text-right">
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider">Volume</div>
-            <div className="text-lg font-mono font-semibold tabular-nums text-v-text-primary">
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Volume</div>
+            <div className="text-lg font-mono font-semibold tabular-nums text-m-text-primary">
               ${volume24h.toLocaleString('en-US', { maximumFractionDigits: 0 })}
             </div>
           </div>
         )}
         <Link
           href={`/pool/${address}/position`}
-          className="text-sm text-v-accent hover:text-v-accent-hot transition-colors duration-snap"
+          className="text-sm text-m-accent hover:text-m-accent-hot transition-colors duration-snap"
         >
           Positions &rarr;
         </Link>

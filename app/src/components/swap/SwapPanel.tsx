@@ -7,7 +7,7 @@ import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
 import type { PoolState, BinArray } from '@sdk/types';
 import { binIdToBinArrayIndex } from '@sdk/pda';
-import { useVelocity } from '@/hooks/useVelocity';
+import { useMnm } from '@/hooks/useMnm';
 import { useSwapPreview } from '@/hooks/useSwapPreview';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
@@ -34,7 +34,7 @@ export function SwapPanel({
   binArray,
   onSwapComplete,
 }: SwapPanelProps) {
-  const client = useVelocity();
+  const client = useMnm();
   const { publicKey } = useWallet();
   const { setVisible } = useWalletModal();
   const [amountStr, setAmountStr] = useState('');
@@ -169,7 +169,7 @@ export function SwapPanel({
 
   return (
     <Card className="sticky top-24">
-      <h2 className="text-lg font-heading font-semibold text-v-text-primary mb-4">Swap</h2>
+      <h2 className="text-lg font-heading font-semibold text-m-text-primary mb-4">Swap</h2>
 
       {/* Direction toggle */}
       <button
@@ -180,22 +180,22 @@ export function SwapPanel({
           setSuccess('');
         }}
         className="w-full flex items-center justify-between p-3 mb-4 rounded-xl
-          bg-v-surface border border-v-border
-          hover:border-v-accent/30 hover:bg-v-surface-raised/50
+          bg-m-surface border border-m-border
+          hover:border-m-accent/30 hover:bg-m-surface-raised/50
           transition-all duration-flow ease-flow group"
       >
         <span className={`text-sm font-semibold transition-colors duration-snap ${
-          swapXtoY ? 'text-v-accent' : 'text-v-text-secondary'
+          swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
           {symbolIn}
         </span>
-        <span className="text-v-accent group-hover:scale-110 transition-transform duration-snap">
+        <span className="text-m-accent group-hover:scale-110 transition-transform duration-snap">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M4 10h12m0 0l-3-3m3 3l-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </span>
         <span className={`text-sm font-semibold transition-colors duration-snap ${
-          !swapXtoY ? 'text-v-accent' : 'text-v-text-secondary'
+          !swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
           {symbolOut}
         </span>
@@ -216,11 +216,11 @@ export function SwapPanel({
         />
         {balance && (
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs text-v-text-tertiary font-mono tabular-nums">
+            <span className="text-xs text-m-text-tertiary font-mono tabular-nums">
               Balance: {formatBN(balance)}
             </span>
             <button
-              className="text-xs text-v-accent hover:text-v-accent-hot transition-colors duration-snap"
+              className="text-xs text-m-accent hover:text-m-accent-hot transition-colors duration-snap"
               onClick={() => setAmountStr(balance.toString())}
             >
               MAX
@@ -233,7 +233,7 @@ export function SwapPanel({
       <div className="mt-3">
         <button
           onClick={() => setShowSlippage(!showSlippage)}
-          className="text-xs text-v-text-tertiary hover:text-v-text-secondary transition-colors duration-snap flex items-center gap-1"
+          className="text-xs text-m-text-tertiary hover:text-m-text-secondary transition-colors duration-snap flex items-center gap-1"
         >
           Slippage: {(slippageBps / 100).toFixed(1)}%
           <svg
@@ -254,8 +254,8 @@ export function SwapPanel({
                 onClick={() => handleSlippagePreset(bps)}
                 className={`px-2.5 py-1 text-xs rounded-lg font-mono transition-all duration-snap ${
                   slippageBps === bps && !customSlippage
-                    ? 'bg-v-accent text-v-void font-semibold'
-                    : 'bg-v-surface-raised text-v-text-secondary border border-v-border hover:border-v-border-active'
+                    ? 'bg-m-accent text-m-void font-semibold'
+                    : 'bg-m-surface-raised text-m-text-secondary border border-m-border hover:border-m-border-active'
                 }`}
               >
                 {SLIPPAGE_LABELS[i]}
@@ -266,12 +266,12 @@ export function SwapPanel({
               placeholder="Custom"
               value={customSlippage}
               onChange={(e) => handleCustomSlippage(e.target.value)}
-              className="w-16 px-2 py-1 text-xs font-mono bg-v-surface border border-v-border rounded-lg
-                text-v-text-primary placeholder:text-v-text-tertiary
-                focus:border-v-accent focus:outline-none focus:ring-1 focus:ring-v-accent/30
+              className="w-16 px-2 py-1 text-xs font-mono bg-m-surface border border-m-border rounded-lg
+                text-m-text-primary placeholder:text-m-text-tertiary
+                focus:border-m-accent focus:outline-none focus:ring-1 focus:ring-m-accent/30
                 transition-all duration-snap"
             />
-            <span className="text-xs text-v-text-tertiary">%</span>
+            <span className="text-xs text-m-text-tertiary">%</span>
           </div>
         )}
       </div>
@@ -301,15 +301,15 @@ export function SwapPanel({
                 <div
                   className={`w-1.5 h-1.5 rounded-full transition-all duration-flow ${
                     isCompleted
-                      ? 'bg-v-accent-hot'
+                      ? 'bg-m-accent-hot'
                       : isCurrent
-                        ? 'bg-v-accent animate-pulse'
-                        : 'bg-v-border'
+                        ? 'bg-m-accent animate-pulse'
+                        : 'bg-m-border'
                   }`}
                 />
                 <span
                   className={`text-[10px] font-mono uppercase tracking-wider ${
-                    isCurrent ? 'text-v-accent' : isCompleted ? 'text-v-accent-hot' : 'text-v-text-tertiary'
+                    isCurrent ? 'text-m-accent' : isCompleted ? 'text-m-accent-hot' : 'text-m-text-tertiary'
                   }`}
                 >
                   {stage}
@@ -347,10 +347,10 @@ export function SwapPanel({
 
       {/* Status messages */}
       {error && (
-        <p className="mt-3 text-sm text-v-accent-danger font-mono">{error}</p>
+        <p className="mt-3 text-sm text-m-accent-danger font-mono">{error}</p>
       )}
       {success && (
-        <p className="mt-3 text-sm text-v-accent-hot font-mono">{success}</p>
+        <p className="mt-3 text-sm text-m-accent-hot font-mono">{success}</p>
       )}
     </Card>
   );

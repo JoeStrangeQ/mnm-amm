@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::{PoolPausedEvent, ProtocolFeesClaimed, ShiftConfigured};
 use crate::state::PoolState;
 
@@ -83,8 +83,8 @@ pub fn configure_shift_handler(
     max_shift_bins: u8,
     shift_cooldown_slots: u64,
 ) -> Result<()> {
-    require!(shift_enabled <= 1, VelocityError::InvalidShiftMode);
-    require!(shift_default_mode <= 3, VelocityError::InvalidShiftMode);
+    require!(shift_enabled <= 1, MnmError::InvalidShiftMode);
+    require!(shift_default_mode <= 3, MnmError::InvalidShiftMode);
 
     let mut pool = ctx.accounts.pool.load_mut()?;
     pool.shift_enabled = shift_enabled;

@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::LiquidityMoved;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
@@ -37,28 +37,28 @@ pub fn handler(
 ) -> Result<()> {
     require!(
         source_bins.len() == dest_bins.len() && dest_bins.len() == amounts.len(),
-        VelocityError::MismatchedBinCounts
+        MnmError::MismatchedBinCounts
     );
-    require!(!source_bins.is_empty(), VelocityError::EmptyPosition);
-    require!(source_bins.len() <= 10, VelocityError::MaxBinsExceeded);
+    require!(!source_bins.is_empty(), MnmError::EmptyPosition);
+    require!(source_bins.len() <= 10, MnmError::MaxBinsExceeded);
 
     let pool_key = ctx.accounts.pool.key();
     let pool = ctx.accounts.pool.load()?;
-    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+    require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     // Enforce shift cooldown — reject if cooldown is active
     if pool.shift_cooldown_slots > 0 {
         let clock = Clock::get()?;
         require!(
             clock.slot >= pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots),
-            VelocityError::ShiftCooldownActive
+            MnmError::ShiftCooldownActive
         );
     }
     drop(pool);
 
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
-    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+    require!(bin_array.pool == pool_key, MnmError::InvalidBinArrayIndex);
 
     let mut position = ctx.accounts.position.load_mut()?;
     let array_index = bin_array.index;
@@ -71,26 +71,26 @@ pub fn handler(
         // Validate both bins are in this bin_array
         let src_expected = src_bin_id.div_euclid(BINS_PER_ARRAY as i32);
         let dst_expected = dst_bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(src_expected == array_index, VelocityError::InvalidBinArrayIndex);
-        require!(dst_expected == array_index, VelocityError::InvalidBinArrayIndex);
+        require!(src_expected == array_index, MnmError::InvalidBinArrayIndex);
+        require!(dst_expected == array_index, MnmError::InvalidBinArrayIndex);
 
         let src_inner = src_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
         let dst_inner = dst_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
         // Validate position indices
         let src_pos_idx = (src_bin_id - position.lower_bin_id) as usize;
-        require!(src_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(src_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
         require!(
             position.liquidity_shares[src_pos_idx] >= amount,
-            VelocityError::InsufficientLiquidity
+            MnmError::InsufficientLiquidity
         );
 
         require!(
             dst_bin_id >= position.lower_bin_id,
-            VelocityError::BinIndexOutOfRange
+            MnmError::BinIndexOutOfRange
         );
         let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
-        require!(dst_pos_idx < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(dst_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
 
         // H-05: Settle per-bin fees on source bin before modifying shares
         if position.liquidity_shares[src_pos_idx] > 0 {
@@ -127,7 +127,7 @@ pub fn handler(
         // Compute proportional amounts to move
         let src_total = bin_array.bins[src_inner].liquidity_x
             .saturating_add(bin_array.bins[src_inner].liquidity_y);
-        require!(src_total > 0 && amount <= src_total, VelocityError::InsufficientLiquidity);
+        require!(src_total > 0 && amount <= src_total, MnmError::InsufficientLiquidity);
 
         let move_x = ((bin_array.bins[src_inner].liquidity_x as u128 * amount as u128) / src_total as u128) as u64;
         let move_y = ((bin_array.bins[src_inner].liquidity_y as u128 * amount as u128) / src_total as u128) as u64;
@@ -176,11 +176,11 @@ pub fn handler(
         bin_array.bins[dst_inner].liquidity_x = bin_array.bins[dst_inner]
             .liquidity_x
             .checked_add(move_x)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
         bin_array.bins[dst_inner].liquidity_y = bin_array.bins[dst_inner]
             .liquidity_y
             .checked_add(move_y)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // Add shift liquidity to destination bin
         bin_array.bins[dst_inner].shift_liquidity_x = bin_array.bins[dst_inner]
@@ -199,7 +199,7 @@ pub fn handler(
         // Update position shares: remove from source, add to dest
         position.liquidity_shares[src_pos_idx] = position.liquidity_shares[src_pos_idx]
             .checked_sub(amount)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // Track upper bound (informational, doesn't affect indexing)
         if dst_bin_id > position.upper_bin_id {
@@ -207,7 +207,7 @@ pub fn handler(
         }
         position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
             .checked_add(amount)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // H-05: Update checkpoints after share modifications
         position.fee_checkpoint_x[src_pos_idx] = bin_array.bins[src_inner].fee_growth_x;

@@ -1,16 +1,16 @@
 ---
 title: "SDK Quickstart"
-description: "Get started with the Velocity AMM TypeScript SDK -- install, connect, and execute your first operations."
+description: "Get started with the MnM TypeScript SDK -- install, connect, and execute your first operations."
 ---
 
 # SDK Quickstart
 
-The `@velocity-amm/sdk` package provides a TypeScript client for interacting with Velocity AMM on Solana.
+The `@mnm-amm/sdk` package provides a TypeScript client for interacting with MnM on Solana.
 
 ## Install
 
 ```bash
-npm install @velocity-amm/sdk @coral-xyz/anchor @solana/web3.js bn.js
+npm install @mnm-amm/sdk @coral-xyz/anchor @solana/web3.js bn.js
 ```
 
 ## Setup
@@ -18,7 +18,7 @@ npm install @velocity-amm/sdk @coral-xyz/anchor @solana/web3.js bn.js
 ```typescript
 import { AnchorProvider, Wallet } from "@coral-xyz/anchor";
 import { Connection, Keypair } from "@solana/web3.js";
-import { VelocityClient } from "@velocity-amm/sdk";
+import { MnmClient } from "@mnm-amm/sdk";
 
 // Connect to Solana
 const connection = new Connection("https://api.mainnet-beta.solana.com");
@@ -28,7 +28,7 @@ const provider = new AnchorProvider(connection, wallet, {
 });
 
 // Create the client
-const client = new VelocityClient(provider);
+const client = new MnmClient(provider);
 ```
 
 For devnet or localnet, pass a custom program ID:
@@ -36,7 +36,7 @@ For devnet or localnet, pass a custom program ID:
 ```typescript
 import { PublicKey } from "@solana/web3.js";
 
-const client = new VelocityClient(
+const client = new MnmClient(
   provider,
   new PublicKey("YourDevnetProgramId...")
 );
@@ -78,7 +78,7 @@ Deposit tokens into specific bins:
 
 ```typescript
 import BN from "bn.js";
-import { binIdToBinArrayIndex } from "@velocity-amm/sdk";
+import { binIdToBinArrayIndex } from "@mnm-amm/sdk";
 
 const binArrayIndex = binIdToBinArrayIndex(0); // Array index for bin 0
 
@@ -149,7 +149,7 @@ await client.configureShift(
 Set shift mode on an individual position:
 
 ```typescript
-import { ShiftMode } from "@velocity-amm/sdk";
+import { ShiftMode } from "@mnm-amm/sdk";
 
 await client.setShiftMode(poolAddress, lowerBinId, ShiftMode.Right);
 ```

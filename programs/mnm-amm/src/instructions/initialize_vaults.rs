@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::state::PoolState;
 
 #[derive(Accounts)]
@@ -48,11 +48,11 @@ pub fn handler(ctx: Context<InitializeVaults>) -> Result<()> {
     // Validate mints match pool configuration (C-02 fix)
     require!(
         ctx.accounts.token_mint_x.key() == pool.token_mint_x,
-        VelocityError::InvalidTokenPair
+        MnmError::InvalidTokenPair
     );
     require!(
         ctx.accounts.token_mint_y.key() == pool.token_mint_y,
-        VelocityError::InvalidTokenPair
+        MnmError::InvalidTokenPair
     );
     pool.token_vault_x = ctx.accounts.token_vault_x.key();
     pool.token_vault_y = ctx.accounts.token_vault_y.key();

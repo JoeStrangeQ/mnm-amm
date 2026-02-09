@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
 
 #[derive(Accounts)]
@@ -25,10 +25,10 @@ pub struct SetShiftMode<'info> {
 }
 
 pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
-    require!(mode <= 3, VelocityError::InvalidShiftMode);
+    require!(mode <= 3, MnmError::InvalidShiftMode);
 
     let pool = ctx.accounts.pool.load()?;
-    require!(pool.shift_enabled != 0, VelocityError::ShiftNotEnabled);
+    require!(pool.shift_enabled != 0, MnmError::ShiftNotEnabled);
     drop(pool);
 
     let mut position = ctx.accounts.position.load_mut()?;
@@ -44,7 +44,7 @@ pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
     let expected_array_index = position.lower_bin_id.div_euclid(BINS_PER_ARRAY as i32);
     require!(
         bin_array.index == expected_array_index,
-        VelocityError::InvalidBinArray
+        MnmError::InvalidBinArray
     );
 
     let was_shift = old_mode != 0;

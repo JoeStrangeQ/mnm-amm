@@ -5,7 +5,7 @@ description: "How LP positions work -- creating, managing, and earning fees from
 
 # Positions
 
-A position represents an LP's concentrated liquidity across a contiguous range of bins in a Velocity pool.
+A position represents an LP's concentrated liquidity across a contiguous range of bins in a MnM pool.
 
 ## Position structure
 
@@ -120,7 +120,7 @@ This transfers accumulated `feesOwedX` and `feesOwedY` to the LP's token account
 Each position has its own `shiftMode` field that determines how its liquidity participates in Dynamic Bin Shifting:
 
 ```typescript
-import { ShiftMode } from "@velocity-amm/sdk";
+import { ShiftMode } from "@mnm-amm/sdk";
 
 // Set this position to shift right (follow price increases)
 await client.setShiftMode(poolAddress, lowerBinId, ShiftMode.Right);

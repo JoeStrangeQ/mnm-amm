@@ -1,12 +1,12 @@
 ---
 title: "Dynamic Bin Shifting"
 sidebarTitle: "Shift Modes"
-description: "The core innovation -- how Velocity automatically repositions liquidity to follow the market price."
+description: "The core innovation -- how MnM automatically repositions liquidity to follow the market price."
 ---
 
 # Dynamic Bin Shifting
 
-Dynamic Bin Shifting is Velocity's defining feature. It lets liquidity follow the price automatically during swaps, without keepers, cranks, or off-chain infrastructure. This page explains exactly how it works, when it activates, and how to use it.
+Dynamic Bin Shifting is MnM's defining feature. It lets liquidity follow the price automatically during swaps, without keepers, cranks, or off-chain infrastructure. This page explains exactly how it works, when it activates, and how to use it.
 
 ## The problem with static liquidity
 
@@ -15,7 +15,7 @@ In a traditional bin-based AMM, you deposit liquidity into bins at specific pric
 Consider an LP who deposits SOL/USDC liquidity in bins around $100. If SOL runs to $120:
 
 - **Static AMM**: The LP's bins at $100 hold only USDC (fully converted). They earn zero fees at the new price. The LP must manually withdraw and re-deposit around $120.
-- **Velocity with shift mode**: As the price crossed through each bin, a portion of the liquidity automatically shifted forward to the next active bin. The LP's capital tracked the price move and continues earning fees at $120.
+- **MnM with shift mode**: As the price crossed through each bin, a portion of the liquidity automatically shifted forward to the next active bin. The LP's capital tracked the price move and continues earning fees at $120.
 
 ## How it works
 
@@ -205,9 +205,9 @@ await client.setShiftMode(
 | Manual rebalance | User-initiated | Minutes to hours | Multiple transactions | Self |
 | Keeper/crank bot | Off-chain trigger | Seconds to minutes | Separate transaction | Bot operator |
 | Vault manager (Kamino, etc.) | Strategy-driven | Minutes | Strategy fees | Vault protocol |
-| **Velocity shift** | **Inline in swap** | **Zero** | **~20-30 CU overhead** | **Solana runtime** |
+| **MnM shift** | **Inline in swap** | **Zero** | **~20-30 CU overhead** | **Solana runtime** |
 
-Velocity's approach eliminates the rebalancing latency entirely. Liquidity shifts at the exact moment the price crosses a bin -- the same transaction that moves the price also moves the liquidity.
+MnM's approach eliminates the rebalancing latency entirely. Liquidity shifts at the exact moment the price crosses a bin -- the same transaction that moves the price also moves the liquidity.
 
 ## Important considerations
 

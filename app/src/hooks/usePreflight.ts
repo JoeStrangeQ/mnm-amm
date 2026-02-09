@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
-import { useVelocity } from './useVelocity';
+import { useMnm } from './useMnm';
 import { PROGRAM_ID, DEMO_POOL_ADDRESS, IS_MAINNET, NETWORK } from '@/lib/constants';
 import {
   buildSDKCoveragePanel,
@@ -188,7 +188,7 @@ async function buildFrontendHealthPanel(
     id: 'fe-providers',
     label: 'Providers Configured',
     status: 'pass',
-    detail: 'WalletProvider, VelocityProvider, ConnectionProvider',
+    detail: 'WalletProvider, MnmProvider, ConnectionProvider',
   });
 
   return { id: 'frontend', title: 'Frontend Health', icon: 'monitor', checks };
@@ -258,7 +258,7 @@ function buildMainnetReadinessPanel(
 export function usePreflight() {
   const { connection } = useConnection();
   const wallet = useWallet();
-  const client = useVelocity();
+  const client = useMnm();
   const [panels, setPanels] = useState<PreflightPanel[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -295,12 +295,12 @@ export function usePreflight() {
       // Check Mintlify docs reachability
       const updatedDocsPanel = { ...docsPanel, checks: [...docsPanel.checks] };
       try {
-        const res = await fetch('https://docs.velocity-amm.com', { method: 'HEAD', mode: 'no-cors' });
+        const res = await fetch('https://docs.mnm.ag', { method: 'HEAD', mode: 'no-cors' });
         updatedDocsPanel.checks[2] = {
           id: 'docs-mintlify',
           label: 'Mintlify Deployment',
           status: 'pass',
-          detail: 'docs.velocity-amm.com reachable',
+          detail: 'docs.mnm.ag reachable',
         };
       } catch {
         updatedDocsPanel.checks[2] = {

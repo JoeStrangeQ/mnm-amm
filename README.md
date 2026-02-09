@@ -1,10 +1,10 @@
-# Velocity AMM
+# MnM
 
 The first fully on-chain dynamic bin shifting AMM on Solana. Concentrated liquidity that automatically follows price — no keepers, no bots, no off-chain infrastructure.
 
 ## Overview
 
-Velocity is a bin-based concentrated liquidity AMM inspired by Maverick's directional liquidity model. LPs deposit into discrete price bins and opt into **shift modes** (right, left, both) that automatically reposition their liquidity as the market price moves — atomically during swaps, with ~20-30 CU overhead per bin crossing. All on-chain math uses Q64.64 fixed-point arithmetic with zero heap allocation.
+MnM is a bin-based concentrated liquidity AMM inspired by Maverick's directional liquidity model. LPs deposit into discrete price bins and opt into **shift modes** (right, left, both) that automatically reposition their liquidity as the market price moves — atomically during swaps, with ~20-30 CU overhead per bin crossing. All on-chain math uses Q64.64 fixed-point arithmetic with zero heap allocation.
 
 **Program ID:** `AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo`
 
@@ -91,7 +91,7 @@ Each bin stores separate `shift_liquidity_x` / `shift_liquidity_y` fields alongs
 
 ### Design vs. Maverick
 
-| Maverick (EVM) | Velocity (Solana) |
+| Maverick (EVM) | MnM (Solana) |
 |----------------|-------------------|
 | Merge stack (linked list of merged bins) | Per-bin liquidity split (O(1) inline) |
 | TWAP-triggered (once per block) | Per-swap (every bin crossing) |
@@ -108,9 +108,9 @@ Each bin stores separate `shift_liquidity_x` / `shift_liquidity_y` fields alongs
 TypeScript SDK under `sdk/` with inline IDL (Anchor IDL generation is incompatible with the Solana rustc toolchain).
 
 ```typescript
-import { VelocityClient } from "@velocity-amm/sdk";
+import { MnmClient } from "@mnm-amm/sdk";
 
-const client = new VelocityClient(provider);
+const client = new MnmClient(provider);
 
 // Create a pool (steps 1-4: pool + tick map + vaults + bin array)
 const pool = await client.createPool(mintX, mintY, 10, 0, 30, 20);
@@ -158,7 +158,7 @@ anchor build --no-idl
 
 ```bash
 # Rust unit tests (30 tests)
-cargo test -p velocity-amm
+cargo test -p mnm-amm
 
 # Bankrun integration tests (27 tests)
 yarn test
@@ -193,10 +193,10 @@ anchor deploy --provider.cluster mainnet
 ## Project Structure
 
 ```
-velocity-amm/
-  programs/velocity-amm/src/
+mnm-amm/
+  programs/mnm-amm/src/
     lib.rs                    # Program entrypoint, 16 instructions
-    errors.rs                 # Error codes (VelocityError enum)
+    errors.rs                 # Error codes (MnmError enum)
     state/
       pool.rs                 # PoolState (376 bytes, zero-copy, shift config)
       bin_array.rs            # BinArray with 64 Bin structs (4,200 bytes)
@@ -221,7 +221,7 @@ velocity-amm/
       admin.rs                # pause/unpause + claim protocol fees + configure_shift
       close_position.rs       # Close empty position, reclaim rent
   sdk/src/                    # TypeScript SDK (7 modules)
-    client.ts                 # VelocityClient class (incl. setShiftMode, configureShift)
+    client.ts                 # MnmClient class (incl. setShiftMode, configureShift)
     idl.ts                    # Inline IDL definition
     pda.ts                    # PDA derivation helpers
     math.ts                   # Q64.64 math in BN.js

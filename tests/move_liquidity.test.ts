@@ -18,7 +18,7 @@ import {
   UserSetup,
 } from "./helpers";
 
-describe("Velocity AMM - Move Liquidity", () => {
+describe("MnM AMM - Move Liquidity", () => {
   let context: ProgramTestContext;
   let payer: Keypair;
   let poolSetup: PoolSetup;

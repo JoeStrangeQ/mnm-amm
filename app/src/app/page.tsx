@@ -40,10 +40,10 @@ export default function Home() {
                 height: `${h}px`,
                 background:
                   i === 3
-                    ? 'var(--v-accent)'
+                    ? 'var(--m-accent)'
                     : i === 2 || i === 4
-                      ? 'var(--v-bin-adjacent)'
-                      : 'var(--v-bin-distant)',
+                      ? 'var(--m-bin-adjacent)'
+                      : 'var(--m-bin-distant)',
                 animationDelay: `${i * 150}ms`,
               }}
             />
@@ -52,7 +52,7 @@ export default function Home() {
 
         {/* Tagline */}
         <p
-          className="text-v-text-secondary text-sm font-mono uppercase tracking-widest mb-4 animate-slide-up"
+          className="text-m-text-secondary text-sm font-mono uppercase tracking-widest mb-4 animate-slide-up"
           style={{ animationDelay: '80ms', animationFillMode: 'both' }}
         >
           Liquidity that moves.
@@ -63,11 +63,11 @@ export default function Home() {
           className="text-7xl sm:text-8xl font-heading font-bold gradient-text mb-4 animate-slide-up"
           style={{ animationDelay: '150ms', animationFillMode: 'both' }}
         >
-          Velocity
+          MnM
         </h1>
 
         <p
-          className="text-v-text-secondary text-lg max-w-md mb-12 animate-slide-up"
+          className="text-m-text-secondary text-lg max-w-md mb-12 animate-slide-up"
           style={{ animationDelay: '220ms', animationFillMode: 'both' }}
         >
           Dynamic Bin Shifting AMM on Solana
@@ -80,8 +80,8 @@ export default function Home() {
         >
           <button
             className="px-8 py-3.5 rounded-xl text-base font-semibold
-              bg-v-accent text-v-void
-              shadow-md shadow-v-accent/20 hover:shadow-lg hover:shadow-v-accent/30
+              bg-m-accent text-m-void
+              shadow-md shadow-m-accent/20 hover:shadow-lg hover:shadow-m-accent/30
               hover:brightness-110 active:brightness-95
               hover:scale-[1.02] active:scale-[0.98]
               transition-all duration-200 ease-snap cursor-pointer"
@@ -91,8 +91,8 @@ export default function Home() {
           </button>
           {DEMO_POOL_ADDRESS && (
             <button
-              className="px-6 py-3 rounded-xl text-sm font-medium text-v-accent
-                border border-v-accent/30 hover:bg-v-accent/10 hover:border-v-accent/50
+              className="px-6 py-3 rounded-xl text-sm font-medium text-m-accent
+                border border-m-accent/30 hover:bg-m-accent/10 hover:border-m-accent/50
                 transition-all duration-flow ease-flow animate-pulse-glow cursor-pointer"
               onClick={() => router.push(`/pool/${DEMO_POOL_ADDRESS}`)}
             >
@@ -124,13 +124,13 @@ export default function Home() {
           ].map((prop) => (
             <div
               key={prop.title}
-              className="glow-card bg-v-surface border border-v-border rounded-xl p-6 animate-slide-up"
+              className="glow-card bg-m-surface border border-m-border rounded-xl p-6 animate-slide-up"
               style={{ animationDelay: prop.delay, animationFillMode: 'both' }}
             >
-              <h3 className="text-v-text-primary font-heading font-semibold text-lg mb-2">
+              <h3 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
                 {prop.title}
               </h3>
-              <p className="text-v-text-secondary text-sm leading-relaxed">
+              <p className="text-m-text-secondary text-sm leading-relaxed">
                 {prop.desc}
               </p>
             </div>
@@ -148,13 +148,13 @@ export default function Home() {
           ].map((stat) => (
             <div
               key={stat.label}
-              className="glow-card bg-v-surface border border-v-border rounded-xl p-5 text-center animate-slide-up"
+              className="glow-card bg-m-surface border border-m-border rounded-xl p-5 text-center animate-slide-up"
               style={{ animationDelay: stat.delay, animationFillMode: 'both' }}
             >
-              <div className="text-2xl font-mono font-semibold text-v-text-primary mb-1">
+              <div className="text-2xl font-mono font-semibold text-m-text-primary mb-1">
                 {stat.value}
               </div>
-              <div className="text-xs text-v-text-tertiary">{stat.label}</div>
+              <div className="text-xs text-m-text-tertiary">{stat.label}</div>
             </div>
           ))}
         </div>
@@ -162,33 +162,33 @@ export default function Home() {
 
       {/* ── Footer ─────────────────────────────── */}
       <footer
-        className="relative z-10 w-full border-t border-v-border/50 py-8 animate-slide-up"
+        className="relative z-10 w-full border-t border-m-border/50 py-8 animate-slide-up"
         style={{ animationDelay: '1000ms', animationFillMode: 'both' }}
       >
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-v-text-tertiary">
-          <span className="font-mono">Velocity AMM &mdash; Dynamic Bin Shifting on Solana</span>
+        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-m-text-tertiary">
+          <span className="font-mono">MnM AMM &mdash; Dynamic Bin Shifting on Solana</span>
           <div className="flex items-center gap-4">
             <button
-              className="hover:text-v-text-secondary transition-colors cursor-pointer"
+              className="hover:text-m-text-secondary transition-colors cursor-pointer"
               onClick={() => router.push('/analytics')}
             >
               Analytics
             </button>
-            <span className="text-v-border">|</span>
+            <span className="text-m-border">|</span>
             <a
-              href="https://docs.velocity-amm.com"
+              href="https://docs.mnm.ag"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-v-text-secondary transition-colors"
+              className="hover:text-m-text-secondary transition-colors"
             >
               Docs
             </a>
-            <span className="text-v-border">|</span>
+            <span className="text-m-border">|</span>
             <a
               href="https://github.com/JoeStrangeQ/velocity-amm"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-v-text-secondary transition-colors"
+              className="hover:text-m-text-secondary transition-colors"
             >
               GitHub
             </a>

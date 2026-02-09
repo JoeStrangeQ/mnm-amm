@@ -33,7 +33,7 @@ import { AnchorProvider, BN, Wallet } from "@coral-xyz/anchor";
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import {
   getPoolAddress,
   getTickMapAddress,
@@ -75,7 +75,7 @@ function sleep(ms: number): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  console.log("=== Velocity AMM — Devnet Shift Test ===\n");
+  console.log("=== MnM AMM — Devnet Shift Test ===\n");
 
   const connection = new Connection(RPC_URL, "confirmed");
   const payer = loadKeypair();
@@ -85,7 +85,7 @@ async function main() {
     preflightCommitment: "confirmed",
   });
 
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
 
   const balance = await connection.getBalance(payer.publicKey);
   console.log(`Wallet: ${payer.publicKey.toBase58()}`);

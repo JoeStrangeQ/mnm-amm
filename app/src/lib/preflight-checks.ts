@@ -206,7 +206,7 @@ export function buildDocumentationPanel(): PreflightPanel {
         id: 'docs-mintlify',
         label: 'Mintlify Deployment',
         status: 'loading',
-        detail: 'Checking docs.velocity-amm.com...',
+        detail: 'Checking docs.mnm.ag...',
       },
     ],
   };

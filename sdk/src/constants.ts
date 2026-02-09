@@ -1,6 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 
-/** Velocity AMM on-chain program ID. */
+/** MnM AMM on-chain program ID. */
 export const PROGRAM_ID = new PublicKey(
   "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
 );

@@ -19,7 +19,7 @@ import {
   TOKEN_PROGRAM_ID,
 } from "./helpers";
 
-describe("Velocity AMM - Initialize", () => {
+describe("MnM AMM - Initialize", () => {
   let context: ProgramTestContext;
   let payer: Keypair;
 

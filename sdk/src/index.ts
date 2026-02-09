@@ -1,13 +1,13 @@
 /**
- * @velocity-amm/sdk — TypeScript SDK for the Velocity Dynamic Bin Shifting AMM
+ * @mnm-amm/sdk — TypeScript SDK for the MnM Dynamic Bin Shifting AMM
  *
- * Provides a high-level client for interacting with the Velocity AMM program
+ * Provides a high-level client for interacting with the MnM AMM program
  * on Solana, including pool creation, liquidity management, swaps, fee claims,
  * and the dynamic bin shifting engine.
  *
  * @example
  * ```ts
- * import { VelocityClient } from "@velocity-amm/sdk";
+ * import { MnmClient } from "@mnm-amm/sdk";
  * import { AnchorProvider, Wallet } from "@coral-xyz/anchor";
  * import { Connection, Keypair } from "@solana/web3.js";
  *
@@ -15,7 +15,7 @@
  * const wallet = new Wallet(Keypair.generate());
  * const provider = new AnchorProvider(connection, wallet, {});
  *
- * const client = new VelocityClient(provider);
+ * const client = new MnmClient(provider);
  * const pool = await client.createPool(mintX, mintY, 10, 0, 30, 20);
  * ```
  *
@@ -23,7 +23,7 @@
  */
 
 // Client
-export { VelocityClient } from "./client";
+export { MnmClient } from "./client";
 export type { TxOptions } from "./client";
 
 // Types
@@ -80,4 +80,4 @@ export {
 } from "./constants";
 
 // IDL (for advanced users who need direct Program access)
-export { VELOCITY_IDL } from "./idl";
+export { MNM_IDL } from "./idl";

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Deploy Velocity AMM to Solana mainnet-beta.
+# Deploy MnM AMM to Solana mainnet-beta.
 #
 # Usage:
 #   ./scripts/deploy-mainnet.sh
@@ -13,11 +13,11 @@
 set -euo pipefail
 
 MAINNET_RPC="https://mnm-solanam-f41a.mainnet.rpcpool.com/b2c7e0db-0000-472e-9b1d-87261a99acea"
-PROGRAM_SO="target/deploy/velocity_amm.so"
-PROGRAM_KEYPAIR="target/deploy/velocity_amm-keypair.json"
+PROGRAM_SO="target/deploy/mnm_amm.so"
+PROGRAM_KEYPAIR="target/deploy/mnm_amm-keypair.json"
 
 echo "============================================"
-echo "  Velocity AMM — Mainnet Deployment"
+echo "  MnM AMM — Mainnet Deployment"
 echo "============================================"
 echo ""
 

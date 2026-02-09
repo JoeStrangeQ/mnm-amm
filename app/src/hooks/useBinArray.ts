@@ -3,12 +3,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import type { BinArray } from '@sdk/types';
-import { useVelocity } from './useVelocity';
+import { useMnm } from './useMnm';
 import { useInterval } from './useInterval';
 import { POOL_POLL_MS } from '@/lib/constants';
 
 export function useBinArray(pool: PublicKey | null, binArrayIndex: number | null) {
-  const client = useVelocity();
+  const client = useMnm();
   const [binArray, setBinArray] = useState<BinArray | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,8 +1,8 @@
-# Velocity AMM -- Mathematical Foundations
+# MnM -- Mathematical Foundations
 
 ## 1. Q64.64 Fixed-Point Arithmetic
 
-Velocity uses Q64.64 fixed-point numbers for all price and fee calculations. A Q64.64 number is a `u128` where the upper 64 bits represent the integer part and the lower 64 bits represent the fractional part.
+MnM uses Q64.64 fixed-point numbers for all price and fee calculations. A Q64.64 number is a `u128` where the upper 64 bits represent the integer part and the lower 64 bits represent the fractional part.
 
 ### 1.1 Representation
 

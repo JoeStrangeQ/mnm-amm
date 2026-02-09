@@ -65,7 +65,7 @@ function buildClosePositionIx(
   });
 }
 
-describe("Velocity AMM - Edge Cases", () => {
+describe("MnM AMM - Edge Cases", () => {
   let context: ProgramTestContext;
   let payer: Keypair;
   let poolSetup: PoolSetup;

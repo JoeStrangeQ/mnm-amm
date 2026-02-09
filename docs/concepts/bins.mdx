@@ -5,7 +5,7 @@ description: "Discrete price ranges, bin arrays, and how liquidity is organized 
 
 # Bins & Bin Arrays
 
-Velocity uses a **bin-based** liquidity model. Instead of continuous price curves, liquidity is deposited into discrete bins, each representing a specific price point.
+MnM uses a **bin-based** liquidity model. Instead of continuous price curves, liquidity is deposited into discrete bins, each representing a specific price point.
 
 ## What is a bin?
 
@@ -75,7 +75,7 @@ The `activeBins` bitmap enables fast traversal during swaps. Instead of iteratin
 
 ## Active bin tracking
 
-During swaps, the program needs to find the next active bin in the swap direction. Velocity uses two levels of bitmaps:
+During swaps, the program needs to find the next active bin in the swap direction. MnM uses two levels of bitmaps:
 
 1. **TickMap** -- A 896-bit bitmap (14 x u64 words) at the pool level for coarse-grained bin tracking
 2. **BinArray.activeBins** -- A 64-bit bitmap per array for fine-grained bin lookup

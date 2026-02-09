@@ -22,7 +22,7 @@ import {
   UserSetup,
 } from "./helpers";
 
-describe("Velocity AMM - Bin Shifting", () => {
+describe("MnM AMM - Bin Shifting", () => {
   let context: ProgramTestContext;
   let payer: Keypair;
   let poolSetup: PoolSetup;

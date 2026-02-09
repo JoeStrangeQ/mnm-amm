@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 #[error_code]
-pub enum VelocityError {
+pub enum MnmError {
     #[msg("Bin step must be between 1 and 500")]
     InvalidBinStep,
     #[msg("Fee exceeds maximum allowed (1000 bps = 10%)")]

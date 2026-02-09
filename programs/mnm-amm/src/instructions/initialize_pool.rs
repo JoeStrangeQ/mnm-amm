@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::PoolCreated;
 use crate::state::PoolState;
 
@@ -33,18 +33,18 @@ pub fn handler(
     protocol_fee_bps: u16,
     lp_fee_bps: u16,
 ) -> Result<()> {
-    require!(bin_step >= 1 && bin_step <= 500, VelocityError::InvalidBinStep);
-    require!(protocol_fee_bps < 1000, VelocityError::ExcessiveFee);
-    require!(lp_fee_bps < 1000, VelocityError::ExcessiveFee);
+    require!(bin_step >= 1 && bin_step <= 500, MnmError::InvalidBinStep);
+    require!(protocol_fee_bps < 1000, MnmError::ExcessiveFee);
+    require!(lp_fee_bps < 1000, MnmError::ExcessiveFee);
     require!(
         ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
-        VelocityError::InvalidTokenPair
+        MnmError::InvalidTokenPair
     );
     // Cap active_bin_id to range where Q64.64 price math is safe
     // For bin_step=1 (0.01%): (1.0001)^443636 ≈ 2^64
     require!(
         active_bin_id >= -100_000 && active_bin_id <= 100_000,
-        VelocityError::ActiveBinIdOutOfRange
+        MnmError::ActiveBinIdOutOfRange
     );
 
     let mut pool = ctx.accounts.pool.load_init()?;

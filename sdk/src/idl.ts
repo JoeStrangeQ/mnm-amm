@@ -1,5 +1,5 @@
 /**
- * Minimal inline IDL for the Velocity AMM program (Anchor 0.30.x format).
+ * Minimal inline IDL for the MnM AMM program (Anchor 0.30.x format).
  *
  * Since `anchor build --no-idl` is used (IDL gen broken due to proc-macro2
  * compat), we define the IDL manually in TypeScript. Discriminators are
@@ -37,7 +37,7 @@ function eventDisc(pascalCaseName: string): number[] {
 }
 
 /**
- * Build the complete Velocity AMM IDL in the Anchor 0.30.x format.
+ * Build the complete MnM AMM IDL in the Anchor 0.30.x format.
  *
  * We use a function so discriminators are computed once at import time,
  * and the resulting object is structurally compatible with Anchor's Idl type.
@@ -46,10 +46,10 @@ function buildIdl(): Idl {
   return {
     address: "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo",
     metadata: {
-      name: "velocity_amm",
+      name: "mnm_amm",
       version: "0.1.0",
       spec: "0.1.0",
-      description: "Velocity Dynamic Bin Shifting AMM",
+      description: "MnM Dynamic Bin Shifting AMM",
     },
     instructions: [
       {
@@ -634,4 +634,4 @@ function buildIdl(): Idl {
 }
 
 /** Pre-built IDL instance (discriminators computed once at import time). */
-export const VELOCITY_IDL = buildIdl();
+export const MNM_IDL = buildIdl();

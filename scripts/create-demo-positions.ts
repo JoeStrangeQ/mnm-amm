@@ -28,7 +28,7 @@ import {
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import { getPoolAddress } from "../sdk/src/pda";
 import { PROGRAM_ID } from "../sdk/src/constants";
 
@@ -64,7 +64,7 @@ async function main() {
     preflightCommitment: "confirmed",
   });
 
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
   const pool = new PublicKey(POOL_ADDRESS);
 
   const balance = await connection.getBalance(payer.publicKey);

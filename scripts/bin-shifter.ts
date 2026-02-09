@@ -1,5 +1,5 @@
 /**
- * Velocity AMM — Automated Bin Shifting Bot
+ * MnM AMM — Automated Bin Shifting Bot
  *
  * Monitors a pool's active bin and automatically shifts LP positions
  * to follow price movements (Maverick-style dynamic rebalancing).
@@ -32,7 +32,7 @@ import {
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import { binIdToBinArrayIndex } from "../sdk/src/pda";
 import { BINS_PER_ARRAY } from "../sdk/src/constants";
 
@@ -285,9 +285,9 @@ async function main() {
     new Wallet(wallet),
     { commitment: "confirmed" }
   );
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
 
-  console.log("=== Velocity Bin Shifter ===");
+  console.log("=== MnM Bin Shifter ===");
   console.log(`Pool:          ${config.pool.toBase58()}`);
   console.log(`Position:      lowerBinId=${config.positionLowerBinId}`);
   console.log(`Mode:          ${config.mode}`);

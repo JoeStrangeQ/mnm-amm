@@ -15,9 +15,9 @@ export function Card({
   const base = 'rounded-xl p-6 transition-all duration-flow ease-flow';
   const variants = {
     default:
-      'bg-v-surface border border-v-border hover:border-v-border-active hover:bg-v-surface-raised/50 hover:shadow-lg hover:shadow-black/30',
+      'bg-m-surface border border-m-border hover:border-m-border-active hover:bg-m-surface-raised/50 hover:shadow-lg hover:shadow-black/30',
     outlined:
-      'border border-v-border hover:border-v-border-active',
+      'border border-m-border hover:border-m-border-active',
   };
 
   return (

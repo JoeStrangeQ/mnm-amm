@@ -1,5 +1,5 @@
 /**
- * Create the initial SOL/USDC pool on Velocity AMM (mainnet).
+ * Create the initial SOL/USDC pool on MnM AMM (mainnet).
  *
  * Usage:
  *   npx ts-node scripts/create-mainnet-pool.ts
@@ -23,7 +23,7 @@ import {
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import { getPoolAddress } from "../sdk/src/pda";
 
 // ---------------------------------------------------------------------------
@@ -81,7 +81,7 @@ function sleep(ms: number): Promise<void> {
 
 async function main() {
   console.log("============================================");
-  console.log("  Velocity AMM — Create Mainnet SOL/USDC Pool");
+  console.log("  MnM AMM — Create Mainnet SOL/USDC Pool");
   console.log("============================================\n");
 
   if (DRY_RUN) {
@@ -96,7 +96,7 @@ async function main() {
     preflightCommitment: "confirmed",
   });
 
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
 
   // Show wallet info
   const balance = await connection.getBalance(payer.publicKey);

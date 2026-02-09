@@ -1,4 +1,4 @@
-# Velocity AMM -- Security Model
+# MnM -- Security Model
 
 ## 1. Account Validation
 
@@ -66,7 +66,7 @@ The intermediate multiplication is performed in u128 to prevent overflow. `amoun
 The `swap` instruction requires `min_amount_out: u64`. After computing the total output across all bin crossings, the instruction verifies:
 
 ```rust
-require!(total_out >= min_amount_out, VelocityError::SlippageExceeded);
+require!(total_out >= min_amount_out, MnmError::SlippageExceeded);
 ```
 
 This prevents sandwich attacks and front-running from extracting excessive value.
@@ -106,7 +106,7 @@ Solana's runtime is single-threaded per transaction, eliminating traditional ree
 
 ### 5.1 CPI Surface
 
-Velocity's CPI surface is limited to SPL Token `transfer` instructions for moving tokens between user accounts and pool vaults. The program does not invoke any other programs.
+MnM's CPI surface is limited to SPL Token `transfer` instructions for moving tokens between user accounts and pool vaults. The program does not invoke any other programs.
 
 ### 5.2 State Consistency
 

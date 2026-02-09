@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Outfit } from 'next/font/google';
 import './globals.css';
 import { WalletProvider } from '@/providers/WalletProvider';
-import { VelocityProvider } from '@/providers/VelocityProvider';
+import { MnmProvider } from '@/providers/MnmProvider';
 import { Navbar } from '@/components/layout/Navbar';
 
 const inter = Inter({
@@ -21,7 +21,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: 'Velocity AMM',
+  title: 'MnM AMM',
   description: 'Dynamic Bin Shifting AMM on Solana',
 };
 
@@ -33,13 +33,13 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body
-        className={`${inter.variable} ${jetbrainsMono.variable} ${outfit.variable} font-sans bg-v-void text-v-text-primary min-h-screen`}
+        className={`${inter.variable} ${jetbrainsMono.variable} ${outfit.variable} font-sans bg-m-void text-m-text-primary min-h-screen`}
       >
         <WalletProvider>
-          <VelocityProvider>
+          <MnmProvider>
             <Navbar />
             <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
-          </VelocityProvider>
+          </MnmProvider>
         </WalletProvider>
       </body>
     </html>

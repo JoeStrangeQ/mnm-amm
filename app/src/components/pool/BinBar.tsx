@@ -62,7 +62,7 @@ export function BinBar({
           y={barBottom - 2}
           width={barWidth}
           height={2}
-          fill="var(--v-bin-empty)"
+          fill="var(--m-bin-empty)"
           rx={1}
         />
       </g>
@@ -84,7 +84,7 @@ export function BinBar({
         fill="url(#grad-bin-y)"
         opacity={binOpacity}
         rx={1}
-        style={{ transition: 'y 600ms var(--v-ease-flow), height 600ms var(--v-ease-flow), opacity 350ms' }}
+        style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow), opacity 350ms' }}
       />
       {/* Shift Y overlay */}
       {shiftYHeight > 0 && (
@@ -96,7 +96,7 @@ export function BinBar({
           fill="url(#grad-bin-y)"
           opacity={binOpacity * 0.4}
           rx={1}
-          style={{ transition: 'y 600ms var(--v-ease-flow), height 600ms var(--v-ease-flow)' }}
+          style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)' }}
         />
       )}
 
@@ -109,7 +109,7 @@ export function BinBar({
         fill="url(#grad-bin-x)"
         opacity={binOpacity}
         rx={1}
-        style={{ transition: 'y 600ms var(--v-ease-flow), height 600ms var(--v-ease-flow), opacity 350ms' }}
+        style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow), opacity 350ms' }}
       />
       {/* Shift X overlay */}
       {shiftXHeight > 0 && (
@@ -121,7 +121,7 @@ export function BinBar({
           fill="url(#grad-bin-x)"
           opacity={binOpacity * 0.4}
           rx={1}
-          style={{ transition: 'y 600ms var(--v-ease-flow), height 600ms var(--v-ease-flow)' }}
+          style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)' }}
         />
       )}
 
@@ -133,14 +133,14 @@ export function BinBar({
           width={barWidth + 2}
           height={totalHeight + 2}
           fill="none"
-          stroke="var(--v-accent)"
+          stroke="var(--m-accent)"
           strokeWidth={1.5}
           strokeDasharray="3 2"
           rx={1}
           className="active-bin-line"
           style={{
-            transition: 'y 600ms var(--v-ease-flow), height 600ms var(--v-ease-flow)',
-            filter: 'drop-shadow(0 0 4px rgba(0, 229, 255, 0.4))',
+            transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)',
+            filter: 'drop-shadow(0 0 4px rgba(168, 102, 221, 0.4))',
           }}
         />
       )}

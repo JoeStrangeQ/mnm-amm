@@ -5,7 +5,7 @@ import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
 import type { PoolState, LiquidityParam } from '@sdk/types';
 import { binIdToBinArrayIndex } from '@sdk/pda';
-import { useVelocity } from '@/hooks/useVelocity';
+import { useMnm } from '@/hooks/useMnm';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -24,7 +24,7 @@ export function AddLiquidityForm({
   poolAddress,
   onSuccess,
 }: AddLiquidityFormProps) {
-  const client = useVelocity();
+  const client = useMnm();
   const { balanceX, balanceY, tokenAccountX, tokenAccountY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 

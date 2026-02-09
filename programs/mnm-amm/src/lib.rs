@@ -11,7 +11,7 @@ use instructions::*;
 declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
 
 #[program]
-pub mod velocity_amm {
+pub mod mnm_amm {
     use super::*;
 
     /// Initialize a new liquidity pool with the specified parameters.

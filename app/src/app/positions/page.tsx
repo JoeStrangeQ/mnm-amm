@@ -38,33 +38,33 @@ function BinRangeBar({
   const isBelow = activeBinId !== null && activeBinId < lowerBinId;
 
   return (
-    <div className="mt-4 pt-3 border-t border-v-border">
-      <div className="flex items-center justify-between text-xs text-v-text-tertiary mb-1.5">
+    <div className="mt-4 pt-3 border-t border-m-border">
+      <div className="flex items-center justify-between text-xs text-m-text-tertiary mb-1.5">
         <span className="font-mono">{lowerBinId}</span>
         <span className="uppercase tracking-wider">Bin Range</span>
         <span className="font-mono">{upperBinId}</span>
       </div>
-      <div className="relative h-2 rounded-full bg-v-surface-raised overflow-hidden">
+      <div className="relative h-2 rounded-full bg-m-surface-raised overflow-hidden">
         {/* Filled range */}
         <div
           className="absolute inset-0 rounded-full"
           style={{
             background: inRange
-              ? 'linear-gradient(90deg, #00E5FF40, #00E5FF, #00FFC880)'
-              : '#00E5FF30',
+              ? 'linear-gradient(90deg, #A866DD40, #A866DD, #B6D16280)'
+              : '#A866DD30',
           }}
         />
         {/* Active bin marker */}
         {activePos !== null && (
           <div
-            className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_6px_#00E5FF]"
+            className="absolute top-0 h-full w-0.5 bg-white shadow-[0_0_6px_#A866DD]"
             style={{ left: `${activePos}%` }}
           />
         )}
       </div>
       {activeBinId !== null && !inRange && (
         <div className={`text-xs mt-1 font-mono ${isBelow ? 'text-left' : 'text-right'}`}>
-          <span className="text-v-accent-warn">
+          <span className="text-m-accent-warn">
             {isBelow ? `← active bin ${activeBinId - lowerBinId} below` : `active bin ${activeBinId - upperBinId} above →`}
           </span>
         </div>
@@ -102,22 +102,22 @@ function PositionCard({
 
   return (
     <Link href={`/pool/${poolAddress}`}>
-      <Card className="hover:border-v-border-active transition-all duration-flow ease-flow">
+      <Card className="hover:border-m-border-active transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <div className="flex -space-x-2">
-              <div className="w-8 h-8 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent">
+              <div className="w-8 h-8 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent">
                 {symbolX.slice(0, 2)}
               </div>
-              <div className="w-8 h-8 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center text-xs font-mono text-v-accent-hot">
+              <div className="w-8 h-8 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent-hot">
                 {symbolY.slice(0, 2)}
               </div>
             </div>
             <div>
-              <span className="text-v-text-primary font-heading font-semibold">
+              <span className="text-m-text-primary font-heading font-semibold">
                 {symbolX} / {symbolY}
               </span>
-              <div className="text-xs font-mono text-v-text-tertiary">
+              <div className="text-xs font-mono text-m-text-tertiary">
                 {formatAddress(positionAddress.toBase58())}
               </div>
             </div>
@@ -136,20 +136,20 @@ function PositionCard({
 
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
-            <div className="font-mono tabular-nums text-v-text-primary">
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
+            <div className="font-mono tabular-nums text-m-text-primary">
               {position.lowerBinId} — {position.upperBinId}
             </div>
           </div>
           <div>
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Active Bins</div>
-            <div className="font-mono tabular-nums text-v-text-primary">
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Active Bins</div>
+            <div className="font-mono tabular-nums text-m-text-primary">
               {activeBins} / {position.upperBinId - position.lowerBinId + 1}
             </div>
           </div>
           <div>
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Status</div>
-            <div className={`font-mono ${hasLiquidity ? 'text-v-accent-hot' : 'text-v-text-tertiary'}`}>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Status</div>
+            <div className={`font-mono ${hasLiquidity ? 'text-m-accent-hot' : 'text-m-text-tertiary'}`}>
               {hasLiquidity ? 'Active' : 'Empty'}
             </div>
           </div>
@@ -162,14 +162,14 @@ function PositionCard({
         />
 
         {(!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
-          <div className="mt-4 pt-3 border-t border-v-border">
-            <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Unclaimed Fees</div>
+          <div className="mt-4 pt-3 border-t border-m-border">
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Unclaimed Fees</div>
             <div className="flex gap-4 font-mono tabular-nums text-sm">
               {!position.feesOwedX.isZero() && (
-                <span className="text-v-accent">{formatBN(position.feesOwedX)} {symbolX}</span>
+                <span className="text-m-accent">{formatBN(position.feesOwedX)} {symbolX}</span>
               )}
               {!position.feesOwedY.isZero() && (
-                <span className="text-v-accent-hot">{formatBN(position.feesOwedY)} {symbolY}</span>
+                <span className="text-m-accent-hot">{formatBN(position.feesOwedY)} {symbolY}</span>
               )}
             </div>
           </div>
@@ -200,28 +200,28 @@ export default function PositionManager() {
         className="mb-8 animate-slide-up"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <h1 className="text-3xl font-heading font-bold text-v-text-primary mb-2">
+        <h1 className="text-3xl font-heading font-bold text-m-text-primary mb-2">
           Your Positions
         </h1>
-        <p className="text-v-text-secondary">
-          Manage your Velocity liquidity positions
+        <p className="text-m-text-secondary">
+          Manage your MnM liquidity positions
         </p>
         <div className="mt-4 flex flex-wrap gap-3 text-xs">
           <div className="flex items-center gap-1.5">
             <Badge variant="default">Static</Badge>
-            <span className="text-v-text-tertiary">No shifting</span>
+            <span className="text-m-text-tertiary">No shifting</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Badge variant="success">Right</Badge>
-            <span className="text-v-text-tertiary">Follows uptrend</span>
+            <span className="text-m-text-tertiary">Follows uptrend</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Badge variant="error">Left</Badge>
-            <span className="text-v-text-tertiary">Follows downtrend</span>
+            <span className="text-m-text-tertiary">Follows downtrend</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Badge variant="info">Both</Badge>
-            <span className="text-v-text-tertiary">Bi-directional</span>
+            <span className="text-m-text-tertiary">Bi-directional</span>
           </div>
         </div>
       </div>
@@ -232,9 +232,9 @@ export default function PositionManager() {
       >
         {!publicKey ? (
           <Card className="flex flex-col items-center py-16">
-            <div className="w-16 h-16 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center mb-6">
               <svg
-                className="w-7 h-7 text-v-text-tertiary"
+                className="w-7 h-7 text-m-text-tertiary"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -247,10 +247,10 @@ export default function PositionManager() {
                 />
               </svg>
             </div>
-            <h2 className="text-v-text-primary font-heading font-semibold text-lg mb-2">
+            <h2 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
               Connect your wallet
             </h2>
-            <p className="text-v-text-secondary text-sm mb-6 max-w-sm text-center">
+            <p className="text-m-text-secondary text-sm mb-6 max-w-sm text-center">
               Connect a Solana wallet to view your active liquidity positions.
             </p>
             <Button
@@ -264,14 +264,14 @@ export default function PositionManager() {
         ) : loading ? (
           <div className="space-y-3">
             {[0, 1].map((i) => (
-              <div key={i} className="rounded-xl border border-v-border overflow-hidden h-36">
+              <div key={i} className="rounded-xl border border-m-border overflow-hidden h-36">
                 <div className="animate-shimmer h-full w-full" />
               </div>
             ))}
           </div>
         ) : error ? (
           <Card className="text-center py-12">
-            <p className="text-v-accent-danger text-sm font-mono">{error}</p>
+            <p className="text-m-accent-danger text-sm font-mono">{error}</p>
           </Card>
         ) : positions.length > 0 ? (
           <div className="space-y-3">
@@ -286,9 +286,9 @@ export default function PositionManager() {
           </div>
         ) : (
           <Card className="flex flex-col items-center py-16">
-            <div className="w-16 h-16 rounded-full bg-v-surface-raised border border-v-border flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center mb-6">
               <svg
-                className="w-7 h-7 text-v-text-tertiary"
+                className="w-7 h-7 text-m-text-tertiary"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -301,10 +301,10 @@ export default function PositionManager() {
                 />
               </svg>
             </div>
-            <h2 className="text-v-text-primary font-heading font-semibold text-lg mb-2">
+            <h2 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
               No positions found
             </h2>
-            <p className="text-v-text-secondary text-sm mb-6 max-w-sm text-center">
+            <p className="text-m-text-secondary text-sm mb-6 max-w-sm text-center">
               You don&apos;t have any active positions. Browse pools to add liquidity.
             </p>
             <Link href="/pools">

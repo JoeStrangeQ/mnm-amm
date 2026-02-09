@@ -24,7 +24,7 @@ import {
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import { getPoolAddress } from "../sdk/src/pda";
 import { PROGRAM_ID } from "../sdk/src/constants";
 
@@ -67,7 +67,7 @@ function gaussian(x: number, center: number, sigma: number): number {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  console.log("=== Velocity AMM — Devnet Showcase Pool ===\n");
+  console.log("=== MnM AMM — Devnet Showcase Pool ===\n");
 
   const connection = new Connection(RPC_URL, "confirmed");
   const payer = loadKeypair();
@@ -77,7 +77,7 @@ async function main() {
     preflightCommitment: "confirmed",
   });
 
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
 
   const balance = await connection.getBalance(payer.publicKey);
   console.log(`Wallet: ${payer.publicKey.toBase58()}`);

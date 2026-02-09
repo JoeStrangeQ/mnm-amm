@@ -1,14 +1,14 @@
 ---
-title: "What is Velocity AMM?"
+title: "What is MnM?"
 sidebarTitle: "Introduction"
 description: "Dynamic Bin Shifting AMM on Solana. Liquidity that moves."
 ---
 
-# Velocity AMM
+# MnM
 
 **Liquidity that moves.**
 
-Velocity is a concentrated liquidity AMM on Solana where bins shift automatically with price. Instead of liquidity sitting idle as the market moves away, Velocity repositions it inline during swaps -- no keepers, no cranks, no off-chain infrastructure.
+MnM is a concentrated liquidity AMM on Solana where bins shift automatically with price. Instead of liquidity sitting idle as the market moves away, MnM repositions it inline during swaps -- no keepers, no cranks, no off-chain infrastructure.
 
 ## The problem
 
@@ -16,11 +16,11 @@ Traditional CLMMs (Uniswap v3, Orca Whirlpools) concentrate liquidity into price
 
 Bin-based AMMs like Meteora DLMM improved on this with discrete bins, but the same problem persists: bins are static. Your liquidity sits where you put it, even after the market has moved on.
 
-## How Velocity is different
+## How MnM is different
 
-Velocity introduces **Dynamic Bin Shifting** -- a mechanism where a subset of each bin's liquidity automatically follows the price during swap execution.
+MnM introduces **Dynamic Bin Shifting** -- a mechanism where a subset of each bin's liquidity automatically follows the price during swap execution.
 
-When a swap crosses from one bin to the next, Velocity moves the designated "shift liquidity" from the exhausted bin into the next active bin. This happens atomically within the swap instruction itself, adding roughly 20-30 compute units of overhead per bin crossing.
+When a swap crosses from one bin to the next, MnM moves the designated "shift liquidity" from the exhausted bin into the next active bin. This happens atomically within the swap instruction itself, adding roughly 20-30 compute units of overhead per bin crossing.
 
 The result: your liquidity tracks the market without any external intervention.
 
@@ -52,7 +52,7 @@ The result: your liquidity tracks the market without any external intervention.
 
 ## Fee structure
 
-Velocity charges **30 basis points** total per swap:
+MnM charges **30 basis points** total per swap:
 
 - **25 bps** to liquidity providers
 - **5 bps** to the protocol (~2% protocol take)
@@ -71,7 +71,7 @@ This is the lowest protocol take of any major AMM on Solana.
   <Card title="SDK Quickstart" icon="code" href="/sdk/quickstart">
     Start building with the TypeScript SDK in minutes.
   </Card>
-  <Card title="Launch App" icon="rocket" href="https://velocity-amm.vercel.app">
-    Try Velocity in your browser.
+  <Card title="Launch App" icon="rocket" href="https://mnm.ag">
+    Try MnM in your browser.
   </Card>
 </CardGroup>

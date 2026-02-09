@@ -20,7 +20,7 @@ import {
   UserSetup,
 } from "./helpers";
 
-describe("Velocity AMM - Per-bin Fees (H-05)", () => {
+describe("MnM AMM - Per-bin Fees (H-05)", () => {
   let context: ProgramTestContext;
   let payer: Keypair;
   let poolSetup: PoolSetup;

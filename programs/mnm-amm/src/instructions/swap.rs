@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::SwapExecuted;
 use crate::math::{bin_math, bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, TickMap};
@@ -36,7 +36,7 @@ pub struct Swap<'info> {
 
     #[account(
         mut,
-        constraint = user_token_in.owner == user.key() @ VelocityError::Unauthorized,
+        constraint = user_token_in.owner == user.key() @ MnmError::Unauthorized,
     )]
     pub user_token_in: Box<Account<'info, TokenAccount>>,
 
@@ -53,15 +53,15 @@ pub fn handler(
     min_amount_out: u64,
     swap_x_to_y: bool,
 ) -> Result<()> {
-    require!(amount_in > 0, VelocityError::SwapAmountTooSmall);
+    require!(amount_in > 0, MnmError::SwapAmountTooSmall);
 
     let pool_key = ctx.accounts.pool.key();
     let mut pool = ctx.accounts.pool.load_mut()?;
-    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+    require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     let tick_map = ctx.accounts.tick_map.load()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
-    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+    require!(bin_array.pool == pool_key, MnmError::InvalidBinArrayIndex);
 
     let total_fee_bps = pool.lp_fee_bps + pool.protocol_fee_bps;
     let bin_step = pool.bin_step;
@@ -74,7 +74,7 @@ pub fn handler(
 
     while remaining_in > 0 && crossings <= MAX_BIN_CROSSINGS {
         let expected_array_index = current_bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(expected_array_index == bin_array.index, VelocityError::InvalidBinArrayIndex);
+        require!(expected_array_index == bin_array.index, MnmError::InvalidBinArrayIndex);
 
         let inner_index = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
         let bin = &mut bin_array.bins[inner_index];
@@ -95,10 +95,10 @@ pub fn handler(
 
         // Update bin liquidity
         if swap_x_to_y {
-            bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(VelocityError::MathOverflow)?;
+            bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
             bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
         } else {
-            bin.liquidity_y = bin.liquidity_y.checked_add(amount_consumed).ok_or(VelocityError::MathOverflow)?;
+            bin.liquidity_y = bin.liquidity_y.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
         }
 
@@ -146,7 +146,7 @@ pub fn handler(
 
         if bin_exhausted && remaining_in > 0 {
             crossings += 1;
-            require!(crossings <= MAX_BIN_CROSSINGS, VelocityError::MaxCrossingsExceeded);
+            require!(crossings <= MAX_BIN_CROSSINGS, MnmError::MaxCrossingsExceeded);
 
             // H-03 fix: Use bin_array.active_bins (1:1 mapping) instead of
             // tick_map.bitmap which aliases via rem_euclid(896).
@@ -234,7 +234,7 @@ pub fn handler(
         }
     }
 
-    require!(total_out >= min_amount_out, VelocityError::SlippageExceeded);
+    require!(total_out >= min_amount_out, MnmError::SlippageExceeded);
 
     // Update active bin
     pool.active_bin_id = current_bin_id;

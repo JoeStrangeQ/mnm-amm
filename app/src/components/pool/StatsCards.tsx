@@ -24,8 +24,8 @@ function StatItem({
 }) {
   return (
     <div className="px-4 py-3">
-      <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">{label}</div>
-      <div className="text-base font-mono font-semibold tabular-nums text-v-text-primary">
+      <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">{label}</div>
+      <div className="text-base font-mono font-semibold tabular-nums text-m-text-primary">
         {children}
       </div>
     </div>
@@ -34,9 +34,9 @@ function StatItem({
 
 export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
   return (
-    <Card className="p-0 divide-y divide-v-border">
+    <Card className="p-0 divide-y divide-m-border">
       <div className="px-4 py-3">
-        <h3 className="text-sm font-heading font-semibold text-v-text-secondary uppercase tracking-wider">
+        <h3 className="text-sm font-heading font-semibold text-m-text-secondary uppercase tracking-wider">
           Pool Stats
         </h3>
       </div>
@@ -56,12 +56,12 @@ export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
         {(pool.protocolFeeBps / 100).toFixed(2)}%
       </StatItem>
       <div className="px-4 py-3">
-        <div className="text-xs text-v-text-tertiary uppercase tracking-wider mb-1">Shift Mode</div>
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Shift Mode</div>
         <div className="flex items-center gap-2">
           <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
             {shiftModeLabel(pool.shiftDefaultMode)}
           </Badge>
-          <span className="text-xs text-v-text-secondary">
+          <span className="text-xs text-m-text-secondary">
             {shiftModeDescription(pool.shiftDefaultMode)}
           </span>
         </div>

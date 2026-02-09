@@ -19,7 +19,7 @@ export enum ShiftMode {
 /**
  * On-chain PoolState account data (376 bytes, zero-copy repr(C)).
  *
- * The pool is the central account for a Velocity AMM trading pair.
+ * The pool is the central account for a MnM AMM trading pair.
  * It tracks both token mints, vault addresses, the active bin, fee
  * parameters, and global liquidity/fee accumulators.
  */

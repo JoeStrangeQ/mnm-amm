@@ -28,7 +28,7 @@ function encodeU16(value: number): Buffer {
  * @param mintX - Token X mint public key
  * @param mintY - Token Y mint public key
  * @param binStep - Bin step in basis points (u16)
- * @param programId - Program ID (defaults to Velocity AMM program)
+ * @param programId - Program ID (defaults to MnM AMM program)
  * @returns Tuple of [pool address, bump seed]
  */
 export function getPoolAddress(
@@ -54,7 +54,7 @@ export function getPoolAddress(
  * Seeds: [b"tick_map", pool]
  *
  * @param pool - Pool public key
- * @param programId - Program ID (defaults to Velocity AMM program)
+ * @param programId - Program ID (defaults to MnM AMM program)
  * @returns Tuple of [tick map address, bump seed]
  */
 export function getTickMapAddress(
@@ -74,7 +74,7 @@ export function getTickMapAddress(
  *
  * @param pool - Pool public key
  * @param isX - True for vault_x, false for vault_y
- * @param programId - Program ID (defaults to Velocity AMM program)
+ * @param programId - Program ID (defaults to MnM AMM program)
  * @returns Tuple of [vault address, bump seed]
  */
 export function getVaultAddress(
@@ -99,7 +99,7 @@ export function getVaultAddress(
  *
  * @param pool - Pool public key
  * @param index - BinArray index (signed i32: binId div_euclid 64)
- * @param programId - Program ID (defaults to Velocity AMM program)
+ * @param programId - Program ID (defaults to MnM AMM program)
  * @returns Tuple of [bin array address, bump seed]
  */
 export function getBinArrayAddress(
@@ -121,7 +121,7 @@ export function getBinArrayAddress(
  * @param pool - Pool public key
  * @param owner - Position owner public key
  * @param lowerBinId - Lower bound bin ID (signed i32)
- * @param programId - Program ID (defaults to Velocity AMM program)
+ * @param programId - Program ID (defaults to MnM AMM program)
  * @returns Tuple of [position address, bump seed]
  */
 export function getPositionAddress(

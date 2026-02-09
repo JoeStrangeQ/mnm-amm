@@ -52,7 +52,7 @@ export function BinChart({
   if (bins.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center h-64 text-v-text-tertiary ${className}`}
+        className={`flex items-center justify-center h-64 text-m-text-tertiary ${className}`}
       >
         No liquidity data
       </div>
@@ -73,12 +73,12 @@ export function BinChart({
         <defs>
           {/* VDL cyan/teal gradients */}
           <linearGradient id="grad-bin-y" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--v-accent-hot)" />
-            <stop offset="100%" stopColor="#00B89C" />
+            <stop offset="0%" stopColor="var(--m-accent-hot)" />
+            <stop offset="100%" stopColor="#9ABB4E" />
           </linearGradient>
           <linearGradient id="grad-bin-x" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--v-accent)" />
-            <stop offset="100%" stopColor="#0099CC" />
+            <stop offset="0%" stopColor="var(--m-accent)" />
+            <stop offset="100%" stopColor="#8A4FC0" />
           </linearGradient>
           {activeIndex >= 0 && (
             <radialGradient
@@ -87,8 +87,8 @@ export function BinChart({
               cy="50%"
               r="50%"
             >
-              <stop offset="0%" stopColor="var(--v-accent)" stopOpacity="0.15" />
-              <stop offset="100%" stopColor="var(--v-accent)" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--m-accent)" stopOpacity="0.15" />
+              <stop offset="100%" stopColor="var(--m-accent)" stopOpacity="0" />
             </radialGradient>
           )}
         </defs>
@@ -102,7 +102,7 @@ export function BinChart({
               y1={PLOT_H * (1 - frac)}
               x2={PLOT_W}
               y2={PLOT_H * (1 - frac)}
-              stroke="var(--v-border)"
+              stroke="var(--m-border)"
               strokeOpacity={0.5}
             />
           ))}
@@ -143,7 +143,7 @@ export function BinChart({
                 y1={0}
                 x2={activeIndex * barWidth + barWidth / 2}
                 y2={PLOT_H}
-                stroke="var(--v-accent)"
+                stroke="var(--m-accent)"
                 strokeWidth={1}
                 strokeDasharray="4 3"
                 strokeOpacity={0.6}
@@ -154,7 +154,7 @@ export function BinChart({
                   x={activeIndex * barWidth + barWidth / 2}
                   y={-8}
                   textAnchor="middle"
-                  fill="var(--v-accent)"
+                  fill="var(--m-accent)"
                   fontSize={11}
                   fontFamily="'JetBrains Mono', monospace"
                 >
@@ -175,7 +175,7 @@ export function BinChart({
                   x={idx * barWidth + barWidth / 2}
                   y={PLOT_H + 20}
                   textAnchor="middle"
-                  fill="var(--v-text-tertiary)"
+                  fill="var(--m-text-tertiary)"
                   fontSize={10}
                   fontFamily="'JetBrains Mono', monospace"
                 >
@@ -191,7 +191,7 @@ export function BinChart({
                 x={0}
                 y={PLOT_H + 34}
                 textAnchor="start"
-                fill="var(--v-text-tertiary)"
+                fill="var(--m-text-tertiary)"
                 fontSize={9}
                 fontFamily="'JetBrains Mono', monospace"
               >
@@ -201,7 +201,7 @@ export function BinChart({
                 x={PLOT_W}
                 y={PLOT_H + 34}
                 textAnchor="end"
-                fill="var(--v-text-tertiary)"
+                fill="var(--m-text-tertiary)"
                 fontSize={9}
                 fontFamily="'JetBrains Mono', monospace"
               >

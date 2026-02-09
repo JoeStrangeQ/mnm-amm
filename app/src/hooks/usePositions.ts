@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { useWallet } from '@solana/wallet-adapter-react';
 import type { Position } from '@sdk/types';
-import { useVelocity } from './useVelocity';
+import { useMnm } from './useMnm';
 import { useInterval } from './useInterval';
 import { POSITION_POLL_MS } from '@/lib/constants';
 
@@ -14,7 +14,7 @@ interface PositionEntry {
 }
 
 export function usePositions(pool: PublicKey | null) {
-  const client = useVelocity();
+  const client = useMnm();
   const { publicKey } = useWallet();
   const [positions, setPositions] = useState<PositionEntry[]>([]);
   const [loading, setLoading] = useState(true);

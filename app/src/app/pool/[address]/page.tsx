@@ -19,7 +19,7 @@ import { SwapPanel } from '@/components/swap/SwapPanel';
 function ShimmerBlock({ className = '' }: { className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-v-border overflow-hidden min-h-[3rem] ${className}`}
+      className={`rounded-xl border border-m-border overflow-hidden min-h-[3rem] ${className}`}
     >
       <div className="animate-shimmer h-full w-full min-h-[inherit]" />
     </div>
@@ -87,10 +87,10 @@ export default function PoolPage() {
   if (poolError || !pool) {
     return (
       <Card className="max-w-lg mx-auto mt-20 text-center animate-fade-in">
-        <h2 className="text-xl font-heading font-semibold text-v-text-primary mb-2">
+        <h2 className="text-xl font-heading font-semibold text-m-text-primary mb-2">
           Pool Not Found
         </h2>
-        <p className="text-v-text-secondary">
+        <p className="text-m-text-secondary">
           {poolError || 'Unable to load pool data. Check the address and try again.'}
         </p>
       </Card>
@@ -105,7 +105,7 @@ export default function PoolPage() {
         className="animate-slide-up sticky top-16 z-10 -mx-1 px-1"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <Card className="backdrop-blur-sm bg-v-surface/90">
+        <Card className="backdrop-blur-sm bg-m-surface/90">
           <PoolHeader
             pool={pool}
             address={address}
@@ -116,7 +116,7 @@ export default function PoolPage() {
               <Badge variant="success" dot>
                 Live Devnet
               </Badge>
-              <span className="text-xs text-v-text-tertiary">
+              <span className="text-xs text-m-text-tertiary">
                 Real on-chain pool with bin shifting enabled
               </span>
             </div>
@@ -144,7 +144,7 @@ export default function PoolPage() {
 
         {/* Center column: Bin Chart (order-1 on mobile, order-2 on md+) */}
         <Card className="order-1 md:order-2 min-h-0">
-          <h2 className="text-base font-heading font-semibold text-v-text-primary mb-3">
+          <h2 className="text-base font-heading font-semibold text-m-text-primary mb-3">
             Liquidity Distribution
           </h2>
           {binLoading && !binArray ? (
@@ -156,7 +156,7 @@ export default function PoolPage() {
               activeBinId={pool.activeBinId}
             />
           ) : (
-            <div className="flex items-center justify-center h-64 text-v-text-tertiary">
+            <div className="flex items-center justify-center h-64 text-m-text-tertiary">
               No bin data available
             </div>
           )}

@@ -17,19 +17,19 @@ import {
 /* ── Status Helpers ───────────────────────────────────────────── */
 
 const statusConfig: Record<CheckStatus, { dot: string; badge: 'success' | 'error' | 'warning' | 'info' | 'default' }> = {
-  pass: { dot: 'bg-v-accent-hot', badge: 'success' },
-  fail: { dot: 'bg-v-accent-danger', badge: 'error' },
-  warn: { dot: 'bg-v-accent-warn', badge: 'warning' },
-  loading: { dot: 'bg-v-accent', badge: 'info' },
-  skip: { dot: 'bg-v-text-tertiary', badge: 'default' },
+  pass: { dot: 'bg-m-accent-hot', badge: 'success' },
+  fail: { dot: 'bg-m-accent-danger', badge: 'error' },
+  warn: { dot: 'bg-m-accent-warn', badge: 'warning' },
+  loading: { dot: 'bg-m-accent', badge: 'info' },
+  skip: { dot: 'bg-m-text-tertiary', badge: 'default' },
 };
 
 const panelBorderColor: Record<CheckStatus, string> = {
-  pass: 'border-l-v-accent-hot',
-  fail: 'border-l-v-accent-danger',
-  warn: 'border-l-v-accent-warn',
-  loading: 'border-l-v-accent',
-  skip: 'border-l-v-border',
+  pass: 'border-l-m-accent-hot',
+  fail: 'border-l-m-accent-danger',
+  warn: 'border-l-m-accent-warn',
+  loading: 'border-l-m-accent',
+  skip: 'border-l-m-border',
 };
 
 const panelIcons: Record<string, string> = {
@@ -49,14 +49,14 @@ function ScoreRing({ score, total }: { score: number; total: number }) {
   const r = 20;
   const circumference = 2 * Math.PI * r;
   const offset = circumference - (pct / 100) * circumference;
-  const color = pct === 100 ? 'var(--v-accent-hot)' : pct >= 80 ? 'var(--v-accent)' : 'var(--v-accent-danger)';
+  const color = pct === 100 ? 'var(--m-accent-hot)' : pct >= 80 ? 'var(--m-accent)' : 'var(--m-accent-danger)';
 
   return (
     <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
       <circle
         cx="28" cy="28" r={r}
         fill="none"
-        stroke="var(--v-border)"
+        stroke="var(--m-border)"
         strokeWidth="3"
       />
       <circle
@@ -74,7 +74,7 @@ function ScoreRing({ score, total }: { score: number; total: number }) {
         x="28" y="31"
         textAnchor="middle"
         className="text-[10px] font-mono"
-        fill="var(--v-text-primary)"
+        fill="var(--m-text-primary)"
       >
         {score}/{total}
       </text>
@@ -126,9 +126,9 @@ function CheckRow({ check }: { check: PreflightCheck }) {
         )}
       </div>
       <div className="min-w-0">
-        <div className="text-sm text-v-text-primary font-medium">{check.label}</div>
+        <div className="text-sm text-m-text-primary font-medium">{check.label}</div>
         {check.detail && (
-          <div className="text-xs text-v-text-tertiary mt-0.5 break-words">{check.detail}</div>
+          <div className="text-xs text-m-text-tertiary mt-0.5 break-words">{check.detail}</div>
         )}
       </div>
     </div>
@@ -158,7 +158,7 @@ function CheckPanel({
       <Card className={`border-l-4 ${borderClass}`}>
         <div className="flex items-center gap-2 mb-4">
           <span className="text-lg">{icon}</span>
-          <h3 className="text-sm font-heading font-semibold text-v-text-primary">
+          <h3 className="text-sm font-heading font-semibold text-m-text-primary">
             {panel.title}
           </h3>
           <Badge variant={statusConfig[aggStatus].badge} className="ml-auto">
@@ -188,14 +188,14 @@ export default function PreflightPage() {
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
         <div className="flex items-center gap-3 mb-2">
-          <h1 className="text-3xl font-heading font-bold text-v-text-primary">
+          <h1 className="text-3xl font-heading font-bold text-m-text-primary">
             Preflight Command Center
           </h1>
           <Badge variant={IS_MAINNET ? 'success' : 'info'} dot>
             {IS_MAINNET ? 'Mainnet' : 'Devnet'}
           </Badge>
         </div>
-        <p className="text-v-text-secondary">
+        <p className="text-m-text-secondary">
           Pre-mainnet readiness dashboard — all systems must be green before deploy.
         </p>
       </div>
@@ -232,11 +232,11 @@ export default function PreflightPage() {
 
       {/* Footer hint */}
       <div
-        className="mt-8 text-center text-xs text-v-text-tertiary animate-slide-up"
+        className="mt-8 text-center text-xs text-m-text-tertiary animate-slide-up"
         style={{ animationDelay: '800ms', animationFillMode: 'both' }}
       >
         <span className="font-mono">
-          Run <code className="text-v-accent">yarn test</code> locally to verify all 39 bankrun tests pass.
+          Run <code className="text-m-accent">yarn test</code> locally to verify all 39 bankrun tests pass.
         </span>
       </div>
     </div>

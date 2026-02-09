@@ -21,7 +21,7 @@ import {
   getPositionAddress,
   binIdToBinArrayIndex,
 } from "./pda";
-import { VELOCITY_IDL } from "./idl";
+import { MNM_IDL } from "./idl";
 import type {
   PoolState,
   BinArray,
@@ -50,7 +50,7 @@ export interface TxOptions {
 }
 
 /**
- * VelocityClient provides a high-level TypeScript interface to the Velocity AMM
+ * MnmClient provides a high-level TypeScript interface to the MnM AMM
  * on-chain program.
  *
  * It wraps Anchor's Program abstraction with an inline IDL (since anchor build
@@ -62,18 +62,18 @@ export interface TxOptions {
  * ```ts
  * import { AnchorProvider, Wallet } from "@coral-xyz/anchor";
  * import { Connection, Keypair } from "@solana/web3.js";
- * import { VelocityClient } from "@velocity-amm/sdk";
+ * import { MnmClient } from "@mnm-amm/sdk";
  *
  * const connection = new Connection("http://localhost:8899");
  * const wallet = new Wallet(Keypair.generate());
  * const provider = new AnchorProvider(connection, wallet, {});
- * const client = new VelocityClient(provider);
+ * const client = new MnmClient(provider);
  *
  * // Initialize a new pool
  * const tx = await client.initializePool(mintX, mintY, 10, 0, 30, 20);
  * ```
  */
-export class VelocityClient {
+export class MnmClient {
   /** The Anchor program instance backed by the inline IDL. */
   public readonly program: Program<Idl>;
 
@@ -84,10 +84,10 @@ export class VelocityClient {
   public readonly programId: PublicKey;
 
   /**
-   * Create a new VelocityClient.
+   * Create a new MnmClient.
    *
    * @param provider - Anchor provider with connection and wallet
-   * @param programId - Override program ID (defaults to mainnet Velocity AMM).
+   * @param programId - Override program ID (defaults to mainnet MnM AMM).
    *   Note: if overriding, you should also provide a custom IDL with the
    *   matching address field.
    */
@@ -95,9 +95,9 @@ export class VelocityClient {
     this.provider = provider;
 
     // If a custom programId is provided, patch the IDL address field
-    let idl = VELOCITY_IDL;
+    let idl = MNM_IDL;
     if (programId) {
-      idl = { ...VELOCITY_IDL, address: programId.toBase58() } as Idl;
+      idl = { ...MNM_IDL, address: programId.toBase58() } as Idl;
     }
 
     this.program = new Program<Idl>(idl, provider);
@@ -601,7 +601,7 @@ export class VelocityClient {
   /**
    * Move liquidity between bins within the same BinArray.
    *
-   * This is the core of Velocity's "dynamic bin shifting" engine. It allows
+   * This is the core of MnM's "dynamic bin shifting" engine. It allows
    * repositioning liquidity without withdraw/re-deposit, maintaining the
    * same position PDA.
    *

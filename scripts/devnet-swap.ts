@@ -29,7 +29,7 @@ import {
 import * as fs from "fs";
 import * as path from "path";
 
-import { VelocityClient } from "../sdk/src/client";
+import { MnmClient } from "../sdk/src/client";
 import {
   getPoolAddress,
   getTickMapAddress,
@@ -60,7 +60,7 @@ async function main() {
     new Wallet(wallet),
     { commitment: "confirmed" }
   );
-  const client = new VelocityClient(provider);
+  const client = new MnmClient(provider);
 
   // Step 1: Create two token mints
   console.log("\n--- Step 1: Create token mints ---");

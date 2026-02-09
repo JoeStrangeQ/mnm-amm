@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::FeesClaimed;
 use crate::math::fee_math;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
@@ -53,7 +53,7 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     // Validate the bin_array covers this position's range
     let pos_lower = position.lower_bin_id;
     let expected_array_index = pos_lower.div_euclid(BINS_PER_ARRAY as i32);
-    require!(bin_array.index == expected_array_index, VelocityError::InvalidBinArrayIndex);
+    require!(bin_array.index == expected_array_index, MnmError::InvalidBinArrayIndex);
 
     // H-05: Compute per-bin fees using bin-level fee growth accumulators
     let mut total_fees_x: u64 = 0;

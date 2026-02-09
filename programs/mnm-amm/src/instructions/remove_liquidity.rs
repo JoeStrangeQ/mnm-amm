@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::LiquidityRemoved;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
@@ -54,17 +54,17 @@ pub fn handler(
     bin_ids: Vec<i32>,
     amounts: Vec<u64>,
 ) -> Result<()> {
-    require!(bin_ids.len() == amounts.len(), VelocityError::MismatchedBinCounts);
-    require!(bin_ids.len() <= 10, VelocityError::MaxBinsExceeded);
-    require!(!bin_ids.is_empty(), VelocityError::EmptyPosition);
+    require!(bin_ids.len() == amounts.len(), MnmError::MismatchedBinCounts);
+    require!(bin_ids.len() <= 10, MnmError::MaxBinsExceeded);
+    require!(!bin_ids.is_empty(), MnmError::EmptyPosition);
 
     let pool_key = ctx.accounts.pool.key();
     let mut pool = ctx.accounts.pool.load_mut()?;
-    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+    require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
-    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+    require!(bin_array.pool == pool_key, MnmError::InvalidBinArrayIndex);
 
     let mut position = ctx.accounts.position.load_mut()?;
 
@@ -78,16 +78,16 @@ pub fn handler(
         let share_amount = amounts[i];
 
         let expected_array_index = bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(expected_array_index == array_index, VelocityError::InvalidBinArrayIndex);
+        require!(expected_array_index == array_index, MnmError::InvalidBinArrayIndex);
 
         let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
         // Update position shares — require sufficient shares
         let pos_index = (bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
         require!(
             position.liquidity_shares[pos_index] >= share_amount,
-            VelocityError::InsufficientLiquidity
+            MnmError::InsufficientLiquidity
         );
 
         // H-05: Settle pending per-bin fees before modifying shares
@@ -107,7 +107,7 @@ pub fn handler(
         let bin = &mut bin_array.bins[inner_index];
 
         let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
-        require!(total_bin_liquidity > 0, VelocityError::InsufficientLiquidity);
+        require!(total_bin_liquidity > 0, MnmError::InsufficientLiquidity);
 
         // Compute proportional withdrawal based on share_amount vs total bin liquidity
         let withdraw_x = if total_bin_liquidity > 0 {
@@ -153,7 +153,7 @@ pub fn handler(
 
         position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
             .checked_sub(share_amount)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // H-05: Update checkpoint to current bin fee growth
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;

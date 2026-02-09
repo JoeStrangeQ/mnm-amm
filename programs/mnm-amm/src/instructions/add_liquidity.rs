@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
-use crate::errors::VelocityError;
+use crate::errors::MnmError;
 use crate::events::LiquidityAdded;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
@@ -48,13 +48,13 @@ pub struct AddLiquidity<'info> {
 
     #[account(
         mut,
-        constraint = user_token_x.owner == owner.key() @ VelocityError::Unauthorized,
+        constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_x: Box<Account<'info, TokenAccount>>,
 
     #[account(
         mut,
-        constraint = user_token_y.owner == owner.key() @ VelocityError::Unauthorized,
+        constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_y: Box<Account<'info, TokenAccount>>,
 
@@ -65,18 +65,18 @@ pub struct AddLiquidity<'info> {
 }
 
 pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>) -> Result<()> {
-    require!(liquidity_params.len() <= 10, VelocityError::MaxBinsExceeded);
-    require!(!liquidity_params.is_empty(), VelocityError::SwapAmountTooSmall);
+    require!(liquidity_params.len() <= 10, MnmError::MaxBinsExceeded);
+    require!(!liquidity_params.is_empty(), MnmError::SwapAmountTooSmall);
 
     let pool_key = ctx.accounts.pool.key();
     let mut pool = ctx.accounts.pool.load_mut()?;
-    require!(pool.is_paused == 0, VelocityError::PoolPaused);
+    require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
 
     // Validate bin_array belongs to this pool
-    require!(bin_array.pool == pool_key, VelocityError::InvalidBinArrayIndex);
+    require!(bin_array.pool == pool_key, MnmError::InvalidBinArrayIndex);
 
     let mut position = ctx.accounts.position.load_mut()?;
 
@@ -87,17 +87,17 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
 
     for param in liquidity_params.iter() {
         let expected_array_index = param.bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(expected_array_index == array_index, VelocityError::InvalidBinArrayIndex);
+        require!(expected_array_index == array_index, MnmError::InvalidBinArrayIndex);
 
         let inner_index = param.bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
         // Validate bin is within position's fixed range (lower_bin_id is immutable after init)
         require!(
             param.bin_id >= position.lower_bin_id,
-            VelocityError::BinIndexOutOfRange
+            MnmError::BinIndexOutOfRange
         );
         let pos_index = (param.bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, VelocityError::BinIndexOutOfRange);
+        require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
 
         // H-05: Settle pending per-bin fees before modifying shares
         if position.liquidity_shares[pos_index] > 0 {
@@ -119,11 +119,11 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         bin_array.bins[inner_index].liquidity_x = bin_array.bins[inner_index]
             .liquidity_x
             .checked_add(param.amount_x)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
         bin_array.bins[inner_index].liquidity_y = bin_array.bins[inner_index]
             .liquidity_y
             .checked_add(param.amount_y)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // Track shift liquidity for dynamic bin shifting positions
         if position.shift_mode != 0 {
@@ -150,23 +150,23 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         let shares = param.amount_x.saturating_add(param.amount_y);
         position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
             .checked_add(shares)
-            .ok_or(VelocityError::MathOverflow)?;
+            .ok_or(MnmError::MathOverflow)?;
 
         // H-05: Snapshot current bin fee growth into position checkpoints
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 
-        total_x = total_x.checked_add(param.amount_x).ok_or(VelocityError::MathOverflow)?;
-        total_y = total_y.checked_add(param.amount_y).ok_or(VelocityError::MathOverflow)?;
+        total_x = total_x.checked_add(param.amount_x).ok_or(MnmError::MathOverflow)?;
+        total_y = total_y.checked_add(param.amount_y).ok_or(MnmError::MathOverflow)?;
     }
 
     // Update pool totals
     pool.total_liquidity_x = pool.total_liquidity_x
         .checked_add(total_x)
-        .ok_or(VelocityError::MathOverflow)?;
+        .ok_or(MnmError::MathOverflow)?;
     pool.total_liquidity_y = pool.total_liquidity_y
         .checked_add(total_y)
-        .ok_or(VelocityError::MathOverflow)?;
+        .ok_or(MnmError::MathOverflow)?;
 
     let bin_count = liquidity_params.len() as u8;
 
