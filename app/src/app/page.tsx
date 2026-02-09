@@ -144,7 +144,7 @@ export default function Home() {
           {[
             { value: '64', label: 'Bins per Array', delay: '700ms' },
             { value: '4', label: 'Shift Modes', delay: '800ms' },
-            { value: '15', label: 'Instructions', delay: '900ms' },
+            { value: '16', label: 'Instructions', delay: '900ms' },
           ].map((stat) => (
             <div
               key={stat.label}

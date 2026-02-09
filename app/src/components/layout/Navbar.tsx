@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: '/pools', label: 'Pools' },
   { href: '/positions', label: 'Positions' },
   { href: '/analytics', label: 'Analytics' },
+  { href: '/preflight', label: 'Preflight' },
 ];
 
 const DOCS_URL = 'https://docs.velocity-amm.com';
