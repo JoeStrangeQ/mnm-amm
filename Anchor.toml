@@ -7,6 +7,12 @@ skip-lint = false
 [programs.localnet]
 velocity_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
 
+[programs.devnet]
+velocity_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
+
+[programs.mainnet]
+velocity_amm = "PLACEHOLDER_MAINNET_ID"
+
 [registry]
 url = "https://api.apr.dev"
 
