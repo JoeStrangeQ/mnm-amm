@@ -1,0 +1,77 @@
+---
+title: "What is Velocity AMM?"
+sidebarTitle: "Introduction"
+description: "Dynamic Bin Shifting AMM on Solana. Liquidity that moves."
+---
+
+# Velocity AMM
+
+**Liquidity that moves.**
+
+Velocity is a concentrated liquidity AMM on Solana where bins shift automatically with price. Instead of liquidity sitting idle as the market moves away, Velocity repositions it inline during swaps -- no keepers, no cranks, no off-chain infrastructure.
+
+## The problem
+
+Traditional CLMMs (Uniswap v3, Orca Whirlpools) concentrate liquidity into price ranges, but that liquidity stays fixed. When price moves outside your range, your position stops earning fees and you need to manually rebalance -- or rely on third-party vault managers.
+
+Bin-based AMMs like Meteora DLMM improved on this with discrete bins, but the same problem persists: bins are static. Your liquidity sits where you put it, even after the market has moved on.
+
+## How Velocity is different
+
+Velocity introduces **Dynamic Bin Shifting** -- a mechanism where a subset of each bin's liquidity automatically follows the price during swap execution.
+
+When a swap crosses from one bin to the next, Velocity moves the designated "shift liquidity" from the exhausted bin into the next active bin. This happens atomically within the swap instruction itself, adding roughly 20-30 compute units of overhead per bin crossing.
+
+The result: your liquidity tracks the market without any external intervention.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="64 Bins per Array" icon="grid-2">
+    Each BinArray holds 64 discrete price bins. Liquidity is concentrated at specific price points for maximum capital efficiency.
+  </Card>
+  <Card title="4 Shift Modes" icon="arrows-left-right">
+    Static, Right, Left, or Both -- choose how your liquidity follows the market. Set it once, or change it anytime.
+  </Card>
+  <Card title="Sub-150K CU" icon="bolt">
+    Every operation -- swaps, deposits, shifts -- fits within tight Solana compute budgets. No bloated transactions.
+  </Card>
+  <Card title="Fully On-Chain" icon="link">
+    No keepers. No cranks. No off-chain bots. Shifting happens inline during swaps, secured by the Solana runtime.
+  </Card>
+</CardGroup>
+
+## Architecture at a glance
+
+| Component | Description |
+|-----------|-------------|
+| **Pool** | Holds token pair config, fee parameters, active bin, and shift settings |
+| **BinArray** | 64 bins of liquidity with per-bin fee accumulators and shift tracking |
+| **TickMap** | 896-bit bitmap for O(1) active bin lookups during swaps |
+| **Position** | LP's shares across a bin range, with fee checkpoints and shift mode |
+
+## Fee structure
+
+Velocity charges **30 basis points** total per swap:
+
+- **25 bps** to liquidity providers
+- **5 bps** to the protocol (~2% protocol take)
+
+This is the lowest protocol take of any major AMM on Solana.
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Understand Pools" icon="water" href="/concepts/pools">
+    Learn how pools, bins, and pricing work.
+  </Card>
+  <Card title="Shift Modes" icon="arrow-right" href="/concepts/shift-modes">
+    The core innovation -- how liquidity follows the market.
+  </Card>
+  <Card title="SDK Quickstart" icon="code" href="/sdk/quickstart">
+    Start building with the TypeScript SDK in minutes.
+  </Card>
+  <Card title="Launch App" icon="rocket" href="https://velocity-amm.vercel.app">
+    Try Velocity in your browser.
+  </Card>
+</CardGroup>

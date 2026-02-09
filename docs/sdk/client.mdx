@@ -1,0 +1,493 @@
+---
+title: "Client Reference"
+description: "Complete API reference for VelocityClient -- all methods, parameters, and types."
+---
+
+# Client Reference
+
+The `VelocityClient` class is the primary interface to the Velocity AMM program. It wraps Anchor's Program abstraction with typed methods for every on-chain instruction.
+
+## Constructor
+
+```typescript
+new VelocityClient(provider: AnchorProvider, programId?: PublicKey)
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `provider` | `AnchorProvider` | Anchor provider with connection and wallet |
+| `programId` | `PublicKey` | Override the default program ID (optional) |
+
+**Properties:**
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `program` | `Program<Idl>` | The underlying Anchor program instance |
+| `provider` | `AnchorProvider` | The Anchor provider |
+| `programId` | `PublicKey` | The on-chain program ID |
+
+---
+
+## Pool Initialization
+
+### `initializePool`
+
+Create a new pool account.
+
+```typescript
+async initializePool(
+  mintX: PublicKey,
+  mintY: PublicKey,
+  binStep: number,
+  activeBinId: number,
+  protocolFeeBps: number,
+  lpFeeBps: number,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `mintX` | `PublicKey` | Token X mint address |
+| `mintY` | `PublicKey` | Token Y mint address |
+| `binStep` | `number` | Bin step in basis points (1-500) |
+| `activeBinId` | `number` | Initial active bin ID (starting price) |
+| `protocolFeeBps` | `number` | Protocol fee in basis points |
+| `lpFeeBps` | `number` | LP fee in basis points |
+| `txOptions` | `TxOptions` | Optional compute budget configuration |
+
+**Returns:** Transaction signature.
+
+### `initializeTickMap`
+
+Create the tick map for O(1) bin lookups.
+
+```typescript
+async initializeTickMap(pool: PublicKey, txOptions?: TxOptions): Promise<string>
+```
+
+### `initializeVaults`
+
+Create PDA-owned token vaults for the pool.
+
+```typescript
+async initializeVaults(
+  pool: PublicKey,
+  mintX: PublicKey,
+  mintY: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+### `initializeBinArray`
+
+Create a bin array for a specific index.
+
+```typescript
+async initializeBinArray(
+  pool: PublicKey,
+  index: number,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `index` | `number` | Bin array index (signed i32, e.g. 0 for bins 0-63, -1 for bins -64 to -1) |
+
+### `initializePosition`
+
+Create an LP position account.
+
+```typescript
+async initializePosition(
+  pool: PublicKey,
+  lowerBinId: number,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+### `createPool`
+
+Convenience method: runs `initializePool`, `initializeTickMap`, `initializeVaults`, and `initializeBinArray` sequentially.
+
+```typescript
+async createPool(
+  mintX: PublicKey,
+  mintY: PublicKey,
+  binStep: number,
+  activeBinId: number,
+  protocolFeeBps: number,
+  lpFeeBps: number,
+  binArrayIndex?: number,   // defaults to 0
+  txOptions?: TxOptions
+): Promise<PublicKey>
+```
+
+**Returns:** The pool public key.
+
+---
+
+## Liquidity Management
+
+### `addLiquidity`
+
+Deposit tokens into specific bins within a position.
+
+```typescript
+async addLiquidity(
+  pool: PublicKey,
+  binArrayIndex: number,
+  liquidityParams: LiquidityParam[],
+  positionLowerBinId: number,
+  userTokenX: PublicKey,
+  userTokenY: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `liquidityParams` | `LiquidityParam[]` | Array of `{ binId, amountX, amountY }` deposits |
+| `positionLowerBinId` | `number` | Lower bin ID used in the position PDA seed |
+
+### `removeLiquidity`
+
+Withdraw tokens from specific bins.
+
+```typescript
+async removeLiquidity(
+  pool: PublicKey,
+  binArrayIndex: number,
+  positionLowerBinId: number,
+  binIds: number[],
+  amounts: BN[],
+  userTokenX: PublicKey,
+  userTokenY: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `binIds` | `number[]` | Bin IDs to withdraw from |
+| `amounts` | `BN[]` | Share amounts to withdraw (parallel array with `binIds`) |
+
+### `moveLiquidity`
+
+Reposition liquidity between bins without withdraw/re-deposit.
+
+```typescript
+async moveLiquidity(
+  pool: PublicKey,
+  binArrayIndex: number,
+  positionLowerBinId: number,
+  sourceBins: number[],
+  destBins: number[],
+  amounts: BN[],
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `sourceBins` | `number[]` | Source bin IDs |
+| `destBins` | `number[]` | Destination bin IDs (parallel array) |
+| `amounts` | `BN[]` | Share amounts to move (parallel array) |
+
+Source and destination bins must be in the same BinArray.
+
+---
+
+## Swap
+
+### `swap`
+
+Execute a token swap through the pool.
+
+```typescript
+async swap(
+  pool: PublicKey,
+  binArrayIndex: number,
+  amountIn: BN,
+  minAmountOut: BN,
+  swapXtoY: boolean,
+  userTokenIn: PublicKey,
+  userTokenOut: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `amountIn` | `BN` | Input token amount |
+| `minAmountOut` | `BN` | Minimum output (slippage protection) |
+| `swapXtoY` | `boolean` | `true` = sell X for Y, `false` = sell Y for X |
+
+The swap traverses bins starting from the active bin, crossing up to 4 bins if necessary.
+
+---
+
+## Fees
+
+### `claimFees`
+
+Claim accumulated LP fees from a position.
+
+```typescript
+async claimFees(
+  pool: PublicKey,
+  binArrayIndex: number,
+  positionLowerBinId: number,
+  userTokenX: PublicKey,
+  userTokenY: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+### `claimProtocolFees`
+
+Claim accumulated protocol fees (authority only).
+
+```typescript
+async claimProtocolFees(
+  pool: PublicKey,
+  recipientX: PublicKey,
+  recipientY: PublicKey,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+---
+
+## Shift Mode
+
+### `setShiftMode`
+
+Set or change the shift mode for a position.
+
+```typescript
+async setShiftMode(
+  pool: PublicKey,
+  positionLowerBinId: number,
+  mode: number,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `mode` | `number` | 0 = Static, 1 = Right, 2 = Left, 3 = Both |
+
+### `configureShift`
+
+Configure pool-level shift parameters (authority only).
+
+```typescript
+async configureShift(
+  pool: PublicKey,
+  shiftEnabled: number,
+  shiftDefaultMode: number,
+  maxShiftBins: number,
+  shiftCooldownSlots: BN,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+---
+
+## Position Management
+
+### `closePosition`
+
+Close an empty position and reclaim rent.
+
+```typescript
+async closePosition(
+  pool: PublicKey,
+  positionLowerBinId: number,
+  txOptions?: TxOptions
+): Promise<string>
+```
+
+The position must have zero liquidity shares and zero unclaimed fees.
+
+---
+
+## Admin
+
+### `pausePool`
+
+Pause the pool (authority only). Blocks swaps, deposits, and moves.
+
+```typescript
+async pausePool(pool: PublicKey, txOptions?: TxOptions): Promise<string>
+```
+
+### `unpausePool`
+
+Unpause a paused pool (authority only).
+
+```typescript
+async unpausePool(pool: PublicKey, txOptions?: TxOptions): Promise<string>
+```
+
+---
+
+## Account Fetching
+
+### `fetchPool`
+
+```typescript
+async fetchPool(pool: PublicKey): Promise<PoolState>
+```
+
+### `fetchBinArray`
+
+```typescript
+async fetchBinArray(address: PublicKey): Promise<BinArray>
+```
+
+### `fetchBinArrayByIndex`
+
+```typescript
+async fetchBinArrayByIndex(pool: PublicKey, index: number): Promise<BinArray>
+```
+
+### `fetchTickMap`
+
+```typescript
+async fetchTickMap(pool: PublicKey): Promise<TickMap>
+```
+
+### `fetchPosition`
+
+```typescript
+async fetchPosition(address: PublicKey): Promise<Position>
+```
+
+### `fetchPositionByParams`
+
+```typescript
+async fetchPositionByParams(
+  pool: PublicKey,
+  owner: PublicKey,
+  lowerBinId: number
+): Promise<Position>
+```
+
+### `fetchPositionsByOwner`
+
+Fetch all positions for a wallet in a specific pool.
+
+```typescript
+async fetchPositionsByOwner(
+  pool: PublicKey,
+  owner: PublicKey
+): Promise<Array<{ address: PublicKey; account: Position }>>
+```
+
+---
+
+## Helpers
+
+### `getActiveBinArrayIndex`
+
+Get the BinArray index for the pool's current active bin.
+
+```typescript
+async getActiveBinArrayIndex(pool: PublicKey): Promise<number>
+```
+
+### `getPoolPrice`
+
+Get the current pool price as a Q64.64 fixed-point value.
+
+```typescript
+async getPoolPrice(pool: PublicKey): Promise<{
+  activeBinId: number;
+  binStep: number;
+  priceQ64: BN;
+}>
+```
+
+### `confirmTransaction`
+
+Wait for a transaction to reach confirmed commitment.
+
+```typescript
+async confirmTransaction(signature: string): Promise<string>
+```
+
+---
+
+## Types
+
+### `TxOptions`
+
+Optional compute budget configuration for transactions.
+
+```typescript
+interface TxOptions {
+  computeUnitLimit?: number;
+  computeUnitPrice?: number;  // microlamports per CU
+}
+```
+
+### `LiquidityParam`
+
+Parameters for depositing into a single bin.
+
+```typescript
+interface LiquidityParam {
+  binId: number;
+  amountX: BN;
+  amountY: BN;
+}
+```
+
+### `ShiftMode` (enum)
+
+```typescript
+enum ShiftMode {
+  Static = 0,
+  Right = 1,
+  Left = 2,
+  Both = 3,
+}
+```
+
+### `PoolState`
+
+See [Pools](/concepts/pools) for field descriptions.
+
+### `BinArray`
+
+See [Bins & Bin Arrays](/concepts/bins) for field descriptions.
+
+### `Position`
+
+See [Positions](/concepts/positions) for field descriptions.
+
+### `TickMap`
+
+```typescript
+interface TickMap {
+  pool: PublicKey;
+  bitmap: BN[];   // 14 x u64 = 896 bits
+  bump: number;
+}
+```
+
+### `Bin`
+
+```typescript
+interface Bin {
+  liquidityX: BN;
+  liquidityY: BN;
+  feeGrowthX: BN;
+  feeGrowthY: BN;
+  shiftLiquidityX: BN;
+  shiftLiquidityY: BN;
+}
+```

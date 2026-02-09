@@ -1,0 +1,60 @@
+{
+  "$schema": "https://mintlify.com/schema.json",
+  "name": "Velocity AMM",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#00E5FF",
+    "light": "#00FFC8",
+    "dark": "#00E5FF",
+    "background": {
+      "dark": "#06080C"
+    }
+  },
+  "topbarLinks": [
+    {
+      "name": "App",
+      "url": "https://velocity-amm.vercel.app"
+    }
+  ],
+  "topbarCtaButton": {
+    "name": "Launch App",
+    "url": "https://velocity-amm.vercel.app"
+  },
+  "anchors": [
+    {
+      "name": "GitHub",
+      "icon": "github",
+      "url": "https://github.com/JoeStrangeQ/velocity-amm"
+    }
+  ],
+  "navigation": [
+    {
+      "group": "Overview",
+      "pages": ["introduction"]
+    },
+    {
+      "group": "Concepts",
+      "pages": [
+        "concepts/pools",
+        "concepts/bins",
+        "concepts/shift-modes",
+        "concepts/positions",
+        "concepts/fees"
+      ]
+    },
+    {
+      "group": "SDK",
+      "pages": ["sdk/quickstart", "sdk/client"]
+    }
+  ],
+  "footerSocials": {
+    "github": "https://github.com/JoeStrangeQ/velocity-amm"
+  },
+  "modeToggle": {
+    "default": "dark"
+  }
+}

@@ -1,0 +1,170 @@
+---
+title: "Positions"
+description: "How LP positions work -- creating, managing, and earning fees from concentrated liquidity."
+---
+
+# Positions
+
+A position represents an LP's concentrated liquidity across a contiguous range of bins in a Velocity pool.
+
+## Position structure
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `owner` | `Pubkey` | The wallet that owns this position |
+| `pool` | `Pubkey` | The pool this position belongs to |
+| `lowerBinId` | `i32` | Lower bound bin ID (inclusive) |
+| `upperBinId` | `i32` | Upper bound bin ID (inclusive) |
+| `liquidityShares` | `[BN; 64]` | Per-bin share amounts (index 0 = lowerBinId) |
+| `feeCheckpointX` | `[BN; 64]` | Per-bin fee growth X snapshots (Q64.64) |
+| `feeCheckpointY` | `[BN; 64]` | Per-bin fee growth Y snapshots (Q64.64) |
+| `feesOwedX` | `BN` | Unclaimed fee balance in token X |
+| `feesOwedY` | `BN` | Unclaimed fee balance in token Y |
+| `shiftMode` | `u8` | This position's shift mode (can override pool default) |
+| `bump` | `u8` | PDA bump seed |
+
+## Position PDA
+
+Positions are derived as Program Derived Addresses from:
+
+```
+seeds = ["position", pool, owner, lower_bin_id_le_bytes]
+```
+
+This means each wallet can have one position per pool per `lowerBinId`. To create multiple positions in different ranges, use different `lowerBinId` values.
+
+## Creating a position
+
+Before adding liquidity, you must initialize the position account:
+
+```typescript
+await client.initializePosition(poolAddress, lowerBinId);
+```
+
+This creates the on-chain account with zero shares and snapshots the current fee growth values as checkpoints.
+
+## Adding liquidity
+
+After initializing, deposit tokens into specific bins:
+
+```typescript
+await client.addLiquidity(
+  poolAddress,
+  binArrayIndex,
+  [
+    { binId: 0, amountX: new BN(1_000_000), amountY: new BN(0) },
+    { binId: 1, amountX: new BN(500_000),   amountY: new BN(500_000) },
+    { binId: 2, amountX: new BN(0),          amountY: new BN(1_000_000) },
+  ],
+  lowerBinId,
+  userTokenXAccount,
+  userTokenYAccount
+);
+```
+
+Each `LiquidityParam` specifies:
+- `binId` -- which bin to deposit into
+- `amountX` -- token X amount
+- `amountY` -- token Y amount
+
+All bins must belong to the same BinArray.
+
+## Removing liquidity
+
+Withdraw by specifying bin IDs and share amounts:
+
+```typescript
+await client.removeLiquidity(
+  poolAddress,
+  binArrayIndex,
+  lowerBinId,
+  [0, 1, 2],                                          // bin IDs
+  [new BN(1_000_000), new BN(500_000), new BN(1_000_000)],  // share amounts
+  userTokenXAccount,
+  userTokenYAccount
+);
+```
+
+The program calculates the proportional token amounts based on the current bin liquidity and transfers them to your token accounts.
+
+## Fee accumulation
+
+Fees accrue to positions through **per-bin Q64.64 growth accumulators**. Here is how it works:
+
+1. Every swap that passes through a bin adds to that bin's `feeGrowthX` or `feeGrowthY`
+2. The fee growth is measured per unit of liquidity (Q64.64 fixed-point)
+3. When an LP claims fees, the program computes:
+   ```
+   fees_owed = (current_fee_growth - fee_checkpoint) * liquidity_shares
+   ```
+4. The checkpoint is then updated to the current growth value
+
+This design means fees accumulate passively. LPs do not need to claim frequently -- fees are precisely tracked regardless of how many swaps occur between claims.
+
+## Claiming fees
+
+```typescript
+await client.claimFees(
+  poolAddress,
+  binArrayIndex,
+  lowerBinId,
+  userTokenXAccount,
+  userTokenYAccount
+);
+```
+
+This transfers accumulated `feesOwedX` and `feesOwedY` to the LP's token accounts and resets the owed balances to zero.
+
+## Shift mode per position
+
+Each position has its own `shiftMode` field that determines how its liquidity participates in Dynamic Bin Shifting:
+
+```typescript
+import { ShiftMode } from "@velocity-amm/sdk";
+
+// Set this position to shift right (follow price increases)
+await client.setShiftMode(poolAddress, lowerBinId, ShiftMode.Right);
+```
+
+The shift mode values:
+
+| Value | Mode | Behavior |
+|-------|------|----------|
+| 0 | Static | Liquidity stays in place |
+| 1 | Right | Follows price increases (shifts on X-to-Y swaps) |
+| 2 | Left | Follows price decreases (shifts on Y-to-X swaps) |
+| 3 | Both | Follows price in both directions |
+
+When a position's shift mode is non-static, its liquidity is tracked in the bin's `shiftLiquidity` fields. See [Shift Modes](/concepts/shift-modes) for the full mechanics.
+
+## Closing a position
+
+Once a position has zero liquidity shares and zero unclaimed fees, you can close it to reclaim rent:
+
+```typescript
+await client.closePosition(poolAddress, lowerBinId);
+```
+
+The rent (~0.01 SOL) is refunded to the position owner.
+
+## Fetching positions
+
+The SDK provides several methods to read position data:
+
+```typescript
+// Fetch by known address
+const position = await client.fetchPosition(positionAddress);
+
+// Fetch by pool + owner + lowerBinId
+const position = await client.fetchPositionByParams(
+  poolAddress,
+  ownerPublicKey,
+  lowerBinId
+);
+
+// Fetch all positions for a wallet in a pool
+const positions = await client.fetchPositionsByOwner(
+  poolAddress,
+  ownerPublicKey
+);
+```
