@@ -10,3 +10,4 @@ migrations
 scripts
 Cargo.lock
 *.lock
+# trigger
