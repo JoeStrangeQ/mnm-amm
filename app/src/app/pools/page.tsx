@@ -15,7 +15,7 @@ import {
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
 import { CreatePoolModal } from '@/components/pool/CreatePoolModal';
-import { TokenLogo } from '@/components/ui/TokenLogo';
+import { TokenLogo, TOKEN_COLORS, DEFAULT_GRADIENT } from '@/components/ui/TokenLogo';
 
 /* ------------------------------------------------------------------ */
 /*  Shimmer skeleton                                                  */
@@ -25,13 +25,16 @@ function PoolRowSkeleton() {
   return (
     <div className="glass-card rounded-xl p-5">
       <div className="flex items-center gap-4">
-        <div className="flex -space-x-2">
-          <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer" />
-          <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer" />
+        <div className="relative flex items-center">
+          <div className="w-10 h-10 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer" />
+          <div className="w-10 h-10 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer -ml-3" />
         </div>
         <div className="flex-1">
-          <div className="h-4 w-32 bg-white/[0.04] rounded animate-shimmer mb-2" />
-          <div className="h-3 w-24 bg-white/[0.04] rounded animate-shimmer" />
+          <div className="h-5 w-36 bg-white/[0.04] rounded animate-shimmer mb-2" />
+          <div className="flex items-center gap-3">
+            <div className="h-3 w-24 bg-white/[0.04] rounded animate-shimmer" />
+            <div className="hidden sm:block h-1 w-20 bg-white/[0.04] rounded-full animate-shimmer" />
+          </div>
         </div>
         <div className="hidden sm:flex items-center gap-6">
           <div className="h-4 w-16 bg-white/[0.04] rounded animate-shimmer" />
@@ -57,26 +60,54 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
   const price = priceToDecimal(priceQ64);
   const tier = getFeeTierByBinStep(pool.binStep);
 
+  const upperX = symbolX.toUpperCase();
+  const upperY = symbolY.toUpperCase();
+  const [cX1] = TOKEN_COLORS[upperX] || DEFAULT_GRADIENT;
+  const [cY1] = TOKEN_COLORS[upperY] || DEFAULT_GRADIENT;
+
+  // Liquidity depth ratio (X vs Y)
+  const liqX = pool.totalLiquidityX.toNumber();
+  const liqY = pool.totalLiquidityY.toNumber();
+  const total = liqX + liqY;
+  const ratioX = total > 0 ? (liqX / total) * 100 : 50;
+
   return (
     <Link href={`/pool/${address}`}>
-      <div className="glass-card rounded-xl p-5 hover:-translate-y-0.5 transition-all duration-flow ease-flow">
+      <div className="glass-card rounded-xl p-5 hover:-translate-y-0.5 transition-all duration-flow ease-flow group hover:border-white/[0.12]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex -space-x-2">
-              <TokenLogo symbol={symbolX} size="md" />
-              <TokenLogo symbol={symbolY} size="md" />
+            {/* Overlapping token logos with glow */}
+            <div className="relative flex items-center">
+              <div
+                className="absolute inset-0 blur-xl opacity-30 rounded-full"
+                style={{
+                  background: `linear-gradient(135deg, ${cX1}, ${cY1})`,
+                  width: 56,
+                  height: 40,
+                  top: 0,
+                  left: -4,
+                }}
+              />
+              <div className="relative z-10">
+                <TokenLogo symbol={symbolX} size="lg" />
+              </div>
+              <div className="relative z-20 -ml-3">
+                <TokenLogo symbol={symbolY} size="lg" />
+              </div>
             </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-m-text-primary font-heading font-semibold">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-m-text-primary font-heading font-bold text-lg leading-tight">
                   {symbolX} / {symbolY}
                 </span>
-                {pool.isPaused ? (
-                  <Badge variant="warning">Paused</Badge>
-                ) : (
-                  <Badge variant="info">Active</Badge>
-                )}
+                {/* Status dot */}
+                <span
+                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                    pool.isPaused ? 'bg-m-accent-warn' : 'bg-emerald-400'
+                  }`}
+                  title={pool.isPaused ? 'Paused' : 'Active'}
+                />
                 {tier && (
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
                     tier.binStep === 1 ? 'bg-blue-500/10 text-blue-400' :
@@ -96,9 +127,27 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
                   </span>
                 )}
               </div>
-              <span className="text-xs font-mono text-m-text-tertiary">
-                {formatAddress(address)}
-              </span>
+              <div className="flex items-center gap-3 mt-1">
+                <span className="text-xs font-mono text-m-text-tertiary">
+                  {formatAddress(address)}
+                </span>
+                {/* Mini liquidity depth bar */}
+                {total > 0 && (
+                  <div className="hidden sm:flex items-center gap-1.5">
+                    <span className="text-[10px] text-m-text-tertiary">{symbolX}</span>
+                    <div className="w-20 h-1 rounded-full overflow-hidden bg-white/[0.04]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${ratioX}%`,
+                          background: `linear-gradient(90deg, ${cX1}, ${cY1})`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-m-text-tertiary">{symbolY}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -125,7 +174,7 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
                 {shiftModeLabel(pool.shiftDefaultMode)}
               </Badge>
             </div>
-            <div className="text-m-text-tertiary">
+            <div className="text-m-text-tertiary group-hover:text-m-text-secondary transition-colors">
               &rarr;
             </div>
           </div>

@@ -2,6 +2,15 @@
 const nextConfig = {
   output: 'standalone',
   transpilePackages: ['@coral-xyz/anchor'],
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'raw.githubusercontent.com',
+        pathname: '/solana-labs/token-list/**',
+      },
+    ],
+  },
   webpack: (config, { isServer }) => {
     if (!isServer) {
       config.resolve.fallback = {

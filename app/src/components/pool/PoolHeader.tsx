@@ -9,7 +9,7 @@ import {
   shiftModeLabel,
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
-import { TokenLogo } from '@/components/ui/TokenLogo';
+import { TokenLogo, TOKEN_COLORS, DEFAULT_GRADIENT } from '@/components/ui/TokenLogo';
 import { Button } from '@/components/ui/Button';
 
 interface PoolHeaderProps {
@@ -30,12 +30,32 @@ export function PoolHeader({
   const symbolX = getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X');
   const symbolY = getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y');
 
+  const upperX = symbolX.toUpperCase();
+  const upperY = symbolY.toUpperCase();
+  const [cX1] = TOKEN_COLORS[upperX] || DEFAULT_GRADIENT;
+  const [cY1] = TOKEN_COLORS[upperY] || DEFAULT_GRADIENT;
+
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
-        <div className="flex -space-x-2">
-          <TokenLogo symbol={symbolX} size="lg" />
-          <TokenLogo symbol={symbolY} size="lg" />
+        {/* Overlapping token logos with glow */}
+        <div className="relative flex items-center">
+          <div
+            className="absolute blur-2xl opacity-25 rounded-full"
+            style={{
+              background: `linear-gradient(135deg, ${cX1}, ${cY1})`,
+              width: 72,
+              height: 48,
+              top: -2,
+              left: -8,
+            }}
+          />
+          <div className="relative z-10">
+            <TokenLogo symbol={symbolX} size="xl" />
+          </div>
+          <div className="relative z-20 -ml-4">
+            <TokenLogo symbol={symbolY} size="xl" />
+          </div>
         </div>
         <div>
           <h1 className="text-2xl font-heading font-bold tracking-tight text-m-text-primary">
