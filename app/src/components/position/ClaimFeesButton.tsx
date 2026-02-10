@@ -53,13 +53,18 @@ export function ClaimFeesButton({
 
   return (
     <Button
-      variant="secondary"
+      variant={hasFees ? 'primary' : 'secondary'}
       size="sm"
       loading={loading}
       disabled={!hasFees || !tokenAccountX || !tokenAccountY}
       onClick={handleClaim}
+      icon={hasFees ? (
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M7 1v12M4 4l3-3 3 3M4 10l3 3 3-3"/>
+        </svg>
+      ) : undefined}
     >
-      Claim Fees
+      {hasFees ? 'Claim Fees' : 'No Fees'}
     </Button>
   );
 }

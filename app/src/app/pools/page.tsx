@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useAllPools } from '@/hooks/useAllPools';
 import type { PoolEntry } from '@/hooks/useAllPools';
 import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
-import { FEE_TIERS, getFeeTierByBinStep, formatBinStep } from '@/lib/pool-registry';
+import { getFeeTierByBinStep, formatBinStep } from '@/lib/pool-registry';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -16,15 +16,6 @@ import {
 } from '@/lib/shift-mode';
 import { CreatePoolModal } from '@/components/pool/CreatePoolModal';
 import { TokenLogo } from '@/components/ui/TokenLogo';
-
-/* ------------------------------------------------------------------ */
-/*  Filter tabs                                                       */
-/* ------------------------------------------------------------------ */
-
-const FILTER_OPTIONS = [
-  { label: 'All', binStep: null },
-  ...FEE_TIERS.map((t) => ({ label: t.label, binStep: t.binStep })),
-];
 
 /* ------------------------------------------------------------------ */
 /*  Shimmer skeleton                                                  */
@@ -150,13 +141,7 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
 
 export default function PoolExplorer() {
   const { pools, loading, error, refresh } = useAllPools();
-  const [filterBinStep, setFilterBinStep] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-
-  const filteredPools = useMemo(() => {
-    if (filterBinStep === null) return pools;
-    return pools.filter((p) => p.account.binStep === filterBinStep);
-  }, [pools, filterBinStep]);
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -185,30 +170,6 @@ export default function PoolExplorer() {
         </p>
       </div>
 
-      {/* Filter row */}
-      <div
-        className="mb-6 animate-slide-up"
-        style={{ animationDelay: '75ms', animationFillMode: 'both' }}
-      >
-        <div className="inline-flex rounded-full bg-m-surface-raised p-1 flex-wrap">
-          {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.label}
-              onClick={() => setFilterBinStep(opt.binStep)}
-              className={`inline-flex items-center justify-center px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 ease-snap cursor-pointer
-                ${
-                  filterBinStep === opt.binStep
-                    ? 'bg-m-accent text-m-void shadow-sm'
-                    : 'text-m-text-secondary hover:text-m-text-primary'
-                }
-              `}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Pool list */}
       <div
         className="animate-slide-up"
@@ -227,26 +188,12 @@ export default function PoolExplorer() {
               Retry
             </Button>
           </Card>
-        ) : filteredPools.length > 0 ? (
+        ) : pools.length > 0 ? (
           <div className="space-y-3">
-            {filteredPools.map((entry) => (
+            {pools.map((entry) => (
               <PoolRow key={entry.address.toBase58()} entry={entry} />
             ))}
           </div>
-        ) : pools.length > 0 && filteredPools.length === 0 ? (
-          /* Pools exist but filter excludes all */
-          <Card className="text-center py-12">
-            <p className="text-m-text-secondary text-sm mb-2">
-              No pools match the selected fee tier.
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilterBinStep(null)}
-            >
-              Clear filter
-            </Button>
-          </Card>
         ) : (
           /* No pools at all */
           <Card className="flex flex-col items-center py-16">
@@ -267,16 +214,6 @@ export default function PoolExplorer() {
           </Card>
         )}
       </div>
-
-      {/* Pool count */}
-      {!loading && pools.length > 0 && (
-        <div
-          className="mt-4 text-center text-xs text-m-text-tertiary animate-slide-up"
-          style={{ animationDelay: '300ms', animationFillMode: 'both' }}
-        >
-          Showing {filteredPools.length} of {pools.length} pool{pools.length !== 1 ? 's' : ''}
-        </div>
-      )}
 
       {/* Create Pool Modal */}
       <CreatePoolModal

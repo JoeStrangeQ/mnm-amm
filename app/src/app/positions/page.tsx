@@ -158,13 +158,18 @@ function PositionCard({
 
         {(!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
           <div className="mt-4 pt-3 border-t border-m-border">
-            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Unclaimed Fees</div>
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-m-accent-hot animate-pulse" />
+                Unclaimed Fees
+              </div>
+            </div>
             <div className="flex gap-4 font-mono tabular-nums text-sm">
               {!position.feesOwedX.isZero() && (
-                <span className="text-m-accent">{formatBN(position.feesOwedX)} {symbolX}</span>
+                <span className="text-m-accent font-semibold">{formatBN(position.feesOwedX)} {symbolX}</span>
               )}
               {!position.feesOwedY.isZero() && (
-                <span className="text-m-accent-hot">{formatBN(position.feesOwedY)} {symbolY}</span>
+                <span className="text-m-accent-hot font-semibold">{formatBN(position.feesOwedY)} {symbolY}</span>
               )}
             </div>
           </div>

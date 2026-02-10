@@ -85,7 +85,7 @@ export function PoolHeader({
           href={`/pool/${address}/position`}
           className="text-sm text-m-accent hover:text-m-accent-hot transition-colors duration-snap"
         >
-          Positions &rarr;
+          Manage &rarr;
         </Link>
       </div>
     </div>

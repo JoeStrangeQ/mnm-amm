@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { PublicKey } from '@solana/web3.js';
 import { binIdToBinArrayIndex } from '@sdk/pda';
@@ -17,6 +17,12 @@ import { PoolHeader } from '@/components/pool/PoolHeader';
 import { StatsCards } from '@/components/pool/StatsCards';
 import { BinChart } from '@/components/pool/BinChart';
 import { SwapPanel } from '@/components/swap/SwapPanel';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { usePositions } from '@/hooks/usePositions';
+import { AddLiquidityForm } from '@/components/position/AddLiquidityForm';
+import { PositionList } from '@/components/position/PositionList';
+import { RemoveLiquidityForm } from '@/components/position/RemoveLiquidityForm';
+import type { Position } from '@sdk/types';
 
 function ShimmerBlock({ className = '' }: { className?: string }) {
   return (
@@ -55,10 +61,30 @@ export default function PoolPage() {
 
   const { binArray, loading: binLoading, refresh: refreshBins } = useBinArray(poolKey, binArrayIndex);
 
+  const { publicKey } = useWallet();
+  const {
+    positions,
+    loading: posLoading,
+    refresh: refreshPositions,
+  } = usePositions(poolKey);
+
+  const [removingPosition, setRemovingPosition] = useState<{
+    position: Position;
+    address: PublicKey;
+  } | null>(null);
+
+  const handleRemove = useCallback(
+    (position: Position, posAddress: PublicKey) => {
+      setRemovingPosition({ position, address: posAddress });
+    },
+    []
+  );
+
   const handleSwapComplete = useCallback(() => {
     refreshPool();
     refreshBins();
-  }, [refreshPool, refreshBins]);
+    refreshPositions();
+  }, [refreshPool, refreshBins, refreshPositions]);
 
   const chartData = useMemo(() => {
     if (!binArray || !pool) return null;
@@ -182,6 +208,87 @@ export default function PoolPage() {
           <StatsCards pool={pool} activeBinPrice={activeBinPrice} />
         </div>
       </div>
+
+      {/* ── Liquidity Management ─────────────────────── */}
+      {poolKey && (
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-slide-up"
+          style={{ animationDelay: '200ms', animationFillMode: 'both' }}
+        >
+          {/* Add Liquidity - always visible */}
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="w-0.5 h-5 bg-m-accent rounded-full" />
+              <h2 className="text-base font-heading font-semibold text-m-text-primary">
+                Add Liquidity
+              </h2>
+            </div>
+            <AddLiquidityForm
+              pool={pool}
+              poolAddress={poolKey}
+              onSuccess={() => {
+                refreshPositions();
+                refreshBins();
+              }}
+            />
+          </div>
+
+          {/* Your Positions - right side */}
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="w-0.5 h-5 bg-m-accent-hot rounded-full" />
+              <h2 className="text-base font-heading font-semibold text-m-text-primary flex items-center gap-2">
+                Your Positions
+                {positions.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-m-accent/10 text-m-accent text-xs font-mono">
+                    {positions.length}
+                  </span>
+                )}
+              </h2>
+            </div>
+            {!publicKey ? (
+              <Card className="py-8 text-center">
+                <p className="text-m-text-secondary text-sm">Connect wallet to view positions</p>
+              </Card>
+            ) : posLoading ? (
+              <div className="space-y-3">
+                {[0, 1].map((i) => (
+                  <div key={i} className="rounded-xl border border-m-border overflow-hidden h-24">
+                    <div className="animate-shimmer h-full w-full" />
+                  </div>
+                ))}
+              </div>
+            ) : positions.length > 0 ? (
+              <div className="space-y-3">
+                <PositionList
+                  positions={positions}
+                  pool={pool}
+                  poolAddress={poolKey}
+                  onRefresh={refreshPositions}
+                  onRemove={handleRemove}
+                />
+                {removingPosition && (
+                  <RemoveLiquidityForm
+                    pool={pool}
+                    poolAddress={poolKey}
+                    position={removingPosition.position}
+                    positionAddress={removingPosition.address}
+                    onSuccess={() => {
+                      setRemovingPosition(null);
+                      refreshPositions();
+                    }}
+                    onCancel={() => setRemovingPosition(null)}
+                  />
+                )}
+              </div>
+            ) : (
+              <Card className="py-8 text-center">
+                <p className="text-m-text-secondary text-sm">No positions yet. Add liquidity to get started.</p>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
