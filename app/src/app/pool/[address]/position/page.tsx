@@ -80,7 +80,7 @@ export default function PositionPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       {/* Page header */}
       <div className="flex items-center gap-4">
         <Link
@@ -118,7 +118,14 @@ export default function PositionPage() {
       <div>
         <div className="flex items-center gap-2 mb-3">
           <span className="w-0.5 h-5 bg-m-accent rounded-full" />
-          <h2 className="text-base font-heading font-semibold text-m-text-primary">Your Positions</h2>
+          <h2 className="text-base font-heading font-semibold text-m-text-primary flex items-center gap-2">
+            Your Positions
+            {positions.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-m-accent/10 text-m-accent text-xs font-mono">
+                {positions.length}
+              </span>
+            )}
+          </h2>
         </div>
         {posLoading ? (
           <div className="flex justify-center py-8">

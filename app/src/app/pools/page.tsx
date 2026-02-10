@@ -15,6 +15,7 @@ import {
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
 import { CreatePoolModal } from '@/components/pool/CreatePoolModal';
+import { TokenLogo } from '@/components/ui/TokenLogo';
 
 /* ------------------------------------------------------------------ */
 /*  Filter tabs                                                       */
@@ -71,12 +72,8 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex -space-x-2">
-              <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent">
-                {symbolX.slice(0, 2)}
-              </div>
-              <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent-hot">
-                {symbolY.slice(0, 2)}
-              </div>
+              <TokenLogo symbol={symbolX} size="md" />
+              <TokenLogo symbol={symbolY} size="md" />
             </div>
 
             <div>
@@ -90,9 +87,22 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
                   <Badge variant="info">Active</Badge>
                 )}
                 {tier && (
-                  <Badge variant="default" size="sm">
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                    tier.binStep === 1 ? 'bg-blue-500/10 text-blue-400' :
+                    tier.binStep === 10 ? 'bg-cyan-500/10 text-cyan-400' :
+                    tier.binStep === 50 ? 'bg-purple-500/10 text-purple-400' :
+                    tier.binStep === 100 ? 'bg-orange-500/10 text-orange-400' :
+                    'bg-red-500/10 text-red-400'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${
+                      tier.binStep === 1 ? 'bg-blue-400' :
+                      tier.binStep === 10 ? 'bg-cyan-400' :
+                      tier.binStep === 50 ? 'bg-purple-400' :
+                      tier.binStep === 100 ? 'bg-orange-400' :
+                      'bg-red-400'
+                    }`} />
                     {tier.label}
-                  </Badge>
+                  </span>
                 )}
               </div>
               <span className="text-xs font-mono text-m-text-tertiary">
@@ -109,14 +119,8 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
               </div>
             </div>
             <div className="text-right hidden sm:block">
-              <div className="text-xs text-m-text-tertiary mb-0.5">Bin Step</div>
-              <div className="text-sm font-mono text-m-text-primary">{pool.binStep} bps</div>
-            </div>
-            <div className="text-right hidden sm:block">
-              <div className="text-xs text-m-text-tertiary mb-0.5">Fee</div>
-              <div className="text-sm font-mono text-m-text-primary">
-                {(pool.lpFeeBps / 100).toFixed(2)}%
-              </div>
+              <div className="text-xs text-m-text-tertiary mb-0.5">Fee Tier</div>
+              <div className="text-sm font-mono text-m-text-primary">{formatBinStep(pool.binStep)}</div>
             </div>
             <div className="text-right hidden md:block">
               <div className="text-xs text-m-text-tertiary mb-0.5">TVL</div>

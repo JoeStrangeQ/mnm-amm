@@ -5,6 +5,7 @@ import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
 import { DEMO_POOL_ADDRESS } from '@/lib/constants';
 import { formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import { formatBinStep } from '@/lib/pool-registry';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { binIdToBinArrayIndex } from '@sdk/pda';
 import { PublicKey } from '@solana/web3.js';
@@ -182,7 +183,7 @@ export default function AnalyticsDashboard() {
       ) : (
         <>
           {/* ── Top Stats Grid ──────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <StatCard
               label="Active Price"
               value={formatPriceNumber(activeBinPrice)}
@@ -194,14 +195,14 @@ export default function AnalyticsDashboard() {
             <StatCard
               label="Active Bin"
               value={`#${pool.activeBinId}`}
-              sub={`Step: ${pool.binStep} bps`}
+              sub={formatBinStep(pool.binStep)}
               delay="150ms"
               icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M6 2v12M10 2v12M2 6h12M2 10h12"/></svg>}
             />
             <StatCard
               label="Protocol Fees"
-              value={`${pool.protocolFeeBps} bps`}
-              sub={`LP: ${pool.lpFeeBps} bps`}
+              value={`${(pool.protocolFeeBps / 100).toFixed(2)}%`}
+              sub={`LP: ${(pool.lpFeeBps / 100).toFixed(2)}%`}
               delay="200ms"
               icon={<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="6" cy="8" r="4"/><path d="M10 4a4 4 0 0 1 0 8"/></svg>}
             />
@@ -234,7 +235,7 @@ export default function AnalyticsDashboard() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-m-text-tertiary">Bin Step</span>
-                  <span className="font-mono text-m-text-primary">{pool.binStep} bps ({(pool.binStep / 100).toFixed(2)}%)</span>
+                  <span className="font-mono text-m-text-primary">{formatBinStep(pool.binStep)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-m-text-tertiary">Status</span>

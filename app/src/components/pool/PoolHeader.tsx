@@ -4,10 +4,12 @@ import Link from 'next/link';
 import type { PoolState } from '@sdk/types';
 import { Badge } from '@/components/ui/Badge';
 import { formatAddress, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import { formatBinStep } from '@/lib/pool-registry';
 import {
   shiftModeLabel,
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
+import { TokenLogo } from '@/components/ui/TokenLogo';
 
 interface PoolHeaderProps {
   pool: PoolState;
@@ -30,6 +32,10 @@ export function PoolHeader({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
+        <div className="flex -space-x-2">
+          <TokenLogo symbol={symbolX} size="lg" />
+          <TokenLogo symbol={symbolY} size="lg" />
+        </div>
         <div>
           <h1 className="text-2xl font-heading font-bold tracking-tight text-m-text-primary">
             {symbolX} / {symbolY}
@@ -39,7 +45,7 @@ export function PoolHeader({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge>{pool.binStep} bps</Badge>
+          <Badge>{formatBinStep(pool.binStep)}</Badge>
           <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
             {shiftModeLabel(pool.shiftDefaultMode)}
           </Badge>
@@ -50,7 +56,7 @@ export function PoolHeader({
       <div className="flex items-center gap-6">
         <div className="text-right">
           <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Price</div>
-          <div className="text-xl font-mono font-semibold tabular-nums text-m-text-primary">
+          <div className="text-2xl font-mono font-semibold tabular-nums gradient-text">
             {formatPriceNumber(activeBinPrice)}
           </div>
         </div>

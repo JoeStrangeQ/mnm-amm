@@ -15,6 +15,7 @@ import {
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
 import type { Position } from '@sdk/types';
+import { TokenLogo } from '@/components/ui/TokenLogo';
 
 function BinRangeBar({
   lowerBinId,
@@ -100,16 +101,12 @@ function PositionCard({
 
   return (
     <Link href={`/pool/${poolAddress}`}>
-      <Card className="hover:border-m-accent/20 hover:shadow-[0_0_20px_rgba(168,102,221,0.06)] transition-all duration-flow ease-flow">
+      <Card className="hover:border-m-accent/20 hover:shadow-[0_0_24px_rgba(168,102,221,0.08)] hover:-translate-y-0.5 transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <div className="flex -space-x-2">
-              <div className="w-8 h-8 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent">
-                {symbolX.slice(0, 2)}
-              </div>
-              <div className="w-8 h-8 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-xs font-mono text-m-accent-hot">
-                {symbolY.slice(0, 2)}
-              </div>
+              <TokenLogo symbol={symbolX} size="sm" />
+              <TokenLogo symbol={symbolY} size="sm" />
             </div>
             <div>
               <span className="text-m-text-primary font-heading font-semibold">
@@ -189,8 +186,13 @@ export default function PositionManager() {
         className="mb-8 animate-slide-up"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <h1 className="text-3xl font-heading font-bold text-m-text-primary mb-2">
+        <h1 className="text-3xl font-heading font-bold text-m-text-primary mb-2 flex items-center gap-3">
           Your Positions
+          {positions.length > 0 && (
+            <span className="px-2.5 py-0.5 rounded-full bg-m-accent/10 text-m-accent text-base font-mono font-medium">
+              {positions.length}
+            </span>
+          )}
         </h1>
         <p className="text-m-text-secondary">
           Manage your MnM liquidity positions across all pools
@@ -297,8 +299,8 @@ export default function PositionManager() {
               You don&apos;t have any active positions. Browse pools to add liquidity.
             </p>
             <Link href="/pools">
-              <Button variant="secondary" size="lg">
-                Browse Pools
+              <Button size="lg">
+                Browse Pools &rarr;
               </Button>
             </Link>
           </Card>

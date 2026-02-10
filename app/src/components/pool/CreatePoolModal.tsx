@@ -79,6 +79,13 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = ''; };
+    }
+  }, [isOpen]);
+
   // Validate mints
   const mintX = useMemo(() => {
     try {
@@ -349,7 +356,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                       key={tier.binStep}
                       onClick={() => setSelectedTierIndex(i)}
                       disabled={isCreating}
-                      className={`flex flex-col items-center gap-0.5 px-2 py-2.5 rounded-lg text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed border
+                      className={`flex flex-col items-center gap-1 px-2 py-3.5 rounded-xl text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed border
                         ${
                           selectedTierIndex === i
                             ? 'bg-m-accent text-m-void border-m-accent shadow-sm'
@@ -357,6 +364,13 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                         }
                       `}
                     >
+                      <span className={`w-2 h-2 rounded-full mb-0.5 ${
+                        tier.binStep === 1 ? 'bg-blue-400' :
+                        tier.binStep === 10 ? 'bg-cyan-400' :
+                        tier.binStep === 50 ? 'bg-purple-400' :
+                        tier.binStep === 100 ? 'bg-orange-400' :
+                        'bg-red-400'
+                      }`} />
                       <span className="text-xs font-medium leading-none">{tier.label}</span>
                       <span className={`text-[10px] font-mono leading-none ${selectedTierIndex === i ? 'text-m-void/70' : 'text-m-text-tertiary'}`}>
                         {(tier.lpFeeBps / 100).toFixed(2)}%

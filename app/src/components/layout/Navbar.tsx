@@ -32,10 +32,9 @@ export function Navbar() {
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2 hover:opacity-90 hover:drop-shadow-[0_0_8px_rgba(168,102,221,0.5)] transition-opacity"
           >
-            <Image src="/logo.png" alt="MnM" width={28} height={28} className="rounded-sm" />
-            <span className="text-xl font-heading font-bold gradient-text">MnM</span>
+            <Image src="/logo.png" alt="MnM" width={36} height={36} className="rounded-sm" />
           </Link>
           {!IS_MAINNET && (
             <span className="text-xs text-m-text-tertiary bg-m-surface-raised rounded-full px-2.5 py-0.5 border border-m-border">

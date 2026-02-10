@@ -240,6 +240,26 @@ body {
   opacity: 1;
 }
 
+/* ── Token glow ───────────────────────────────────────────── */
+
+.token-glow {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+/* ── Dark scrollbar (horizontal) ──────────────────────────── */
+
+::-webkit-scrollbar:horizontal {
+  height: 6px;
+}
+
+/* ── Hero background gradient ─────────────────────────────── */
+
+.bg-hero-glow {
+  background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(168, 102, 221, 0.12) 0%, transparent 70%),
+              radial-gradient(ellipse 60% 40% at 30% 100%, rgba(182, 209, 98, 0.06) 0%, transparent 60%),
+              var(--m-void);
+}
+
 /* ── Reduced motion ────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -253,6 +273,6 @@ body {
 /* ── Enhanced glow-card ────────────────────────────────────── */
 
 .glow-card:hover {
-  border-color: rgba(168, 102, 221, 0.25);
-  box-shadow: 0 0 30px rgba(168, 102, 221, 0.08), 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  border-color: rgba(168, 102, 221, 0.3);
+  box-shadow: 0 0 32px rgba(168, 102, 221, 0.1), 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }

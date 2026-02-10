@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { DEMO_POOL_ADDRESS } from '@/lib/constants';
 
 export default function Home() {
@@ -58,9 +59,23 @@ export default function Home() {
           Liquidity that moves.
         </p>
 
+        {/* Logo */}
+        <div
+          className="mb-4 animate-slide-up"
+          style={{ animationDelay: '120ms', animationFillMode: 'both' }}
+        >
+          <Image
+            src="/logo.png"
+            alt="MnM"
+            width={48}
+            height={48}
+            className="rounded-lg drop-shadow-[0_0_16px_rgba(168,102,221,0.4)]"
+          />
+        </div>
+
         {/* Title */}
         <h1
-          className="text-7xl sm:text-8xl font-heading font-bold gradient-text mb-4 animate-slide-up"
+          className="text-7xl sm:text-8xl font-heading font-bold gradient-text mb-4 animate-slide-up drop-shadow-[0_0_32px_rgba(168,102,221,0.2)]"
           style={{ animationDelay: '150ms', animationFillMode: 'both' }}
         >
           MnM
@@ -129,7 +144,7 @@ export default function Home() {
           ].map((prop) => (
             <div
               key={prop.title}
-              className="group relative bg-m-surface border border-m-border rounded-xl p-6 animate-slide-up
+              className="group relative bg-m-surface border border-m-border rounded-xl p-8 min-h-[180px] animate-slide-up
                 hover:border-transparent transition-all duration-flow ease-flow"
               style={{ animationDelay: prop.delay, animationFillMode: 'both' }}
             >

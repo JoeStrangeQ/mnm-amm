@@ -147,6 +147,17 @@ export function AddLiquidityForm({
             Center on active
           </Button>
         </div>
+        {(() => {
+          const numBins = parseInt(upperBin) - parseInt(lowerBin) + 1;
+          if (!isNaN(numBins) && numBins > 32 && numBins <= 64) {
+            return (
+              <p className="text-xs text-m-accent-warn mt-2">
+                Wide range ({numBins} bins) — consider narrower for better capital efficiency
+              </p>
+            );
+          }
+          return null;
+        })()}
       </div>
 
       {/* ── Token Amounts Section ──────────────── */}

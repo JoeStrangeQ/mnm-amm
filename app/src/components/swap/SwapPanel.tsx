@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SwapPreview } from './SwapPreview';
 import { formatBN, getTokenSymbol } from '@/lib/format';
+import { TokenLogo } from '@/components/ui/TokenLogo';
 
 interface SwapPanelProps {
   pool: PoolState;
@@ -184,9 +185,10 @@ export function SwapPanel({
           hover:border-m-accent/30 hover:bg-m-surface-raised/50
           transition-all duration-flow ease-flow group"
       >
-        <span className={`text-sm font-semibold transition-colors duration-snap ${
+        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
           swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
+          <TokenLogo symbol={symbolIn} size="sm" />
           {symbolIn}
         </span>
         <span className="text-m-accent group-hover:scale-110 transition-transform duration-snap">
@@ -194,10 +196,11 @@ export function SwapPanel({
             <path d="M4 10h12m0 0l-3-3m3 3l-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </span>
-        <span className={`text-sm font-semibold transition-colors duration-snap ${
+        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
           !swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
           {symbolOut}
+          <TokenLogo symbol={symbolOut} size="sm" />
         </span>
       </button>
 
@@ -302,7 +305,7 @@ export function SwapPanel({
             return (
               <div key={stage} className="flex items-center gap-1">
                 <div
-                  className={`w-2.5 h-2.5 rounded-full transition-all duration-flow ${
+                  className={`w-3 h-3 rounded-full transition-all duration-flow ${
                     isCompleted
                       ? 'bg-m-accent-hot'
                       : isCurrent
@@ -355,8 +358,22 @@ export function SwapPanel({
         </div>
       )}
       {success && (
-        <div className="mt-3 px-3 py-2 rounded-lg border border-m-accent-hot/30 bg-m-accent-hot/5">
-          <p className="text-sm text-m-accent-hot font-mono">{success}</p>
+        <div className="mt-3 px-4 py-3 rounded-xl border border-m-accent-hot/30 bg-m-accent-hot/5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-m-accent-hot font-mono">{success}</p>
+            {success.startsWith('Confirmed:') && (
+              <button
+                onClick={() => navigator.clipboard.writeText(success.replace('Confirmed: ', '').replace('...', ''))}
+                className="text-xs text-m-accent-hot/60 hover:text-m-accent-hot transition-colors"
+                title="Copy signature"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                  <rect x="4.5" y="4.5" width="8" height="8" rx="1.5"/>
+                  <path d="M9.5 4.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v5A1.5 1.5 0 0 0 3 9.5h1.5"/>
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </Card>
