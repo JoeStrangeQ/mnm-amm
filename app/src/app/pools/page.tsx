@@ -23,11 +23,11 @@ import { TokenLogo } from '@/components/ui/TokenLogo';
 
 function PoolRowSkeleton() {
   return (
-    <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5">
+    <div className="glass-card rounded-xl p-5">
       <div className="flex items-center gap-4">
         <div className="flex -space-x-2">
-          <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border animate-shimmer" />
-          <div className="w-9 h-9 rounded-full bg-m-surface-raised border border-m-border animate-shimmer" />
+          <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer" />
+          <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.08] animate-shimmer" />
         </div>
         <div className="flex-1">
           <div className="h-4 w-32 bg-m-surface-raised rounded animate-shimmer mb-2" />
@@ -59,7 +59,7 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
 
   return (
     <Link href={`/pool/${address}`}>
-      <div className="glow-card bg-m-surface border border-m-border rounded-xl p-5 hover:border-m-accent/20 hover:shadow-md hover:shadow-m-accent/5 hover:-translate-y-0.5 transition-all duration-flow ease-flow">
+      <div className="glass-card rounded-xl p-5 hover:-translate-y-0.5 transition-all duration-flow ease-flow">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex -space-x-2">

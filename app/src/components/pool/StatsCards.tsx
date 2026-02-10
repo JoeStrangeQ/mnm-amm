@@ -31,7 +31,7 @@ function StatItem({
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">{label}</div>
         {icon && <div className="text-m-text-tertiary">{icon}</div>}
       </div>
-      <div className="text-base font-mono font-semibold tabular-nums text-m-text-primary">
+      <div className="text-base font-mono font-semibold tabular-nums text-m-text-primary stat-value">
         {children}
       </div>
     </div>
@@ -40,9 +40,9 @@ function StatItem({
 
 export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
   return (
-    <Card className="p-0 divide-y divide-m-border">
-      <div className="px-4 py-3">
-        <h3 className="text-sm font-heading font-semibold text-m-text-secondary uppercase tracking-wider">
+    <Card variant="glass" className="p-0 divide-y divide-white/[0.06]">
+      <div className="px-4 py-3 bg-white/[0.02]">
+        <h3 className="text-xs font-heading font-semibold text-m-text-tertiary uppercase tracking-widest">
           Pool Stats
         </h3>
       </div>

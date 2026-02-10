@@ -37,7 +37,7 @@ export function Navbar() {
             <Image src="/logo.png" alt="MnM" width={36} height={36} className="rounded-sm" />
           </Link>
           {!IS_MAINNET && (
-            <span className="text-xs text-m-text-tertiary bg-m-surface-raised rounded-full px-2.5 py-0.5 border border-m-border">
+            <span className="text-xs text-m-text-tertiary bg-white/[0.04] rounded-full px-2.5 py-0.5 border border-white/[0.08]">
               Devnet
             </span>
           )}
@@ -50,10 +50,10 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-1.5 text-sm rounded-lg transition-all duration-snap ${
+                  className={`px-4 py-1.5 text-sm rounded-full transition-all duration-snap ${
                     isActive
-                      ? 'text-m-text-primary bg-m-surface-raised'
-                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised'
+                      ? 'text-m-text-primary bg-white/[0.06] border border-white/[0.1]'
+                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
                   {link.label}
@@ -64,7 +64,7 @@ export function Navbar() {
               href={DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised rounded-lg transition-all duration-snap"
+              className="px-4 py-1.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] rounded-full transition-all duration-snap border border-transparent"
             >
               Docs
             </a>
@@ -113,10 +113,10 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`block px-3 py-2.5 text-sm rounded-lg transition-all duration-snap ${
+                  className={`block px-4 py-2.5 text-sm rounded-xl transition-all duration-snap ${
                     isActive
-                      ? 'text-m-text-primary bg-m-surface-raised border-l-2 border-m-accent pl-4'
-                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised'
+                      ? 'text-m-text-primary bg-white/[0.06] border border-white/[0.1]'
+                      : 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04]'
                   }`}
                 >
                   {link.label}

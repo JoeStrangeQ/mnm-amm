@@ -10,6 +10,7 @@ import {
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
 import { TokenLogo } from '@/components/ui/TokenLogo';
+import { Button } from '@/components/ui/Button';
 
 interface PoolHeaderProps {
   pool: PoolState;
@@ -56,7 +57,7 @@ export function PoolHeader({
       <div className="flex items-center gap-6">
         <div className="text-right">
           <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Price</div>
-          <div className="text-2xl font-mono font-semibold tabular-nums gradient-text">
+          <div className="text-2xl font-mono font-semibold tabular-nums gradient-text stat-value">
             {formatPriceNumber(activeBinPrice)}
           </div>
         </div>
@@ -81,11 +82,10 @@ export function PoolHeader({
             </div>
           </div>
         )}
-        <Link
-          href={`/pool/${address}/position`}
-          className="text-sm text-m-accent hover:text-m-accent-hot transition-colors duration-snap"
-        >
-          Manage &rarr;
+        <Link href={`/pool/${address}/position`}>
+          <Button size="sm" variant="primary">
+            Manage Positions
+          </Button>
         </Link>
       </div>
     </div>

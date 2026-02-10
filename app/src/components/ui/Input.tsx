@@ -17,13 +17,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <input
           ref={ref}
-          className={`bg-m-surface border border-m-border rounded-lg px-4 py-2.5
-            text-m-text-primary placeholder:text-m-text-tertiary
-            focus:border-m-accent focus:outline-none focus:ring-1 focus:ring-m-accent/30
-            focus:shadow-[0_0_12px_rgba(168,102,221,0.15)]
-            transition-all duration-200 ease-snap
-            ${error ? 'border-m-accent-danger focus:border-m-accent-danger focus:ring-m-accent-danger/30' : ''}
-            ${success ? 'border-m-accent-hot/50 focus:border-m-accent-hot focus:ring-m-accent-hot/30' : ''}
+          className={`glass-input rounded-xl px-4 py-3
+            text-m-text-primary placeholder:text-m-text-tertiary font-mono
+            focus:outline-none
+            ${error ? 'border-m-accent-danger/40 focus:border-m-accent-danger focus:shadow-[0_0_16px_rgba(255,61,87,0.1)]' : ''}
+            ${success ? 'border-m-accent-hot/40 focus:border-m-accent-hot focus:shadow-[0_0_16px_rgba(182,209,98,0.1)]' : ''}
             ${className}`}
           {...props}
         />

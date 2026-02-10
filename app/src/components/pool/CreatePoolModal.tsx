@@ -185,12 +185,12 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
       />
 
       {/* Modal */}
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-m-surface border border-m-border rounded-2xl shadow-2xl shadow-black/50 animate-slide-up">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto glass-modal rounded-2xl animate-slide-up">
         {/* Close button */}
         <button
           onClick={isCreating ? undefined : onClose}
           disabled={isCreating}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center text-m-text-tertiary hover:text-m-text-primary hover:border-m-border-active transition-all duration-200 z-10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-m-text-tertiary hover:text-m-text-primary hover:bg-white/[0.1] transition-all duration-200 z-10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -268,8 +268,8 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                           className={`px-2 py-0.5 rounded text-[10px] font-mono transition-all duration-200 cursor-pointer disabled:cursor-not-allowed
                             ${
                               mintXInput === t.mint
-                                ? 'bg-m-accent/20 text-m-accent border border-m-accent/30'
-                                : 'bg-m-surface-raised text-m-text-tertiary border border-m-border hover:border-m-border-active hover:text-m-text-secondary'
+                                ? 'bg-m-accent/15 text-m-accent border border-m-accent/25'
+                                : 'bg-white/[0.03] text-m-text-tertiary border border-white/[0.06] hover:border-white/[0.12] hover:text-m-text-secondary'
                             }
                           `}
                         >
@@ -284,7 +284,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                     value={mintXInput}
                     onChange={(e) => setMintXInput(e.target.value.trim())}
                     disabled={isCreating}
-                    className="w-full bg-m-surface-raised border border-m-border rounded-lg px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none focus:border-m-accent/50 focus:ring-1 focus:ring-m-accent/30 transition-all duration-200 disabled:opacity-40"
+                    className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
                   />
                   {mintXInput && !mintX && (
                     <p className="text-xs text-m-accent-danger mt-1">Invalid mint address</p>
@@ -317,8 +317,8 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                           className={`px-2 py-0.5 rounded text-[10px] font-mono transition-all duration-200 cursor-pointer disabled:cursor-not-allowed
                             ${
                               mintYInput === t.mint
-                                ? 'bg-m-accent/20 text-m-accent border border-m-accent/30'
-                                : 'bg-m-surface-raised text-m-text-tertiary border border-m-border hover:border-m-border-active hover:text-m-text-secondary'
+                                ? 'bg-m-accent/15 text-m-accent border border-m-accent/25'
+                                : 'bg-white/[0.03] text-m-text-tertiary border border-white/[0.06] hover:border-white/[0.12] hover:text-m-text-secondary'
                             }
                           `}
                         >
@@ -333,7 +333,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                     value={mintYInput}
                     onChange={(e) => setMintYInput(e.target.value.trim())}
                     disabled={isCreating}
-                    className="w-full bg-m-surface-raised border border-m-border rounded-lg px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none focus:border-m-accent/50 focus:ring-1 focus:ring-m-accent/30 transition-all duration-200 disabled:opacity-40"
+                    className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
                   />
                   {mintYInput && !mintY && (
                     <p className="text-xs text-m-accent-danger mt-1">Invalid mint address</p>
@@ -359,8 +359,8 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                       className={`flex flex-col items-center gap-1 px-2 py-3.5 rounded-xl text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed border
                         ${
                           selectedTierIndex === i
-                            ? 'bg-m-accent text-m-void border-m-accent shadow-sm'
-                            : 'bg-m-surface-raised text-m-text-secondary border-m-border hover:border-m-border-active hover:text-m-text-primary'
+                            ? 'bg-m-accent-hot/15 text-m-accent-hot border-m-accent-hot/30 shadow-sm shadow-m-accent-hot/10'
+                            : 'bg-white/[0.03] text-m-text-secondary border-white/[0.06] hover:border-white/[0.12] hover:text-m-text-primary'
                         }
                       `}
                     >
@@ -372,10 +372,10 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                         'bg-red-400'
                       }`} />
                       <span className="text-xs font-medium leading-none">{tier.label}</span>
-                      <span className={`text-[10px] font-mono leading-none ${selectedTierIndex === i ? 'text-m-void/70' : 'text-m-text-tertiary'}`}>
+                      <span className={`text-[10px] font-mono leading-none ${selectedTierIndex === i ? 'text-m-accent-hot/70' : 'text-m-text-tertiary'}`}>
                         {(tier.lpFeeBps / 100).toFixed(2)}%
                       </span>
-                      <span className={`text-[10px] leading-none ${selectedTierIndex === i ? 'text-m-void/60' : 'text-m-text-tertiary'}`}>
+                      <span className={`text-[10px] leading-none ${selectedTierIndex === i ? 'text-m-accent-hot/60' : 'text-m-text-tertiary'}`}>
                         {tier.rangeLabel}
                       </span>
                     </button>
@@ -397,7 +397,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                   value={activeBinIdInput}
                   onChange={(e) => setActiveBinIdInput(e.target.value)}
                   disabled={isCreating}
-                  className="w-full bg-m-surface-raised border border-m-border rounded-lg px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none focus:border-m-accent/50 focus:ring-1 focus:ring-m-accent/30 transition-all duration-200 disabled:opacity-40"
+                  className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
                 />
                 <p className="text-xs text-m-text-tertiary mt-1.5">
                   Determines the starting price of the pool.

@@ -146,7 +146,7 @@ export default function PoolPage() {
         className="animate-slide-up sticky top-16 z-10 -mx-1 px-1"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
-        <Card className="backdrop-blur-sm bg-m-surface/90">
+        <Card variant="glass" className="bg-m-surface/90">
           <PoolHeader
             pool={pool}
             address={address}

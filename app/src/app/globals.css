@@ -175,12 +175,15 @@ body {
 }
 
 .glow-card {
-  transition: border-color var(--m-ease-flow) 350ms, box-shadow var(--m-ease-flow) 350ms;
+  background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0.005) 100%);
+  border: 1px solid rgba(255,255,255,0.06);
+  transition: all 350ms var(--m-ease-flow);
 }
 
 .glow-card:hover {
   border-color: rgba(168, 102, 221, 0.2);
-  box-shadow: 0 0 24px rgba(168, 102, 221, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background: linear-gradient(135deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.01) 100%);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 0 24px rgba(168,102,221,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 
 .active-bin-line {
@@ -260,6 +263,74 @@ body {
               var(--m-void);
 }
 
+/* ── Glass card ───────────────────────────────────────────── */
+
+.glass-card {
+  background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.glass-card:hover {
+  border-color: rgba(255,255,255,0.1);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+/* ── Glass modal overlay ──────────────────────────────────── */
+
+.glass-modal {
+  background: linear-gradient(145deg, rgba(22,27,34,0.95) 0%, rgba(13,17,23,0.98) 100%);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 1px rgba(255,255,255,0.1);
+}
+
+/* ── Olive/lime CTA button ────────────────────────────────── */
+
+.btn-cta {
+  background: linear-gradient(135deg, rgba(182,209,98,0.15) 0%, rgba(182,209,98,0.08) 100%);
+  border: 1px solid rgba(182,209,98,0.25);
+  color: var(--m-accent-hot);
+  font-weight: 600;
+}
+
+.btn-cta:hover {
+  background: linear-gradient(135deg, rgba(182,209,98,0.22) 0%, rgba(182,209,98,0.12) 100%);
+  border-color: rgba(182,209,98,0.4);
+  box-shadow: 0 0 20px rgba(182,209,98,0.1);
+}
+
+.btn-cta:active {
+  background: linear-gradient(135deg, rgba(182,209,98,0.12) 0%, rgba(182,209,98,0.06) 100%);
+}
+
+/* ── Glass input ──────────────────────────────────────────── */
+
+.glass-input {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  transition: all 200ms var(--m-ease-snap);
+}
+
+.glass-input:focus {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(168,102,221,0.4);
+  box-shadow: 0 0 16px rgba(168,102,221,0.1);
+}
+
+/* ── Stat value glow ──────────────────────────────────────── */
+
+.stat-value {
+  text-shadow: 0 0 24px rgba(168,102,221,0.15);
+}
+
+.stat-value-hot {
+  text-shadow: 0 0 24px rgba(182,209,98,0.15);
+}
+
 /* ── Reduced motion ────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -270,9 +341,3 @@ body {
   }
 }
 
-/* ── Enhanced glow-card ────────────────────────────────────── */
-
-.glow-card:hover {
-  border-color: rgba(168, 102, 221, 0.3);
-  box-shadow: 0 0 32px rgba(168, 102, 221, 0.1), 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}

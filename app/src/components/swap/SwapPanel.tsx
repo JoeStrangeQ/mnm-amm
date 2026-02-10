@@ -169,7 +169,7 @@ export function SwapPanel({
   };
 
   return (
-    <Card className="sticky top-24">
+    <Card variant="glass" className="sticky top-24">
       <h2 className="text-lg font-heading font-semibold text-m-text-primary mb-4">Swap</h2>
 
       {/* Direction toggle */}
@@ -181,8 +181,8 @@ export function SwapPanel({
           setSuccess('');
         }}
         className="w-full flex items-center justify-between p-3 mb-4 rounded-xl
-          bg-m-surface border border-m-border
-          hover:border-m-accent/30 hover:bg-m-surface-raised/50
+          bg-white/[0.03] border border-white/[0.06]
+          hover:border-m-accent/20 hover:bg-white/[0.05]
           transition-all duration-flow ease-flow group"
       >
         <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
@@ -258,10 +258,10 @@ export function SwapPanel({
               <button
                 key={bps}
                 onClick={() => handleSlippagePreset(bps)}
-                className={`px-2.5 py-1 text-xs rounded-lg font-mono transition-all duration-snap ${
+                className={`px-3 py-1 text-xs rounded-full font-mono transition-all duration-snap ${
                   slippageBps === bps && !customSlippage
-                    ? 'bg-m-accent text-m-void font-semibold'
-                    : 'bg-m-surface-raised text-m-text-secondary border border-m-border hover:border-m-border-active'
+                    ? 'bg-m-accent-hot/15 text-m-accent-hot font-semibold border border-m-accent-hot/25'
+                    : 'bg-white/[0.03] text-m-text-secondary border border-white/[0.06] hover:border-white/[0.12]'
                 }`}
               >
                 {SLIPPAGE_LABELS[i]}
@@ -272,10 +272,9 @@ export function SwapPanel({
               placeholder="Custom"
               value={customSlippage}
               onChange={(e) => handleCustomSlippage(e.target.value)}
-              className="w-16 px-2 py-1 text-xs font-mono bg-m-surface border border-m-border rounded-lg
+              className="w-16 px-2 py-1 text-xs font-mono glass-input rounded-full
                 text-m-text-primary placeholder:text-m-text-tertiary
-                focus:border-m-accent focus:outline-none focus:ring-1 focus:ring-m-accent/30
-                transition-all duration-snap"
+                focus:outline-none transition-all duration-snap"
             />
             <span className="text-xs text-m-text-tertiary">%</span>
           </div>

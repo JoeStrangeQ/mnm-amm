@@ -12,16 +12,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles = {
   primary:
-    'bg-m-accent text-m-void font-semibold hover:brightness-110 active:brightness-95 shadow-md shadow-m-accent/20 hover:shadow-lg hover:shadow-m-accent/30',
+    'btn-cta',
   secondary:
-    'bg-m-surface-raised text-m-text-primary border border-m-border hover:border-m-border-active hover:bg-m-border/50',
-  ghost: 'text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised active:bg-m-border/30',
+    'bg-white/[0.04] text-m-text-primary border border-white/[0.08] hover:border-white/[0.15] hover:bg-white/[0.06]',
+  ghost: 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] active:bg-white/[0.06]',
 };
 
 const sizeStyles = {
-  sm: 'px-3 py-1.5 text-sm rounded-lg',
-  md: 'px-4 py-2.5 text-sm rounded-lg',
-  lg: 'px-6 py-3 text-base rounded-xl',
+  sm: 'px-4 py-1.5 text-sm rounded-full',
+  md: 'px-5 py-2.5 text-sm rounded-full',
+  lg: 'px-7 py-3 text-base rounded-full',
 };
 
 export function Button({

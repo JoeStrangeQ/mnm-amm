@@ -94,10 +94,9 @@ export default function Home() {
           style={{ animationDelay: '300ms', animationFillMode: 'both' }}
         >
           <button
-            className="px-8 py-3.5 rounded-xl text-base font-semibold
-              bg-m-accent text-m-void
-              shadow-lg shadow-m-accent/25 hover:shadow-xl hover:shadow-m-accent/40
-              hover:brightness-110 active:brightness-95
+            className="px-8 py-3.5 rounded-full text-base font-semibold
+              btn-cta
+              shadow-lg shadow-m-accent-hot/10 hover:shadow-xl hover:shadow-m-accent-hot/15
               hover:scale-[1.02] active:scale-[0.98]
               transition-all duration-200 ease-snap cursor-pointer
               inline-flex items-center gap-2"
@@ -110,10 +109,10 @@ export default function Home() {
           </button>
           {DEMO_POOL_ADDRESS && (
             <button
-              className="px-6 py-3 rounded-xl text-sm font-medium text-m-accent
-                border border-m-accent/30 hover:bg-m-accent/10 hover:border-m-accent/50
+              className="px-6 py-3 rounded-full text-sm font-medium text-m-text-primary
+                bg-white/[0.03] border border-white/[0.1] hover:bg-white/[0.06] hover:border-white/[0.18]
                 hover:scale-[1.02] active:scale-[0.98]
-                transition-all duration-flow ease-flow animate-pulse-glow cursor-pointer"
+                transition-all duration-flow ease-flow cursor-pointer"
               onClick={() => router.push(`/pool/${DEMO_POOL_ADDRESS}`)}
             >
               Try Live Demo &rarr;
@@ -144,8 +143,8 @@ export default function Home() {
           ].map((prop) => (
             <div
               key={prop.title}
-              className="group relative bg-m-surface border border-m-border rounded-xl p-8 min-h-[180px] animate-slide-up
-                hover:border-transparent transition-all duration-flow ease-flow"
+              className="group relative bg-white/[0.02] border border-white/[0.06] rounded-2xl p-8 min-h-[180px] animate-slide-up
+                hover:border-white/[0.12] transition-all duration-flow ease-flow backdrop-blur-sm"
               style={{ animationDelay: prop.delay, animationFillMode: 'both' }}
             >
               {/* Gradient border overlay on hover */}
@@ -179,7 +178,7 @@ export default function Home() {
           ].map((stat) => (
             <div
               key={stat.label}
-              className="glow-card bg-m-surface border border-m-border rounded-xl p-5 text-center animate-slide-up"
+              className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-5 text-center animate-slide-up backdrop-blur-sm hover:border-white/[0.1] transition-all duration-flow"
               style={{ animationDelay: stat.delay, animationFillMode: 'both' }}
             >
               <div className="text-2xl font-mono font-semibold text-m-text-primary mb-1">

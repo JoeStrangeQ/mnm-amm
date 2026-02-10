@@ -9,11 +9,11 @@ interface BadgeProps {
 }
 
 const variantStyles = {
-  default: 'bg-m-surface-raised text-m-text-secondary border border-m-border',
-  success: 'bg-m-accent-hot/15 text-m-accent-hot',
-  warning: 'bg-m-accent-warn/15 text-m-accent-warn',
-  error: 'bg-m-accent-danger/15 text-m-accent-danger',
-  info: 'bg-m-accent/15 text-m-accent',
+  default: 'bg-white/[0.05] text-m-text-secondary border border-white/[0.08]',
+  success: 'bg-m-accent-hot/10 text-m-accent-hot border border-m-accent-hot/15',
+  warning: 'bg-m-accent-warn/10 text-m-accent-warn border border-m-accent-warn/15',
+  error: 'bg-m-accent-danger/10 text-m-accent-danger border border-m-accent-danger/15',
+  info: 'bg-m-accent/10 text-m-accent border border-m-accent/15',
 };
 
 const dotColors = {

@@ -3,7 +3,7 @@
 import { HTMLAttributes } from 'react';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'outlined' | 'elevated' | 'glow';
+  variant?: 'default' | 'outlined' | 'elevated' | 'glow' | 'glass';
 }
 
 export function Card({
@@ -12,16 +12,18 @@ export function Card({
   children,
   ...props
 }: CardProps) {
-  const base = 'rounded-xl p-6 transition-all duration-flow ease-flow';
+  const base = 'rounded-2xl p-6 transition-all duration-flow ease-flow';
   const variants = {
     default:
-      'bg-m-surface border border-m-border hover:border-m-border-active hover:bg-m-surface-raised/50 hover:shadow-lg hover:shadow-black/30',
+      'bg-white/[0.02] border border-white/[0.06] backdrop-blur-sm shadow-lg shadow-black/20',
     outlined:
-      'border border-m-border hover:border-m-border-active',
+      'border border-white/[0.06] hover:border-white/[0.1]',
     elevated:
-      'bg-m-surface border border-m-border shadow-lg shadow-black/40 hover:shadow-xl hover:shadow-black/50 hover:border-m-border-active',
+      'bg-white/[0.03] border border-white/[0.06] shadow-xl shadow-black/40 backdrop-blur-sm hover:shadow-2xl hover:shadow-black/50 hover:border-white/[0.1]',
     glow:
-      'bg-m-surface border border-m-border hover:border-m-accent/30 hover:shadow-[0_0_24px_rgba(168,102,221,0.08)] hover:bg-m-surface-raised/50',
+      'bg-white/[0.02] border border-white/[0.06] backdrop-blur-sm hover:border-m-accent/20 hover:shadow-[0_0_24px_rgba(168,102,221,0.06)]',
+    glass:
+      'glass-card',
   };
 
   return (
