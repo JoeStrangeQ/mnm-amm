@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { WalletButton } from './WalletButton';
 import { IS_MAINNET } from '@/lib/constants';
@@ -31,9 +32,10 @@ export function Navbar() {
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="text-xl font-heading font-bold gradient-text hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
-            MnM
+            <Image src="/logo.png" alt="MnM" width={28} height={28} className="rounded-sm" />
+            <span className="text-xl font-heading font-bold gradient-text">MnM</span>
           </Link>
           {!IS_MAINNET && (
             <span className="text-xs text-m-text-tertiary bg-m-surface-raised rounded-full px-2.5 py-0.5 border border-m-border">
