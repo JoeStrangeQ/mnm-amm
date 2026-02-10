@@ -79,5 +79,8 @@ export {
   BIN_SIZE,
 } from "./constants";
 
+// Fee tier presets
+export { FEE_TIER_PRESETS, type FeeTierPreset } from "./presets";
+
 // IDL (for advanced users who need direct Program access)
 export { MNM_IDL } from "./idl";

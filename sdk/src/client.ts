@@ -959,6 +959,87 @@ export class MnmClient {
   }
 
   // ---------------------------------------------------------------------------
+  // Pool & Position Discovery
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Fetch all MnM pools from the program.
+   *
+   * Uses getProgramAccounts with the PoolState account discriminator
+   * to discover all pools. For large deployments, consider caching
+   * or using an indexer.
+   *
+   * @returns Array of pool addresses and their deserialized state
+   */
+  async fetchAllPools(): Promise<Array<{ address: PublicKey; account: PoolState }>> {
+    const accounts = await (this.program.account as any).poolState.all();
+    return accounts.map((a: any) => ({
+      address: a.publicKey,
+      account: deserializePoolState(a.account),
+    }));
+  }
+
+  /**
+   * Fetch all pools for a specific token pair.
+   *
+   * Filters by both token mint addresses using memcmp filters.
+   * Returns pools with different bin steps for the same pair.
+   *
+   * @param mintX - Token X mint address
+   * @param mintY - Token Y mint address
+   * @returns Array of matching pools
+   */
+  async fetchPoolsByTokenPair(
+    mintX: PublicKey,
+    mintY: PublicKey
+  ): Promise<Array<{ address: PublicKey; account: PoolState }>> {
+    const accounts = await (this.program.account as any).poolState.all([
+      {
+        memcmp: {
+          offset: 8 + 32, // After discriminator + authority: tokenMintX
+          bytes: mintX.toBase58(),
+        },
+      },
+      {
+        memcmp: {
+          offset: 8 + 32 + 32, // After discriminator + authority + tokenMintX: tokenMintY
+          bytes: mintY.toBase58(),
+        },
+      },
+    ]);
+    return accounts.map((a: any) => ({
+      address: a.publicKey,
+      account: deserializePoolState(a.account),
+    }));
+  }
+
+  /**
+   * Fetch all positions owned by a wallet across ALL pools.
+   *
+   * Unlike fetchPositionsByOwner which requires a specific pool,
+   * this discovers positions across all MnM pools.
+   *
+   * @param owner - Position owner public key
+   * @returns Array of positions with their addresses and pool info
+   */
+  async fetchAllPositionsByOwner(
+    owner: PublicKey
+  ): Promise<Array<{ address: PublicKey; account: Position }>> {
+    const accounts = await (this.program.account as any).position.all([
+      {
+        memcmp: {
+          offset: 8, // After discriminator: owner field
+          bytes: owner.toBase58(),
+        },
+      },
+    ]);
+    return accounts.map((a: any) => ({
+      address: a.publicKey,
+      account: deserializePosition(a.account),
+    }));
+  }
+
+  // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
 

@@ -1,13 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { PublicKey } from '@solana/web3.js';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { usePositions } from '@/hooks/usePositions';
+import { useAllPositions } from '@/hooks/useAllPositions';
 import { usePool } from '@/hooks/usePool';
-import { DEMO_POOL_ADDRESS } from '@/lib/constants';
 import { formatAddress, formatBN, getTokenSymbol } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -183,16 +181,7 @@ export default function PositionManager() {
   const { publicKey, connecting } = useWallet();
   const { setVisible } = useWalletModal();
 
-  const poolKey = useMemo(() => {
-    if (!DEMO_POOL_ADDRESS) return null;
-    try {
-      return new PublicKey(DEMO_POOL_ADDRESS);
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const { positions, loading, error } = usePositions(poolKey);
+  const { positions, loading, error } = useAllPositions();
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -204,7 +193,7 @@ export default function PositionManager() {
           Your Positions
         </h1>
         <p className="text-m-text-secondary">
-          Manage your MnM liquidity positions
+          Manage your MnM liquidity positions across all pools
         </p>
         <div className="mt-4 flex flex-wrap gap-3 text-xs">
           <div className="flex items-center gap-1.5">
@@ -280,7 +269,7 @@ export default function PositionManager() {
                 key={p.address.toBase58()}
                 position={p.account}
                 positionAddress={p.address}
-                poolAddress={DEMO_POOL_ADDRESS}
+                poolAddress={p.account.pool.toBase58()}
               />
             ))}
           </div>

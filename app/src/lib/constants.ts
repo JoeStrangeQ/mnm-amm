@@ -20,6 +20,27 @@ export const PROGRAM_ID = new PublicKey(
 export const DEMO_POOL_ADDRESS =
   process.env.NEXT_PUBLIC_DEMO_POOL_ADDRESS || '';
 
+/**
+ * Seed pool addresses for pool discovery fallback.
+ * When getProgramAccounts is unavailable (e.g. public RPC limits),
+ * the app fetches these addresses directly.
+ *
+ * Populated from NEXT_PUBLIC_SEED_POOLS (comma-separated base58 addresses)
+ * and NEXT_PUBLIC_DEMO_POOL_ADDRESS (for backward compatibility).
+ */
+export const SEED_POOL_ADDRESSES: string[] = (() => {
+  const seeds = (process.env.NEXT_PUBLIC_SEED_POOLS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // Include DEMO_POOL_ADDRESS for backward compatibility if not already listed
+  const demo = process.env.NEXT_PUBLIC_DEMO_POOL_ADDRESS || '';
+  if (demo && !seeds.includes(demo)) {
+    seeds.unshift(demo);
+  }
+  return seeds;
+})();
+
 export const POOL_POLL_MS = IS_MAINNET ? 15_000 : 5_000;
 export const POSITION_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
 export const TOKEN_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
