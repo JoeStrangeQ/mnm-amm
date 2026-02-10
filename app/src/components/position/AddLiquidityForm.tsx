@@ -10,7 +10,6 @@ import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ShiftModeSelector } from './ShiftModeSelector';
 import { formatBN } from '@/lib/format';
 
 interface AddLiquidityFormProps {
@@ -36,7 +35,6 @@ export function AddLiquidityForm({
   );
   const [amountX, setAmountX] = useState('');
   const [amountY, setAmountY] = useState('');
-  const [shiftMode, setShiftMode] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -94,10 +92,6 @@ export function AddLiquidityForm({
         tokenAccountY
       );
 
-      if (shiftMode !== 0) {
-        await client.setShiftMode(poolAddress, lower, shiftMode);
-      }
-
       setSuccess('Liquidity added successfully');
       setAmountX('');
       setAmountY('');
@@ -114,7 +108,6 @@ export function AddLiquidityForm({
     upperBin,
     amountX,
     amountY,
-    shiftMode,
     tokenAccountX,
     tokenAccountY,
     onSuccess,
@@ -202,15 +195,6 @@ export function AddLiquidityForm({
             )}
           </div>
         </div>
-      </div>
-
-      {/* ── Shift Mode Section ─────────────────── */}
-      <div className="mb-6">
-        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
-          <span className="w-1 h-4 bg-m-accent rounded-full" />
-          Shift Mode
-        </div>
-        <ShiftModeSelector currentMode={shiftMode} onSelect={setShiftMode} />
       </div>
 
       <Button variant="primary" size="lg" className="w-full" loading={loading}
