@@ -192,7 +192,7 @@ export default function Home() {
 
       {/* ── Footer ─────────────────────────────── */}
       <footer
-        className="relative z-10 w-full border-t border-m-border/50 py-8 animate-slide-up"
+        className="relative z-10 w-full border-t border-white/[0.04] py-8 animate-slide-up"
         style={{ animationDelay: '1000ms', animationFillMode: 'both' }}
       >
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-m-text-tertiary">

@@ -23,7 +23,7 @@ export function SwapPreview({ amountOut, fee, priceImpact, symbolOut }: SwapPrev
           : 'text-m-accent-danger';
 
   return (
-    <div className="mt-4 border-t border-m-border pt-3 space-y-0 text-sm">
+    <div className="mt-4 border-t border-white/[0.06] pt-3 space-y-0 text-sm">
       {amountOut && (
         <div className="flex items-center justify-between py-2">
           <span className="flex items-center gap-2 text-m-text-secondary">
@@ -38,7 +38,7 @@ export function SwapPreview({ amountOut, fee, priceImpact, symbolOut }: SwapPrev
         </div>
       )}
       {fee && (
-        <div className="flex items-center justify-between py-2 border-t border-m-border/50">
+        <div className="flex items-center justify-between py-2 border-t border-white/[0.06]/50">
           <span className="flex items-center gap-2 text-m-text-secondary">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
               <path d="M7 1v12M4 4l6 6M10 4L4 10"/>
@@ -49,7 +49,7 @@ export function SwapPreview({ amountOut, fee, priceImpact, symbolOut }: SwapPrev
         </div>
       )}
       {priceImpact !== null && (
-        <div className="flex items-center justify-between py-2 border-t border-m-border/50">
+        <div className="flex items-center justify-between py-2 border-t border-white/[0.06]/50">
           <span className="flex items-center gap-2 text-m-text-secondary">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="shrink-0">
               <path d="M2 12l4-4 2 2 4-6"/>

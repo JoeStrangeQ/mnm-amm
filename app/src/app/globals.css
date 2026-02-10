@@ -174,17 +174,6 @@ body {
   background-clip: text;
 }
 
-.glow-card {
-  background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0.005) 100%);
-  border: 1px solid rgba(255,255,255,0.06);
-  transition: all 350ms var(--m-ease-flow);
-}
-
-.glow-card:hover {
-  border-color: rgba(168, 102, 221, 0.2);
-  background: linear-gradient(135deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.01) 100%);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 0 24px rgba(168,102,221,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
-}
 
 .active-bin-line {
   animation: dash-march 0.6s linear infinite;

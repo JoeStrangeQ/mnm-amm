@@ -120,7 +120,7 @@ export function RemoveLiquidityForm({
       </p>
 
       {/* Segmented percentage control */}
-      <div className="flex rounded-full bg-m-surface-raised p-1 mb-6">
+      <div className="flex rounded-full bg-white/[0.04] border border-white/[0.06] p-1 mb-6">
         {PERCENT_OPTIONS.map((p) => (
           <button
             key={p}
@@ -128,8 +128,8 @@ export function RemoveLiquidityForm({
             className={`flex-1 py-2 rounded-full text-sm font-medium transition-all duration-200 ease-snap
               ${
                 percent === p
-                  ? 'bg-m-accent text-m-void shadow-sm'
-                  : 'text-m-text-secondary hover:text-m-text-primary'
+                  ? 'btn-cta shadow-sm'
+                  : 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04]'
               }`}
           >
             {p}%

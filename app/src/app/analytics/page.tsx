@@ -36,7 +36,7 @@ function StatCard({
       className="animate-slide-up"
       style={{ animationDelay: delay, animationFillMode: 'both' }}
     >
-      <Card>
+      <Card variant="glass">
         <div className="flex items-start justify-between mb-2">
           <div className="text-xs text-m-text-tertiary uppercase tracking-wider">
             {label}
@@ -46,7 +46,7 @@ function StatCard({
           )}
         </div>
         <div
-          className={`text-2xl font-mono tabular-nums font-semibold ${
+          className={`text-2xl font-mono tabular-nums font-semibold stat-value ${
             accent ? 'text-m-accent' : 'text-m-text-primary'
           }`}
         >
@@ -75,7 +75,7 @@ function LiquidityBar({
   return (
     <div className="flex items-center gap-3">
       <span className="text-xs text-m-text-tertiary w-20 shrink-0">{label}</span>
-      <div className="flex-1 h-2 rounded-full bg-m-surface-raised overflow-hidden">
+      <div className="flex-1 h-2 rounded-full bg-white/[0.04] overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-flow"
           style={{ width: `${pct}%`, background: color }}
@@ -169,7 +169,7 @@ export default function AnalyticsDashboard() {
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="rounded-xl border border-m-border overflow-hidden h-24">
+            <div key={i} className="rounded-xl border border-white/[0.06] overflow-hidden h-24">
               <div className="animate-shimmer h-full w-full" />
             </div>
           ))}
@@ -264,7 +264,7 @@ export default function AnalyticsDashboard() {
                       {formatBN(pool.protocolFeesX)}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-m-surface-raised overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-m-accent/60"
                       style={{ width: pool.protocolFeesX.isZero() ? '0%' : '100%' }}
@@ -278,7 +278,7 @@ export default function AnalyticsDashboard() {
                       {formatBN(pool.protocolFeesY)}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-m-surface-raised overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-m-accent-hot/60"
                       style={{ width: pool.protocolFeesY.isZero() ? '0%' : '100%' }}

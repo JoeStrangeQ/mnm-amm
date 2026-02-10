@@ -29,7 +29,7 @@ const panelBorderColor: Record<CheckStatus, string> = {
   fail: 'border-l-m-accent-danger',
   warn: 'border-l-m-accent-warn',
   loading: 'border-l-m-accent',
-  skip: 'border-l-m-border',
+  skip: 'border-l-white/[0.06]',
 };
 
 const panelIcons: Record<string, string> = {
@@ -56,7 +56,7 @@ function ScoreRing({ score, total }: { score: number; total: number }) {
       <circle
         cx="28" cy="28" r={r}
         fill="none"
-        stroke="var(--m-border)"
+        stroke="rgba(255,255,255,0.06)"
         strokeWidth="3"
       />
       <circle

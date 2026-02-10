@@ -27,7 +27,7 @@ import type { Position } from '@sdk/types';
 function ShimmerBlock({ className = '' }: { className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-m-border overflow-hidden min-h-[3rem] ${className}`}
+      className={`rounded-xl border border-white/[0.06] overflow-hidden min-h-[3rem] ${className}`}
     >
       <div className="animate-shimmer h-full w-full min-h-[inherit]" />
     </div>
@@ -253,7 +253,7 @@ export default function PoolPage() {
             ) : posLoading ? (
               <div className="space-y-3">
                 {[0, 1].map((i) => (
-                  <div key={i} className="rounded-xl border border-m-border overflow-hidden h-24">
+                  <div key={i} className="rounded-xl border border-white/[0.06] overflow-hidden h-24">
                     <div className="animate-shimmer h-full w-full" />
                   </div>
                 ))}

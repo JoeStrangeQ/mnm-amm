@@ -85,7 +85,7 @@ export default function PositionPage() {
       <div className="flex items-center gap-4">
         <Link
           href={`/pool/${address}`}
-          className="p-2 rounded-lg text-m-text-tertiary hover:text-m-text-primary hover:bg-m-surface-raised transition-all duration-snap"
+          className="p-2 rounded-lg text-m-text-tertiary hover:text-m-text-primary hover:bg-white/[0.04] transition-all duration-snap"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 10H5M5 10l4-4M5 10l4 4"/>

@@ -37,13 +37,13 @@ function BinRangeBar({
   const isBelow = activeBinId !== null && activeBinId < lowerBinId;
 
   return (
-    <div className="mt-4 pt-3 border-t border-m-border">
+    <div className="mt-4 pt-3 border-t border-white/[0.06]">
       <div className="flex items-center justify-between text-xs text-m-text-tertiary mb-1.5">
         <span className="font-mono">{lowerBinId}</span>
         <span className="uppercase tracking-wider">Bin Range</span>
         <span className="font-mono">{upperBinId}</span>
       </div>
-      <div className="relative h-2 rounded-full bg-m-surface-raised overflow-hidden">
+      <div className="relative h-2 rounded-full bg-white/[0.04] overflow-hidden">
         {/* Filled range */}
         <div
           className="absolute inset-0 rounded-full"
@@ -157,7 +157,7 @@ function PositionCard({
         />
 
         {(!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
-          <div className="mt-4 pt-3 border-t border-m-border">
+          <div className="mt-4 pt-3 border-t border-white/[0.06]">
             <div className="flex items-center justify-between">
               <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-m-accent-hot animate-pulse" />
@@ -228,7 +228,7 @@ export default function PositionManager() {
       >
         {!publicKey ? (
           <Card className="flex flex-col items-center py-16">
-            <div className="w-16 h-16 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mb-6">
               <svg
                 className="w-7 h-7 text-m-text-tertiary"
                 fill="none"
@@ -260,7 +260,7 @@ export default function PositionManager() {
         ) : loading ? (
           <div className="space-y-3">
             {[0, 1].map((i) => (
-              <div key={i} className="rounded-xl border border-m-border overflow-hidden h-36">
+              <div key={i} className="rounded-xl border border-white/[0.06] overflow-hidden h-36">
                 <div className="animate-shimmer h-full w-full" />
               </div>
             ))}
@@ -282,7 +282,7 @@ export default function PositionManager() {
           </div>
         ) : (
           <Card className="flex flex-col items-center py-16">
-            <div className="w-16 h-16 rounded-full bg-m-surface-raised border border-m-border flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mb-6">
               <svg
                 className="w-7 h-7 text-m-text-tertiary"
                 fill="none"

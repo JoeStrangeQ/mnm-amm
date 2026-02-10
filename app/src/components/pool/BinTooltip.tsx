@@ -13,8 +13,8 @@ export function BinTooltip({ bin, x, y }: BinTooltipProps) {
   return (
     <div
       className="absolute pointer-events-none z-50
-        bg-m-surface-raised/95 backdrop-blur-md
-        border border-m-border-active rounded-xl px-3.5 py-2.5 text-xs
+        bg-white/[0.06] backdrop-blur-xl
+        border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-xs
         shadow-xl shadow-black/50 transition-all duration-200"
       style={{
         left: x,

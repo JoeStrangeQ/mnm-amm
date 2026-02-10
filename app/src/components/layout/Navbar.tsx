@@ -104,7 +104,7 @@ export function Navbar() {
       )}
       {/* Mobile menu dropdown */}
       {mobileOpen && (
-        <div className="sm:hidden relative z-50 border-t border-m-border bg-m-surface/95 backdrop-blur-md animate-menu-slide-down">
+        <div className="sm:hidden relative z-50 border-t border-white/[0.06] bg-white/[0.03] backdrop-blur-xl animate-menu-slide-down">
           <div className="px-4 py-3 space-y-1">
             {NAV_LINKS.map((link) => {
               const isActive = pathname === link.href || pathname.startsWith(link.href + '/');
@@ -128,7 +128,7 @@ export function Navbar() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-m-surface-raised rounded-lg transition-all duration-snap"
+              className="block px-4 py-2.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] rounded-xl transition-all duration-snap"
             >
               Docs &nearr;
             </a>

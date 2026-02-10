@@ -125,7 +125,7 @@ export function AddLiquidityForm({
       <h3 className="text-lg font-semibold mb-6">Add Liquidity</h3>
 
       {/* ── Bin Range Section ──────────────────── */}
-      <div className="pb-5 mb-5 border-b border-m-border">
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Bin Range
@@ -161,7 +161,7 @@ export function AddLiquidityForm({
       </div>
 
       {/* ── Token Amounts Section ──────────────── */}
-      <div className="pb-5 mb-5 border-b border-m-border">
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Token Amounts
@@ -176,7 +176,7 @@ export function AddLiquidityForm({
                   Balance: {formatBN(balanceX)}
                 </span>
                 <button
-                  className="rounded-full px-3 py-0.5 bg-m-surface-raised hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
+                  className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
                   onClick={() => setAmountX(balanceX.toString())}
                 >
                   MAX
@@ -193,7 +193,7 @@ export function AddLiquidityForm({
                   Balance: {formatBN(balanceY)}
                 </span>
                 <button
-                  className="rounded-full px-3 py-0.5 bg-m-surface-raised hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
+                  className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
                   onClick={() => setAmountY(balanceY.toString())}
                 >
                   MAX
