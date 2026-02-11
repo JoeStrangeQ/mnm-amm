@@ -1,83 +1,52 @@
 ---
 title: "Pools"
-description: "How MnM pools work -- token pairs, bin steps, active bins, and fee parameters."
+description: "How MnM pools work — token pairs, pricing, and configuration."
 ---
 
 # Pools
 
-A pool is the top-level account for a MnM trading pair. It defines the token pair, fee structure, price granularity, and shift configuration.
+A pool is the foundation of trading on MnM. Each pool represents a single token pair and defines the rules for pricing, fees, and how liquidity behaves.
 
-## Pool structure
+## What makes up a pool
 
-Every pool tracks:
+Every MnM pool has:
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `authority` | `Pubkey` | Pool creator/admin who can configure shift params and claim protocol fees |
-| `tokenMintX` / `tokenMintY` | `Pubkey` | The two token mints in the pair |
-| `tokenVaultX` / `tokenVaultY` | `Pubkey` | PDA-owned SPL token accounts holding pool liquidity |
-| `activeBinId` | `i32` | The current active bin -- determines the current trading price |
-| `binStep` | `u16` | Price increment between adjacent bins, in basis points |
-| `lpFeeBps` | `u16` | Fee charged per swap that goes to LPs (default: 25 bps) |
-| `protocolFeeBps` | `u16` | Fee charged per swap that goes to the protocol (default: 5 bps) |
+- **A token pair** — the two assets being traded (e.g. SOL/USDC)
+- **A bin step** — the price increment between adjacent bins, controlling precision
+- **Fee parameters** — how much traders pay per swap, split between LPs and the protocol
+- **Shift configuration** — whether liquidity automatically follows the market price
 
-## Bin step
+## Price granularity
 
-The `binStep` parameter controls price granularity. It defines the percentage difference between adjacent bin prices.
+The **bin step** determines how finely the pool slices up the price range. Smaller steps give more precise pricing but require more bins to cover the same range.
 
-| Bin Step | Price Increment | Example |
-|----------|----------------|---------|
-| 1 | 0.01% | Stablecoin pairs (USDC/USDT) |
-| 10 | 0.10% | Major pairs (SOL/USDC) |
-| 50 | 0.50% | Volatile pairs |
-| 100 | 1.00% | High-volatility pairs |
+| Bin Step | Price Increment | Best for |
+|----------|----------------|----------|
+| 0.01% | Very fine | Stablecoin pairs (USDC/USDT) |
+| 0.10% | Fine | Major pairs (SOL/USDC) |
+| 0.50% | Medium | Moderately volatile pairs |
+| 1.00% | Coarse | High-volatility / long-tail pairs |
 
-A bin step of `10` means each bin's price is 0.10% higher than the previous bin. Smaller steps give finer price granularity but require more bins to cover the same price range.
+## The active bin
 
-## Active bin
+Every pool has an **active bin** that represents the current market price. When a trade happens:
 
-The `activeBinId` marks the current price of the pool. During a swap:
+1. The swap fills against liquidity in the active bin
+2. If that bin runs out of liquidity, the swap moves to the next bin
+3. The active bin updates to reflect the new price
 
-1. The swap starts at the active bin
-2. Liquidity in the active bin fills the order
-3. If the active bin is exhausted, the swap crosses to the next bin
-4. The active bin updates to reflect the new price
-
-The active bin can move up to 4 bins per swap (the `MAX_BIN_CROSSINGS` limit). This bounds compute cost and prevents price manipulation in a single transaction.
-
-## Pool initialization
-
-Creating a pool is a 5-step process:
-
-```
-initializePool      -- Create the pool account with fee and bin config
-initializeTickMap   -- Create the O(1) active bin lookup bitmap
-initializeVaults    -- Create PDA-owned token vaults for X and Y
-initializeBinArray  -- Create a BinArray for the target price range
-initializePosition  -- Create an LP position before depositing
-```
-
-The SDK provides a convenience `createPool()` method that executes the first four steps sequentially. See the [SDK Quickstart](/sdk/quickstart) for details.
+This is similar to how order books work — price moves through discrete levels as orders are filled.
 
 ## Shift configuration
 
-Pools have shift parameters that control Dynamic Bin Shifting:
+Pool creators can enable **Dynamic Bin Shifting**, which lets liquidity automatically reposition during swaps. This is MnM's core innovation. See [Shift Modes](/concepts/shift-modes) for a detailed explanation.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `shiftEnabled` | `u8` | Master switch: 0 = disabled, 1 = enabled |
-| `shiftDefaultMode` | `u8` | Default mode for new positions: 0=static, 1=right, 2=left, 3=both |
-| `maxShiftBins` | `u8` | Max bins shifted per crossing (default: 4) |
-| `shiftCooldownSlots` | `u64` | Min slots between shifts (0 = no cooldown) |
+Key settings include:
+- **Enabled / disabled** — master switch for shifting
+- **Default mode** — how new positions behave (Static, Right, Left, or Both)
+- **Max shift range** — how far liquidity can move per swap
+- **Cooldown** — optional delay between shifts for additional safety
 
-Only the pool authority can change shift parameters via `configureShift`. See [Shift Modes](/concepts/shift-modes) for a deep dive.
+## One pool per pair + step
 
-## Pool PDA
-
-Pools are derived as Program Derived Addresses from:
-
-```
-seeds = ["pool", token_mint_x, token_mint_y, bin_step_le_bytes]
-```
-
-This means each unique combination of token pair and bin step has exactly one pool.
+Each unique combination of token pair and bin step produces exactly one pool. This prevents fragmented liquidity — all traders and LPs for a given pair and precision level share the same pool.

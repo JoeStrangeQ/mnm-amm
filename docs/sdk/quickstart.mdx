@@ -1,204 +1,37 @@
 ---
-title: "SDK Quickstart"
-description: "Get started with the MnM TypeScript SDK -- install, connect, and execute your first operations."
+title: "Developer SDK"
+sidebarTitle: "Developers"
+description: "Build on MnM — TypeScript SDK and integration resources."
 ---
 
-# SDK Quickstart
+# Developer SDK
 
-The `@mnm-amm/sdk` package provides a TypeScript client for interacting with MnM on Solana.
+MnM provides a TypeScript SDK for integrating with the protocol programmatically.
 
-## Install
+<Note>
+  The SDK is currently in private beta. Full documentation, npm package, and API reference will be published when the protocol launches on mainnet.
+</Note>
 
-```bash
-npm install @mnm-amm/sdk @coral-xyz/anchor @solana/web3.js bn.js
+## What's included
+
+The MnM SDK will provide:
+
+- **Pool discovery** — fetch pool data, pricing, and liquidity distribution
+- **Position management** — create positions, add/remove liquidity, claim fees
+- **Swap execution** — build and send swap transactions
+- **Shift mode control** — configure how positions respond to price movements
+- **Price utilities** — convert between bin IDs and human-readable prices
+
+## Integration partners
+
+If you're building a protocol, aggregator, or tool that wants to integrate with MnM, reach out to us on [X](https://x.com/mnm_amm) for early access to the SDK and integration support.
+
+## Program ID
+
+The MnM program is deployed on Solana devnet for testing:
+
+```
+AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo
 ```
 
-## Setup
-
-```typescript
-import { AnchorProvider, Wallet } from "@coral-xyz/anchor";
-import { Connection, Keypair } from "@solana/web3.js";
-import { MnmClient } from "@mnm-amm/sdk";
-
-// Connect to Solana
-const connection = new Connection("https://api.mainnet-beta.solana.com");
-const wallet = new Wallet(Keypair.fromSecretKey(/* your keypair */));
-const provider = new AnchorProvider(connection, wallet, {
-  commitment: "confirmed",
-});
-
-// Create the client
-const client = new MnmClient(provider);
-```
-
-For devnet or localnet, pass a custom program ID:
-
-```typescript
-import { PublicKey } from "@solana/web3.js";
-
-const client = new MnmClient(
-  provider,
-  new PublicKey("YourDevnetProgramId...")
-);
-```
-
-## Create a pool
-
-Pool creation is a multi-step process. The SDK provides a convenience method that handles steps 1-4:
-
-```typescript
-import { PublicKey } from "@solana/web3.js";
-
-const mintX = new PublicKey("So11111111111111111111111111111111111111112"); // SOL
-const mintY = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); // USDC
-
-const poolAddress = await client.createPool(
-  mintX,
-  mintY,
-  10,   // binStep: 10 bps (0.10% between bins)
-  0,    // activeBinId: starting price at bin 0
-  5,    // protocolFeeBps: 5 bps
-  25,   // lpFeeBps: 25 bps
-);
-
-console.log("Pool created:", poolAddress.toBase58());
-```
-
-Then initialize a position before adding liquidity:
-
-```typescript
-const lowerBinId = -5;
-
-await client.initializePosition(poolAddress, lowerBinId);
-```
-
-## Add liquidity
-
-Deposit tokens into specific bins:
-
-```typescript
-import BN from "bn.js";
-import { binIdToBinArrayIndex } from "@mnm-amm/sdk";
-
-const binArrayIndex = binIdToBinArrayIndex(0); // Array index for bin 0
-
-await client.addLiquidity(
-  poolAddress,
-  binArrayIndex,
-  [
-    { binId: -2, amountX: new BN(1_000_000), amountY: new BN(0) },
-    { binId: -1, amountX: new BN(500_000),   amountY: new BN(500_000) },
-    { binId: 0,  amountX: new BN(0),          amountY: new BN(1_000_000) },
-  ],
-  lowerBinId,
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
-
-## Swap
-
-Execute a swap through the pool:
-
-```typescript
-const amountIn = new BN(100_000);
-const minAmountOut = new BN(95_000); // 5% slippage tolerance
-
-// Get the bin array index for the current active bin
-const activeBinArrayIndex = await client.getActiveBinArrayIndex(poolAddress);
-
-await client.swap(
-  poolAddress,
-  activeBinArrayIndex,
-  amountIn,
-  minAmountOut,
-  true,             // swapXtoY: sell token X for token Y
-  userTokenIn,
-  userTokenOut
-);
-```
-
-## Claim fees
-
-Collect accumulated trading fees from your position:
-
-```typescript
-await client.claimFees(
-  poolAddress,
-  binArrayIndex,
-  lowerBinId,
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
-
-## Enable bin shifting
-
-Configure the pool for dynamic bin shifting (authority only):
-
-```typescript
-await client.configureShift(
-  poolAddress,
-  1,          // shiftEnabled: on
-  3,          // shiftDefaultMode: both directions
-  4,          // maxShiftBins: 4 per crossing
-  new BN(0)   // shiftCooldownSlots: no cooldown
-);
-```
-
-Set shift mode on an individual position:
-
-```typescript
-import { ShiftMode } from "@mnm-amm/sdk";
-
-await client.setShiftMode(poolAddress, lowerBinId, ShiftMode.Right);
-```
-
-## Priority fees
-
-Pass `TxOptions` to any transaction method for compute budget control:
-
-```typescript
-await client.swap(
-  poolAddress,
-  binArrayIndex,
-  amountIn,
-  minAmountOut,
-  true,
-  userTokenIn,
-  userTokenOut,
-  {
-    computeUnitLimit: 200_000,
-    computeUnitPrice: 50_000,  // microlamports per CU
-  }
-);
-```
-
-## Read pool state
-
-```typescript
-// Fetch pool data
-const pool = await client.fetchPool(poolAddress);
-console.log("Active bin:", pool.activeBinId);
-console.log("Bin step:", pool.binStep, "bps");
-console.log("Shift mode:", pool.shiftDefaultMode);
-
-// Fetch current price
-const { activeBinId, binStep, priceQ64 } = await client.getPoolPrice(poolAddress);
-
-// Fetch a bin array
-const binArray = await client.fetchBinArrayByIndex(poolAddress, 0);
-console.log("Active bins bitmap:", binArray.activeBins.toString(2));
-
-// Fetch positions for a wallet
-const positions = await client.fetchPositionsByOwner(poolAddress, wallet.publicKey);
-```
-
-## Transaction confirmation
-
-For operations where you need to wait for confirmation:
-
-```typescript
-const sig = await client.swap(/* ... */);
-await client.confirmTransaction(sig);
-```
+Mainnet program ID will be announced at launch.

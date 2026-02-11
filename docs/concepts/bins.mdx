@@ -1,103 +1,53 @@
 ---
-title: "Bins & Bin Arrays"
-description: "Discrete price ranges, bin arrays, and how liquidity is organized on-chain."
+title: "Bins & Pricing"
+description: "How MnM organizes liquidity into discrete price bins."
 ---
 
-# Bins & Bin Arrays
+# Bins & Pricing
 
-MnM uses a **bin-based** liquidity model. Instead of continuous price curves, liquidity is deposited into discrete bins, each representing a specific price point.
+MnM uses a **bin-based** liquidity model. Instead of spreading liquidity across a continuous price curve, LPs deposit into discrete bins — each one representing a specific price point.
 
 ## What is a bin?
 
-A bin is a single price point in the AMM. Each bin stores:
+A bin is a single price level in the AMM. Think of it like a shelf on an order book — liquidity sits at that exact price, ready to be filled when a swap passes through.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `liquidityX` | `u64` | Token X deposited in this bin |
-| `liquidityY` | `u64` | Token Y deposited in this bin |
-| `feeGrowthX` | `u128` | Per-unit fee accumulator for token X (Q64.64 fixed-point) |
-| `feeGrowthY` | `u128` | Per-unit fee accumulator for token Y (Q64.64 fixed-point) |
-| `shiftLiquidityX` | `u64` | Subset of `liquidityX` that shifts with price |
-| `shiftLiquidityY` | `u64` | Subset of `liquidityY` that shifts with price |
+Each bin holds:
+- Token X and Token Y balances deposited by LPs
+- Fee earnings accumulated from swaps passing through this price
+- Shift liquidity — the portion that can automatically follow the market (see [Shift Modes](/concepts/shift-modes))
 
-The `shiftLiquidity` fields are the key to Dynamic Bin Shifting. They mark which portion of a bin's liquidity should follow the price when a bin crossing occurs. See [Shift Modes](/concepts/shift-modes).
+## How bin pricing works
 
-## Bin pricing
+Bin prices follow a simple formula based on the pool's **bin step**. Each bin is a fixed percentage higher than the one before it.
 
-Each bin has a deterministic price derived from its bin ID and the pool's bin step:
+For example, in a pool with 0.10% bin step:
 
-```
-price(binId) = (1 + binStep / 10000) ^ binId
-```
+| Bin | Price | Description |
+|-----|-------|-------------|
+| -2 | 0.9980 | 0.20% below the base |
+| -1 | 0.9990 | 0.10% below the base |
+| 0 | 1.0000 | The base price |
+| 1 | 1.0010 | 0.10% above the base |
+| 2 | 1.0020 | 0.20% above the base |
+| 10 | 1.0100 | 1.00% above the base |
 
-For a pool with `binStep = 10` (0.10%):
-
-- Bin 0: price = 1.0000
-- Bin 1: price = 1.0010
-- Bin 10: price = 1.0100
-- Bin 100: price = 1.1046
-- Bin -1: price = 0.9990
-
-The price is computed on-chain using Q64.64 fixed-point arithmetic for precision without floating-point errors.
+The spacing between prices is always consistent — this is what makes bin-based AMMs predictable and easy to reason about.
 
 ## Bin arrays
 
-Bins are stored in **BinArray** accounts, each holding exactly **64 bins**. This fixed size allows efficient on-chain memory layout using Anchor's `zero_copy` deserialization.
+Bins are grouped into **arrays** of 64 for efficient on-chain storage. When you provide liquidity, you're depositing into bins within an array.
 
-A bin at global `binId` maps to:
+For most use cases, you don't need to think about arrays directly — the app handles this for you. Just choose your price range and the system takes care of the rest.
 
-```
-arrayIndex = floor(binId / 64)    // Euclidean division
-innerIndex = binId mod 64          // Euclidean remainder (always 0-63)
-```
+## Why bins instead of curves?
 
-### Example
+Bin-based pricing offers several advantages over continuous curve AMMs:
 
-| Bin ID | Array Index | Inner Index |
-|--------|-------------|-------------|
-| 0 | 0 | 0 |
-| 63 | 0 | 63 |
-| 64 | 1 | 0 |
-| -1 | -1 | 63 |
-| -64 | -1 | 0 |
-
-### BinArray account layout
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `pool` | `Pubkey` | The pool this array belongs to |
-| `index` | `i32` | Array index (signed, supports negative bin IDs) |
-| `bins` | `[Bin; 64]` | The 64 bins |
-| `activeBins` | `u64` | 64-bit bitmap -- bit `i` is set if `bins[i]` has liquidity |
-| `bump` | `u8` | PDA bump seed |
-
-The `activeBins` bitmap enables fast traversal during swaps. Instead of iterating through all 64 bins to find the next active one, the program uses bit manipulation (leading/trailing zero counts) for O(1) lookup.
+- **Precise positioning** — deposit at exactly the prices you want, not along a curve
+- **Predictable fill prices** — each bin has a known, deterministic price
+- **Efficient swaps** — the protocol quickly finds the next active price level using bitmap lookups
+- **Composable strategies** — different LPs can target different bins with different shift modes in the same pool
 
 ## Active bin tracking
 
-During swaps, the program needs to find the next active bin in the swap direction. MnM uses two levels of bitmaps:
-
-1. **TickMap** -- A 896-bit bitmap (14 x u64 words) at the pool level for coarse-grained bin tracking
-2. **BinArray.activeBins** -- A 64-bit bitmap per array for fine-grained bin lookup
-
-When a swap exhausts a bin, the program checks the `activeBins` bitmap to find the next bin with liquidity, then continues the swap there.
-
-## Bin crossing
-
-A single swap can cross up to **4 bins** (`MAX_BIN_CROSSINGS`). This cap:
-
-- Bounds compute cost to stay within Solana's CU limits
-- Prevents price manipulation via large single-transaction moves
-- Keeps swap latency predictable
-
-If a swap would require more than 4 crossings, it fills partially and the remaining input is returned to the user (protected by the `minAmountOut` slippage parameter).
-
-## BinArray PDA
-
-BinArrays are derived from:
-
-```
-seeds = ["bin_array", pool, index_le_bytes]
-```
-
-Multiple BinArrays can exist per pool, covering different price ranges. You only need to initialize the BinArrays for the price ranges where you want to provide liquidity.
+During swaps, MnM uses bitmap-based lookups to instantly find the next bin with liquidity. This keeps swap execution fast and gas-efficient — the protocol doesn't need to scan through empty bins.

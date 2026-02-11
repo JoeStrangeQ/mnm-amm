@@ -1,115 +1,39 @@
 ---
 title: "Fee Structure"
-description: "How swap fees are collected, split, and distributed in MnM."
+description: "How swap fees work on MnM — what traders pay and what LPs earn."
 ---
 
 # Fee Structure
 
-MnM charges a fixed fee on every swap, split between liquidity providers and the protocol.
+MnM charges a simple, transparent fee on every swap. The fee is split between liquidity providers (who earn it) and the protocol treasury.
 
 ## Fee breakdown
 
 | Component | Amount | Recipient |
 |-----------|--------|-----------|
-| LP fee | **25 bps** (0.25%) | Distributed to LPs proportional to their bin liquidity |
-| Protocol fee | **5 bps** (0.05%) | Accrues to the protocol treasury |
+| LP fee | **25 bps** (0.25%) | Liquidity providers, proportional to their bin share |
+| Protocol fee | **5 bps** (0.05%) | Protocol treasury |
 | **Total** | **30 bps** (0.30%) | |
 
-The protocol takes approximately **2%** of total swap fees (5 out of 30 bps). This is the lowest protocol take of any major AMM on Solana.
+The protocol retains roughly **2%** of total swap fees — one of the lowest takes of any AMM on Solana.
 
-## How fees are charged
+## How LPs earn
 
-Fees are deducted from the input token before the swap amount is computed:
+When a swap passes through a bin where you have liquidity, you earn a share of the LP fee proportional to your liquidity in that bin.
 
-```
-fee = amount_in * total_fee_bps / 10000
-amount_after_fee = amount_in - fee
-```
+**Example:** A bin has $10,000 of total liquidity. You provided $3,000 of it (30%). A swap generates $25 in LP fees through this bin. You earn $7.50.
 
-The fee is then split proportionally between LP and protocol:
+Key properties:
+- **Passive accumulation** — fees build up automatically with every swap through your bins
+- **No claiming penalty** — claim whenever you want; there's no advantage to claiming frequently
+- **Per-bin tracking** — higher-volume bins earn more; concentrate your liquidity where the action is
 
-```
-lp_fee = fee * lp_fee_bps / total_fee_bps
-protocol_fee = fee - lp_fee
-```
+## For traders
 
-For partial fills (when the swap only partially exhausts a bin), the fee is proportionally reduced to match the consumed amount.
+The total cost of a swap on MnM is **0.30%** of the input amount. This is competitive with other Solana AMMs and includes both the LP fee and protocol fee.
 
-## LP fee distribution
-
-LP fees are distributed using **per-bin fee growth accumulators** -- a Q64.64 fixed-point value that tracks cumulative fees per unit of liquidity.
-
-When a swap passes through a bin:
-
-1. The LP fee for that bin is computed
-2. The fee is divided by the total liquidity in the bin
-3. The result is added to the bin's `feeGrowthX` or `feeGrowthY` accumulator
-
-This means:
-- LPs in bins that see more trading volume earn more fees
-- LPs with more liquidity in a bin earn proportionally more
-- Fees accumulate passively -- no need to claim between every swap
-
-### Example
-
-A bin has 1,000,000 units of total liquidity. Alice deposited 600,000 and Bob deposited 400,000.
-
-A swap generates 1,000 units of LP fees passing through this bin.
-
-- Fee growth increment: `1,000 / 1,000,000 = 0.001` per unit
-- Alice earns: `600,000 * 0.001 = 600` units
-- Bob earns: `400,000 * 0.001 = 400` units
-
-## Protocol fee collection
-
-Protocol fees accumulate in the pool's `protocolFeesX` and `protocolFeesY` fields. The pool authority can claim them:
-
-```typescript
-await client.claimProtocolFees(
-  poolAddress,
-  recipientTokenXAccount,
-  recipientTokenYAccount
-);
-```
-
-Protocol fees are denominated in the input token of each swap (X fees from X-to-Y swaps, Y fees from Y-to-X swaps).
-
-## Claiming LP fees
-
-LPs claim accumulated fees from their positions:
-
-```typescript
-await client.claimFees(
-  poolAddress,
-  binArrayIndex,
-  positionLowerBinId,
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
-
-The claim instruction:
-
-1. Computes `(current_fee_growth - fee_checkpoint) * liquidity_shares` for each bin in the position
-2. Adds the result to `feesOwedX` / `feesOwedY`
-3. Transfers the owed amounts to the LP's token accounts
-4. Updates the fee checkpoints to current values
-
-There is no penalty for claiming infrequently. The Q64.64 accumulators precisely track fees regardless of how many swaps occur between claims.
+Fees are deducted from the input token before the swap executes, so the quoted output amount is what you actually receive (subject to slippage from price movement during execution).
 
 ## Fee parameters
 
-Fee parameters are set at pool creation and are fixed for the lifetime of the pool:
-
-```typescript
-const pool = await client.createPool(
-  mintX,
-  mintY,
-  10,   // binStep: 10 bps
-  0,    // activeBinId
-  5,    // protocolFeeBps: 5 bps
-  25,   // lpFeeBps: 25 bps
-);
-```
-
-The total fee (protocolFeeBps + lpFeeBps) determines the swap cost for traders. The split determines how that cost is distributed.
+Fee rates are set when a pool is created and remain fixed for the lifetime of the pool. This gives LPs and traders certainty about the economics of any pool they interact with.

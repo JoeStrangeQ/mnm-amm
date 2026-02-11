@@ -8,68 +8,61 @@ description: "Dynamic Bin Shifting AMM on Solana. Liquidity that moves."
 
 **Liquidity that moves.**
 
-MnM is a concentrated liquidity AMM on Solana where bins shift automatically with price. Instead of liquidity sitting idle as the market moves away, MnM repositions it inline during swaps -- no keepers, no cranks, no off-chain infrastructure.
+MnM is a concentrated liquidity AMM on Solana where liquidity shifts automatically with the market price. Instead of sitting idle when the market moves away, your capital follows the action — earning fees continuously without manual rebalancing.
 
 ## The problem
 
-Traditional CLMMs (Uniswap v3, Orca Whirlpools) concentrate liquidity into price ranges, but that liquidity stays fixed. When price moves outside your range, your position stops earning fees and you need to manually rebalance -- or rely on third-party vault managers.
+Concentrated liquidity AMMs changed DeFi by letting LPs focus their capital in specific price ranges. But there's a catch: that liquidity stays fixed. When the market price moves outside your range, your position stops earning and you're left with two options — manually rebalance (paying gas and eating slippage) or rely on third-party vault managers who take a cut.
 
-Bin-based AMMs like Meteora DLMM improved on this with discrete bins, but the same problem persists: bins are static. Your liquidity sits where you put it, even after the market has moved on.
+Either way, the LP loses time, money, or both.
 
-## How MnM is different
+## How MnM solves it
 
-MnM introduces **Dynamic Bin Shifting** -- a mechanism where a subset of each bin's liquidity automatically follows the price during swap execution.
+MnM introduces **Dynamic Bin Shifting** — a protocol-native mechanism that repositions a portion of your liquidity to follow the market price in real time, directly within swap execution. No keepers, no bots, no off-chain infrastructure.
 
-When a swap crosses from one bin to the next, MnM moves the designated "shift liquidity" from the exhausted bin into the next active bin. This happens atomically within the swap instruction itself, adding roughly 20-30 compute units of overhead per bin crossing.
+When the market price moves, your liquidity moves with it. Automatically.
 
-The result: your liquidity tracks the market without any external intervention.
-
-## Key features
+## Why it matters
 
 <CardGroup cols={2}>
-  <Card title="64 Bins per Array" icon="grid-2">
-    Each BinArray holds 64 discrete price bins. Liquidity is concentrated at specific price points for maximum capital efficiency.
+  <Card title="Always earning" icon="chart-line">
+    Your liquidity tracks the active price range, so you stay in the game even during trends.
   </Card>
-  <Card title="4 Shift Modes" icon="arrows-left-right">
-    Static, Right, Left, or Both -- choose how your liquidity follows the market. Set it once, or change it anytime.
+  <Card title="No manual rebalancing" icon="rotate">
+    Set your shift mode once and your position adapts automatically. Come back to collected fees, not stale positions.
   </Card>
-  <Card title="Sub-150K CU" icon="bolt">
-    Every operation -- swaps, deposits, shifts -- fits within tight Solana compute budgets. No bloated transactions.
+  <Card title="Zero external dependencies" icon="shield-check">
+    Shifting happens on-chain during swap execution. No keeper bots, no off-chain infra, no third-party risk.
   </Card>
-  <Card title="Fully On-Chain" icon="link">
-    No keepers. No cranks. No off-chain bots. Shifting happens inline during swaps, secured by the Solana runtime.
+  <Card title="Capital efficient" icon="bullseye-arrow">
+    Discrete bin pricing lets you concentrate liquidity precisely where it's needed.
   </Card>
 </CardGroup>
 
-## Architecture at a glance
+## How it works
 
-| Component | Description |
-|-----------|-------------|
-| **Pool** | Holds token pair config, fee parameters, active bin, and shift settings |
-| **BinArray** | 64 bins of liquidity with per-bin fee accumulators and shift tracking |
-| **TickMap** | 896-bit bitmap for O(1) active bin lookups during swaps |
-| **Position** | LP's shares across a bin range, with fee checkpoints and shift mode |
+MnM organizes liquidity into discrete **bins**, each representing a specific price point. LPs deposit into a range of bins around the current price. When swaps move the price, MnM can automatically shift a portion of your liquidity forward to the new active price — all within the same transaction.
 
-## Fee structure
+You choose how your liquidity behaves:
 
-MnM charges **30 basis points** total per swap:
-
-- **25 bps** to liquidity providers
-- **5 bps** to the protocol (~2% protocol take)
-
-This is the lowest protocol take of any major AMM on Solana.
+| Mode | Behavior |
+|------|----------|
+| **Static** | Liquidity stays where you put it — traditional CLMM behavior |
+| **Right** | Follows price increases — great for bullish positions |
+| **Left** | Follows price decreases — useful for downside hedging |
+| **Both** | Tracks price in either direction — maximum fee capture |
 
 ## Get started
 
 <CardGroup cols={2}>
   <Card title="Understand Pools" icon="water" href="/concepts/pools">
-    Learn how pools, bins, and pricing work.
+    How pools, bins, and pricing work together.
   </Card>
   <Card title="Shift Modes" icon="arrow-right" href="/concepts/shift-modes">
-    The core innovation -- how liquidity follows the market.
+    The core innovation — how liquidity follows the market.
   </Card>
-  <Card title="SDK Quickstart" icon="code" href="/sdk/quickstart">
-    Start building with the TypeScript SDK in minutes.
+  <Card title="Positions & Fees" icon="coins" href="/concepts/positions">
+    Providing liquidity and earning from your positions.
   </Card>
   <Card title="Launch App" icon="rocket" href="https://mnm.ag">
     Try MnM in your browser.

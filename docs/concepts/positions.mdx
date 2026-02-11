@@ -1,170 +1,57 @@
 ---
 title: "Positions"
-description: "How LP positions work -- creating, managing, and earning fees from concentrated liquidity."
+description: "How LP positions work — providing liquidity, earning fees, and managing your capital."
 ---
 
 # Positions
 
-A position represents an LP's concentrated liquidity across a contiguous range of bins in a MnM pool.
-
-## Position structure
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `owner` | `Pubkey` | The wallet that owns this position |
-| `pool` | `Pubkey` | The pool this position belongs to |
-| `lowerBinId` | `i32` | Lower bound bin ID (inclusive) |
-| `upperBinId` | `i32` | Upper bound bin ID (inclusive) |
-| `liquidityShares` | `[BN; 64]` | Per-bin share amounts (index 0 = lowerBinId) |
-| `feeCheckpointX` | `[BN; 64]` | Per-bin fee growth X snapshots (Q64.64) |
-| `feeCheckpointY` | `[BN; 64]` | Per-bin fee growth Y snapshots (Q64.64) |
-| `feesOwedX` | `BN` | Unclaimed fee balance in token X |
-| `feesOwedY` | `BN` | Unclaimed fee balance in token Y |
-| `shiftMode` | `u8` | This position's shift mode (can override pool default) |
-| `bump` | `u8` | PDA bump seed |
-
-## Position PDA
-
-Positions are derived as Program Derived Addresses from:
-
-```
-seeds = ["position", pool, owner, lower_bin_id_le_bytes]
-```
-
-This means each wallet can have one position per pool per `lowerBinId`. To create multiple positions in different ranges, use different `lowerBinId` values.
+A position represents your liquidity in a MnM pool. It tracks which bins you've deposited into, how much you've earned, and how your liquidity behaves during price movements.
 
 ## Creating a position
 
-Before adding liquidity, you must initialize the position account:
+To provide liquidity on MnM, you:
 
-```typescript
-await client.initializePosition(poolAddress, lowerBinId);
-```
+1. **Choose a pool** — pick the token pair and bin step that matches your strategy
+2. **Select a bin range** — decide the price range where you want to concentrate your capital
+3. **Deposit tokens** — add Token X and Token Y into your chosen bins
+4. **Pick a shift mode** — decide whether your liquidity should follow the market (see [Shift Modes](/concepts/shift-modes))
 
-This creates the on-chain account with zero shares and snapshots the current fee growth values as checkpoints.
+The MnM app handles all of this in a single flow.
 
-## Adding liquidity
+## Earning fees
 
-After initializing, deposit tokens into specific bins:
+Every swap that passes through one of your bins earns you a share of the trading fees. The more liquidity you have in active bins (bins where trading is happening), the more fees you earn.
 
-```typescript
-await client.addLiquidity(
-  poolAddress,
-  binArrayIndex,
-  [
-    { binId: 0, amountX: new BN(1_000_000), amountY: new BN(0) },
-    { binId: 1, amountX: new BN(500_000),   amountY: new BN(500_000) },
-    { binId: 2, amountX: new BN(0),          amountY: new BN(1_000_000) },
-  ],
-  lowerBinId,
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
+Key points:
+- Fees accumulate automatically — no need to claim after every trade
+- Your earnings are proportional to your share of liquidity in each bin
+- You can claim accumulated fees at any time with no penalty
 
-Each `LiquidityParam` specifies:
-- `binId` -- which bin to deposit into
-- `amountX` -- token X amount
-- `amountY` -- token Y amount
+## Managing your position
 
-All bins must belong to the same BinArray.
+Once your position is live, you can:
 
-## Removing liquidity
+- **Add more liquidity** — deposit additional tokens into your existing bin range
+- **Remove liquidity** — withdraw some or all of your capital at any time
+- **Claim fees** — collect your accumulated trading fee earnings
+- **Change shift mode** — switch between Static, Right, Left, or Both to adapt to market conditions
+- **Close position** — remove all liquidity and reclaim your account rent
 
-Withdraw by specifying bin IDs and share amounts:
+## Position strategy tips
 
-```typescript
-await client.removeLiquidity(
-  poolAddress,
-  binArrayIndex,
-  lowerBinId,
-  [0, 1, 2],                                          // bin IDs
-  [new BN(1_000_000), new BN(500_000), new BN(1_000_000)],  // share amounts
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
+**Narrow ranges** concentrate your capital in fewer bins around the current price. This earns more fees per dollar when the price stays in range, but goes idle faster if it moves away.
 
-The program calculates the proportional token amounts based on the current bin liquidity and transfers them to your token accounts.
+**Wide ranges** spread your capital across more bins. Lower fee earnings per dollar, but more resilient to price movements.
 
-## Fee accumulation
+**Shift modes** add a third dimension. With shifting enabled, even a narrow range can stay productive during trends — your liquidity moves to follow the action.
 
-Fees accrue to positions through **per-bin Q64.64 growth accumulators**. Here is how it works:
+| Strategy | Range | Shift Mode | Best for |
+|----------|-------|------------|----------|
+| Conservative LP | Wide | Static | Set-and-forget, low maintenance |
+| Active LP | Narrow | Both | Maximum fee capture, active monitoring |
+| Trend follower | Medium | Right or Left | Directional conviction |
+| Stablecoin LP | Very narrow | Static | Tight-range stable pairs |
 
-1. Every swap that passes through a bin adds to that bin's `feeGrowthX` or `feeGrowthY`
-2. The fee growth is measured per unit of liquidity (Q64.64 fixed-point)
-3. When an LP claims fees, the program computes:
-   ```
-   fees_owed = (current_fee_growth - fee_checkpoint) * liquidity_shares
-   ```
-4. The checkpoint is then updated to the current growth value
+## Multiple positions
 
-This design means fees accumulate passively. LPs do not need to claim frequently -- fees are precisely tracked regardless of how many swaps occur between claims.
-
-## Claiming fees
-
-```typescript
-await client.claimFees(
-  poolAddress,
-  binArrayIndex,
-  lowerBinId,
-  userTokenXAccount,
-  userTokenYAccount
-);
-```
-
-This transfers accumulated `feesOwedX` and `feesOwedY` to the LP's token accounts and resets the owed balances to zero.
-
-## Shift mode per position
-
-Each position has its own `shiftMode` field that determines how its liquidity participates in Dynamic Bin Shifting:
-
-```typescript
-import { ShiftMode } from "@mnm-amm/sdk";
-
-// Set this position to shift right (follow price increases)
-await client.setShiftMode(poolAddress, lowerBinId, ShiftMode.Right);
-```
-
-The shift mode values:
-
-| Value | Mode | Behavior |
-|-------|------|----------|
-| 0 | Static | Liquidity stays in place |
-| 1 | Right | Follows price increases (shifts on X-to-Y swaps) |
-| 2 | Left | Follows price decreases (shifts on Y-to-X swaps) |
-| 3 | Both | Follows price in both directions |
-
-When a position's shift mode is non-static, its liquidity is tracked in the bin's `shiftLiquidity` fields. See [Shift Modes](/concepts/shift-modes) for the full mechanics.
-
-## Closing a position
-
-Once a position has zero liquidity shares and zero unclaimed fees, you can close it to reclaim rent:
-
-```typescript
-await client.closePosition(poolAddress, lowerBinId);
-```
-
-The rent (~0.01 SOL) is refunded to the position owner.
-
-## Fetching positions
-
-The SDK provides several methods to read position data:
-
-```typescript
-// Fetch by known address
-const position = await client.fetchPosition(positionAddress);
-
-// Fetch by pool + owner + lowerBinId
-const position = await client.fetchPositionByParams(
-  poolAddress,
-  ownerPublicKey,
-  lowerBinId
-);
-
-// Fetch all positions for a wallet in a pool
-const positions = await client.fetchPositionsByOwner(
-  poolAddress,
-  ownerPublicKey
-);
-```
+You can have multiple positions in the same pool at different price ranges. This lets you implement layered strategies — for example, a tight Static position at the current price plus a wider Right-shifting position to capture upside.
