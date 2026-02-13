@@ -24,33 +24,19 @@ export function useAllPools() {
 
   const refresh = useCallback(async () => {
     try {
-      // Try fetching all pools via getProgramAccounts
-      const allPools = await client.fetchAllPools();
-
-      if (allPools.length > 0) {
-        setPools(allPools);
-      } else if (SEED_POOL_ADDRESSES.length > 0) {
-        // Fallback: fetch each seed pool address individually
+      // When seed pools are configured, show only those (avoids stale/old pools)
+      if (SEED_POOL_ADDRESSES.length > 0) {
         const entries = await fetchSeedPools(client);
         setPools(entries);
-      } else {
-        setPools([]);
+        setError(null);
+        return;
       }
+
+      // No seeds configured — discover all pools via getProgramAccounts
+      const allPools = await client.fetchAllPools();
+      setPools(allPools);
       setError(null);
     } catch (err: any) {
-      // If getProgramAccounts fails (e.g. RPC limitation), fall back to seed pools
-      if (SEED_POOL_ADDRESSES.length > 0) {
-        try {
-          const entries = await fetchSeedPools(client);
-          if (entries.length > 0) {
-            setPools(entries);
-            setError(null);
-            return;
-          }
-        } catch {
-          // ignore fallback error
-        }
-      }
       setError(err.message || 'Failed to fetch pools');
     } finally {
       setLoading(false);

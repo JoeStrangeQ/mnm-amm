@@ -66,6 +66,8 @@ export interface PoolState {
   maxShiftBins: number;
   /** Minimum slots between shift operations (0=no cooldown). */
   shiftCooldownSlots: BN;
+  /** Slot number of the last shift operation. */
+  lastShiftSlot: BN;
 }
 
 /**

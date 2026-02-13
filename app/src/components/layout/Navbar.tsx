@@ -11,9 +11,10 @@ const NAV_LINKS = [
   { href: '/pools', label: 'Pools' },
   { href: '/positions', label: 'Positions' },
   { href: '/analytics', label: 'Analytics' },
+  { href: '/backtest', label: 'Backtest' },
 ];
 
-const DOCS_URL = 'https://docs.mnm.ag';
+const DOCS_URL = 'https://mnm-57f4e8a8.mintlify.app/introduction';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);

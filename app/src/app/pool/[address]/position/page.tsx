@@ -4,12 +4,14 @@ import { useMemo, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { PublicKey } from '@solana/web3.js';
+import { useWallet } from '@solana/wallet-adapter-react';
 import { binIdToBinArrayIndex } from '@sdk/pda';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import type { Position } from '@sdk/types';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
 import { usePositions } from '@/hooks/usePositions';
+import { usePoolPositions } from '@/hooks/usePoolPositions';
 import { binArrayToChartData } from '@/lib/bin-utils';
 import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/Spinner';
@@ -22,6 +24,7 @@ import { formatAddress } from '@/lib/format';
 export default function PositionPage() {
   const params = useParams();
   const address = params.address as string;
+  const { publicKey } = useWallet();
 
   const poolKey = useMemo(() => {
     try {
@@ -44,6 +47,19 @@ export default function PositionPage() {
     loading: posLoading,
     refresh: refreshPositions,
   } = usePositions(poolKey);
+  const {
+    positions: allPositions,
+    loading: allPosLoading,
+    refresh: refreshAllPositions,
+  } = usePoolPositions(poolKey);
+
+  // Positions that don't belong to the connected wallet
+  const otherPositions = useMemo(() => {
+    if (!publicKey) return allPositions;
+    return allPositions.filter(
+      (p) => p.account.owner.toBase58() !== publicKey.toBase58()
+    );
+  }, [allPositions, publicKey?.toBase58()]);
 
   const chartData = useMemo(() => {
     if (!binArray || !pool) return null;
@@ -136,11 +152,35 @@ export default function PositionPage() {
             positions={positions}
             pool={pool}
             poolAddress={poolKey}
-            onRefresh={refreshPositions}
+            onRefresh={() => { refreshPositions(); refreshAllPositions(); }}
             onRemove={handleRemove}
+            isOwner={true}
           />
         )}
       </div>
+
+      {/* ── All Pool Positions ────────────────── */}
+      {otherPositions.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <span className="w-0.5 h-5 bg-white/20 rounded-full" />
+            <h2 className="text-base font-heading font-semibold text-m-text-secondary flex items-center gap-2">
+              Other Positions
+              <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-m-text-tertiary text-xs font-mono">
+                {otherPositions.length}
+              </span>
+            </h2>
+          </div>
+          <PositionList
+            positions={otherPositions}
+            pool={pool}
+            poolAddress={poolKey}
+            onRefresh={refreshAllPositions}
+            onRemove={handleRemove}
+            isOwner={false}
+          />
+        </div>
+      )}
 
       {/* Remove form */}
       {removingPosition && (
@@ -152,6 +192,7 @@ export default function PositionPage() {
           onSuccess={() => {
             setRemovingPosition(null);
             refreshPositions();
+            refreshAllPositions();
           }}
           onCancel={() => setRemovingPosition(null)}
         />
@@ -166,7 +207,7 @@ export default function PositionPage() {
         <AddLiquidityForm
           pool={pool}
           poolAddress={poolKey}
-          onSuccess={refreshPositions}
+          onSuccess={() => { refreshPositions(); refreshAllPositions(); }}
         />
       </div>
     </div>

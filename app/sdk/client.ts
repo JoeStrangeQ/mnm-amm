@@ -958,6 +958,30 @@ export class MnmClient {
     }));
   }
 
+  /**
+   * Fetch ALL positions in a pool (across all owners).
+   *
+   * @param pool - Pool public key
+   * @returns Array of deserialized Positions with their addresses
+   */
+  async fetchPositionsByPool(
+    pool: PublicKey,
+  ): Promise<Array<{ address: PublicKey; account: Position }>> {
+    const accounts = await (this.program.account as any).position.all([
+      {
+        memcmp: {
+          offset: 8 + 32, // After discriminator + owner: pool field
+          bytes: pool.toBase58(),
+        },
+      },
+    ]);
+
+    return accounts.map((a: any) => ({
+      address: a.publicKey,
+      account: deserializePosition(a.account),
+    }));
+  }
+
   // ---------------------------------------------------------------------------
   // Pool & Position Discovery
   // ---------------------------------------------------------------------------
@@ -1112,6 +1136,7 @@ function deserializePoolState(raw: any): PoolState {
     shiftDefaultMode: raw.shiftDefaultMode as number,
     maxShiftBins: raw.maxShiftBins as number,
     shiftCooldownSlots: raw.shiftCooldownSlots as BN,
+    lastShiftSlot: (raw.lastShiftSlot ?? new BN(0)) as BN,
   };
 }
 

@@ -1,13 +1,15 @@
 'use client';
 
+import { useState, useMemo } from 'react';
 import { PublicKey } from '@solana/web3.js';
+import BN from 'bn.js';
 import type { Position, PoolState } from '@sdk/types';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
-import { formatAddress, formatBN, formatPriceNumber } from '@/lib/format';
+import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
 import {
   shiftModeLabel,
   shiftModeBadgeVariant,
@@ -20,6 +22,15 @@ interface PositionCardProps {
   poolAddress: PublicKey;
   onRefresh: () => void;
   onRemove: () => void;
+  /** Whether the connected wallet owns this position */
+  isOwner?: boolean;
+}
+
+interface BinDetail {
+  binId: number;
+  price: number;
+  shares: BN;
+  isActive: boolean;
 }
 
 export function PositionCard({
@@ -29,7 +40,10 @@ export function PositionCard({
   poolAddress,
   onRefresh,
   onRemove,
+  isOwner = true,
 }: PositionCardProps) {
+  const [expanded, setExpanded] = useState(false);
+
   const lowerPrice = priceToDecimal(
     getPriceFromBinId(position.lowerBinId, pool.binStep)
   );
@@ -37,36 +51,134 @@ export function PositionCard({
     getPriceFromBinId(position.upperBinId, pool.binStep)
   );
 
+  const binDetails = useMemo<BinDetail[]>(() => {
+    const details: BinDetail[] = [];
+    for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
+      const binId = position.lowerBinId + i;
+      const shares = position.liquidityShares[i] || new BN(0);
+      details.push({
+        binId,
+        price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)),
+        shares,
+        isActive: binId === pool.activeBinId,
+      });
+    }
+    return details;
+  }, [position, pool.binStep, pool.activeBinId]);
+
+  const maxShares = useMemo(() => {
+    let max = new BN(0);
+    for (const d of binDetails) {
+      if (d.shares.gt(max)) max = d.shares;
+    }
+    return max;
+  }, [binDetails]);
+
+  const sharePercent = (shares: BN) => {
+    if (maxShares.isZero()) return 0;
+    // Use number approximation for bar widths
+    return shares.muln(100).div(maxShares).toNumber();
+  };
+
   return (
     <Card className="p-5 hover:border-m-accent/15 transition-all duration-flow">
       {/* Header: address + shift badge */}
       <div className="flex items-center justify-between mb-4">
-        <span className="text-xs text-m-text-tertiary font-mono">
-          {formatAddress(address.toBase58())}
-        </span>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs text-m-text-tertiary font-mono">
+            {formatAddress(address.toBase58())}
+          </span>
+          {!isOwner && (
+            <span className="text-[10px] text-m-text-tertiary">
+              Owner: {formatAddress(position.owner.toBase58())}
+            </span>
+          )}
+        </div>
         <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
           {shiftModeLabel(position.shiftMode)}
         </Badge>
       </div>
 
-      {/* Price & bin range */}
-      <div className="grid grid-cols-2 gap-4 mb-4">
-        <div>
-          <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
-          <div className="font-mono font-medium text-m-text-primary">
-            {position.lowerBinId} — {position.upperBinId}
+      {/* Price & bin range — clickable to expand */}
+      <button
+        className="w-full text-left"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
+            <div className="font-mono font-medium text-m-text-primary">
+              {position.lowerBinId} — {position.upperBinId}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Price Range</div>
+            <div className="font-mono font-medium text-m-text-primary text-sm">
+              {formatPriceNumber(lowerPrice)} — {formatPriceNumber(upperPrice)}
+            </div>
           </div>
         </div>
-        <div>
-          <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Price Range</div>
-          <div className="font-mono font-medium text-m-text-primary text-sm">
-            {formatPriceNumber(lowerPrice)} — {formatPriceNumber(upperPrice)}
-          </div>
+        <div className="flex items-center gap-1.5 mb-4 text-xs text-m-accent">
+          <svg
+            width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"
+            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+            className={`transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+          >
+            <path d="M3 4.5l3 3 3-3"/>
+          </svg>
+          {expanded ? 'Hide' : 'Show'} bin details
         </div>
-      </div>
+      </button>
 
-      {/* Fees section - prominent */}
-      {(!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
+      {/* ── Expanded: per-bin detail ────────── */}
+      {expanded && (
+        <div className="mb-4 rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+          {/* Table header */}
+          <div className="grid grid-cols-[60px_1fr_1fr_1fr] gap-2 px-3 py-2 border-b border-white/[0.06] text-[10px] text-m-text-tertiary uppercase tracking-wider">
+            <div>Bin</div>
+            <div>Price</div>
+            <div>Shares</div>
+            <div>Distribution</div>
+          </div>
+          {/* Bin rows */}
+          <div className="max-h-64 overflow-y-auto">
+            {binDetails.map((d) => (
+              <div
+                key={d.binId}
+                className={`grid grid-cols-[60px_1fr_1fr_1fr] gap-2 px-3 py-1.5 text-xs items-center ${
+                  d.isActive
+                    ? 'bg-m-accent/10 border-l-2 border-m-accent'
+                    : 'border-l-2 border-transparent'
+                } ${d.shares.isZero() ? 'opacity-40' : ''}`}
+              >
+                <div className="font-mono text-m-text-secondary">
+                  {d.binId}
+                  {d.isActive && (
+                    <span className="ml-1 text-[9px] text-m-accent font-semibold">*</span>
+                  )}
+                </div>
+                <div className="font-mono text-m-text-primary">
+                  {formatPriceNumber(d.price)}
+                </div>
+                <div className="font-mono text-m-text-primary tabular-nums">
+                  {d.shares.isZero() ? '—' : formatBN(d.shares, 0)}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${d.isActive ? 'bg-m-accent' : 'bg-m-accent/50'}`}
+                      style={{ width: `${sharePercent(d.shares)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Fees section - prominent (only for owner) */}
+      {isOwner && (!position.feesOwedX.isZero() || !position.feesOwedY.isZero()) && (
         <div className="rounded-xl bg-m-accent/5 border border-m-accent/15 p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <div className="text-xs text-m-text-secondary uppercase tracking-wider flex items-center gap-1.5">
@@ -82,13 +194,17 @@ export function PositionCard({
               <div className="text-lg font-mono font-semibold tabular-nums text-m-accent">
                 {formatBN(position.feesOwedX)}
               </div>
-              <div className="text-[10px] text-m-text-tertiary uppercase">Token X</div>
+              <div className="text-[10px] text-m-text-tertiary uppercase">
+                {getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')}
+              </div>
             </div>
             <div>
               <div className="text-lg font-mono font-semibold tabular-nums text-m-accent-hot">
                 {formatBN(position.feesOwedY)}
               </div>
-              <div className="text-[10px] text-m-text-tertiary uppercase">Token Y</div>
+              <div className="text-[10px] text-m-text-tertiary uppercase">
+                {getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')}
+              </div>
             </div>
           </div>
           <ClaimFeesButton
@@ -101,21 +217,23 @@ export function PositionCard({
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-2">
-        {(position.feesOwedX.isZero() && position.feesOwedY.isZero()) && (
-          <ClaimFeesButton
-            pool={poolAddress}
-            position={position}
-            mintX={pool.tokenMintX}
-            mintY={pool.tokenMintY}
-            onSuccess={onRefresh}
-          />
-        )}
-        <Button variant="ghost" size="sm" className="text-m-accent-danger hover:text-m-accent-danger" onClick={onRemove}>
-          Remove
-        </Button>
-      </div>
+      {/* Actions (only for owner) */}
+      {isOwner && (
+        <div className="flex gap-2">
+          {(position.feesOwedX.isZero() && position.feesOwedY.isZero()) && (
+            <ClaimFeesButton
+              pool={poolAddress}
+              position={position}
+              mintX={pool.tokenMintX}
+              mintY={pool.tokenMintY}
+              onSuccess={onRefresh}
+            />
+          )}
+          <Button variant="ghost" size="sm" className="text-m-accent-danger hover:text-m-accent-danger" onClick={onRemove}>
+            Remove
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

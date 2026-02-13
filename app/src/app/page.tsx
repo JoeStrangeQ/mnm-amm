@@ -207,7 +207,7 @@ export default function Home() {
             </button>
             <span className="text-m-border">|</span>
             <a
-              href="https://docs.mnm.ag"
+              href="https://mnm-57f4e8a8.mintlify.app/introduction"
               target="_blank"
               rel="noopener noreferrer"
               className="relative hover:text-m-text-secondary transition-colors group"

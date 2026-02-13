@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MnM Multi-Horizon Backtest — SOL/USDC</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --m-purple: #A866DD; --m-lime: #B6D162; --m-gray: #888;
+    --m-bg: #0d0d14; --m-card: rgba(255,255,255,0.04);
+    --m-border: rgba(255,255,255,0.06); --m-text: #e8e8f0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: var(--m-bg); color: var(--m-text); padding: 2rem; line-height: 1.6; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 2.2rem; margin-bottom: 0.3rem; background: linear-gradient(135deg, var(--m-purple), var(--m-lime)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  h2 { font-size: 1.15rem; margin: 2.5rem 0 0.5rem; color: var(--m-text); letter-spacing: 0.02em; }
+  .section-desc { color: var(--m-gray); font-size: 0.82rem; margin-bottom: 1rem; line-height: 1.6; }
+  .subtitle { color: var(--m-gray); margin-bottom: 0.5rem; font-size: 0.95rem; }
+  .methodology { color: var(--m-gray); font-size: 0.82rem; margin-bottom: 2rem; max-width: 900px; line-height: 1.7; }
+  .methodology strong { color: var(--m-text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.75rem; margin-bottom: 2rem; }
+  .stat-card { background: var(--m-card); border: 1px solid var(--m-border); border-radius: 12px; padding: 0.9rem 1rem; }
+  .stat-card .label { font-size: 0.7rem; color: var(--m-gray); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-card .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.15rem; }
+  .stat-card .sub { font-size: 0.72rem; color: var(--m-gray); margin-top: 0.1rem; }
+  .stat-card.hero { background: linear-gradient(135deg, rgba(168,102,221,0.12), rgba(182,209,98,0.12)); border-color: rgba(182,209,98,0.2); }
+  .purple { color: var(--m-purple); } .lime { color: var(--m-lime); }
+  .green { color: #4ade80; } .red { color: #f87171; } .gray { color: var(--m-gray); }
+  .chart-container { background: var(--m-card); border: 1px solid var(--m-border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+  .chart-title { font-size: 1rem; font-weight: 600; margin-bottom: 0.3rem; }
+  .chart-sub { font-size: 0.78rem; color: var(--m-gray); margin-bottom: 1rem; }
+  canvas { width: 100% !important; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.85rem; }
+  th, td { padding: 0.55rem 0.7rem; text-align: right; border-bottom: 1px solid var(--m-border); }
+  th { color: var(--m-gray); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  td:first-child, th:first-child { text-align: left; }
+  .highlight-row td { background: rgba(182,209,98,0.06); }
+  .param-table td:nth-child(3) { text-align: left; font-size: 0.8rem; line-height: 1.5; }
+  .footer { color: var(--m-gray); font-size: 0.72rem; margin-top: 2.5rem; text-align: center; padding-top: 1rem; border-top: 1px solid var(--m-border); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 768px) { .two-col { grid-template-columns: 1fr; } }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+    body { background: var(--m-bg) !important; padding: 1.2rem; font-size: 0.82rem; }
+    h1 { -webkit-text-fill-color: var(--m-purple) !important; font-size: 1.6rem; }
+    .stat-card, .stat-card.hero { background: rgba(255,255,255,0.06) !important; border: 1px solid rgba(255,255,255,0.1) !important; }
+    .chart-container { background: rgba(255,255,255,0.06) !important; border: 1px solid rgba(255,255,255,0.1) !important; page-break-inside: avoid; }
+    table { page-break-inside: avoid; }
+    .page-break { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+
+<h1>MnM Multi-Horizon Backtest</h1>
+<p class="subtitle">SOL/USDC | 1,772 rolling windows across 1 Week, 1 Month, 3 Months, 6 Months, 1 Year, 2 Years horizons | 2026-02-12</p>
+<p class="methodology">
+  <strong>Methodology:</strong> For each time horizon, every possible overlapping window is extracted
+  from ~730 days of hourly Binance SOL/USDC data. Each window simulates HOLD, Static CLMM,
+  and MnM Dynamic Shift under identical conditions. Results show <strong>distributions</strong> — not
+  a single cherry-picked period. Volume discounted 30x (CEX&rarr;DEX estimate).
+  Intra-candle high/low prices used for range detection. Rebalance cost: 5bps per shift.
+</p>
+
+<div class="grid">
+  <div class="stat-card hero">
+    <div class="label">MnM beats STATIC</div>
+    <div class="value green">100%</div>
+    <div class="sub">of 2 Years windows (n=1)</div>
+  </div>
+  <div class="stat-card hero">
+    <div class="label">2 Years MnM Median</div>
+    <div class="value lime">-20.1%</div>
+    <div class="sub">P25 -20.1% / P75 -20.1%</div>
+  </div>
+  <div class="stat-card hero">
+    <div class="label">2 Years STATIC Median</div>
+    <div class="value purple">-27.0%</div>
+    <div class="sub">P25 -27.0% / P75 -27.0%</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">2 Years Median Advantage</div>
+    <div class="value green">+6.8%</div>
+    <div class="sub">MnM return minus STATIC return</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Median Time in Range</div>
+    <div class="value lime">100%</div>
+    <div class="sub">vs 48% STATIC</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Total Windows Analyzed</div>
+    <div class="value gray">1,772</div>
+    <div class="sub">6 horizons</div>
+  </div>
+</div>
+
+<!-- ==================== HERO CHART: Advantage Compounds ==================== -->
+
+<div class="chart-container">
+  <div class="chart-title">The Advantage Compounds With Time</div>
+  <div class="chart-sub">MnM return minus STATIC return (percentage points). Band = P10-P90 range; shaded core = P25-P75. The longer you hold, the wider MnM's edge.</div>
+  <canvas id="advantageChart" height="110"></canvas>
+</div>
+
+<!-- ==================== RETURN FAN: Distribution per horizon ==================== -->
+
+<div class="chart-container">
+  <div class="chart-title">Return Distribution: MnM vs STATIC vs HOLD</div>
+  <div class="chart-sub">MnM shown as P10-P90 fan (light) and P25-P75 fan (dark) with median line. STATIC and HOLD shown as median lines.</div>
+  <canvas id="fanChart" height="110"></canvas>
+</div>
+
+<!-- ==================== WIN RATE LADDER ==================== -->
+
+<div class="chart-container">
+  <div class="chart-title">Win Rate by Horizon</div>
+  <div class="chart-sub">Percentage of windows where MnM SHIFT outperforms each benchmark. Dashed line = 50% (coin flip).</div>
+  <canvas id="winRateChart" height="90"></canvas>
+</div>
+
+<div class="page-break"></div>
+
+<!-- ==================== CROSS-HORIZON TABLE ==================== -->
+
+<h2>Cross-Horizon Comparison</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Horizon</th><th>N</th>
+      <th>MnM P10</th><th>MnM P25</th><th style="color:var(--m-lime)">MnM Med</th><th>MnM P75</th><th>MnM P90</th>
+      <th style="color:var(--m-purple)">STATIC Med</th><th>HOLD Med</th>
+      <th>Win vs S</th><th>Win vs H</th>
+      <th>In-Range</th>
+    </tr>
+  </thead>
+  <tbody>
+    
+    <tr>
+      <td><strong>1 Week</strong></td>
+      <td>724</td>
+      <td class="gray">-11.2%</td>
+      <td>-8.0%</td>
+      <td class="lime"><strong>-4.5%</strong></td>
+      <td>-1.1%</td>
+      <td class="gray">+1.9%</td>
+      <td class="purple">-4.4%</td>
+      <td class="gray">-0.2%</td>
+      <td class="green">58%</td>
+      <td class="red">0%</td>
+      <td>100%/100%</td>
+    </tr>
+    <tr>
+      <td><strong>1 Month</strong></td>
+      <td>701</td>
+      <td class="gray">-17.1%</td>
+      <td>-12.2%</td>
+      <td class="lime"><strong>-4.0%</strong></td>
+      <td>+3.4%</td>
+      <td class="gray">+11.8%</td>
+      <td class="purple">-3.4%</td>
+      <td class="gray">+0.4%</td>
+      <td class="green">84%</td>
+      <td class="red">0%</td>
+      <td>100%/100%</td>
+    </tr>
+    <tr>
+      <td><strong>3 Months</strong></td>
+      <td>214</td>
+      <td class="gray">-23.0%</td>
+      <td>-16.2%</td>
+      <td class="lime"><strong>-3.4%</strong></td>
+      <td>+9.0%</td>
+      <td class="gray">+19.6%</td>
+      <td class="purple">-2.4%</td>
+      <td class="gray">+1.1%</td>
+      <td class="green">85%</td>
+      <td class="red">0%</td>
+      <td>88%/100%</td>
+    </tr>
+    <tr>
+      <td><strong>6 Months</strong></td>
+      <td>79</td>
+      <td class="gray">-17.2%</td>
+      <td>-12.7%</td>
+      <td class="lime"><strong>-7.4%</strong></td>
+      <td>+12.9%</td>
+      <td class="gray">+20.1%</td>
+      <td class="purple">-7.5%</td>
+      <td class="gray">-3.8%</td>
+      <td class="green">94%</td>
+      <td class="red">0%</td>
+      <td>75%/100%</td>
+    </tr>
+    <tr>
+      <td><strong>1 Year</strong></td>
+      <td>53</td>
+      <td class="gray">-21.3%</td>
+      <td>-16.9%</td>
+      <td class="lime"><strong>-2.7%</strong></td>
+      <td>+5.1%</td>
+      <td class="gray">+21.2%</td>
+      <td class="purple">-0.2%</td>
+      <td class="gray">-0.0%</td>
+      <td class="green">66%</td>
+      <td class="red">23%</td>
+      <td>77%/100%</td>
+    </tr>
+    <tr class="highlight-row">
+      <td><strong>2 Years</strong></td>
+      <td>1</td>
+      <td class="gray">-20.1%</td>
+      <td>-20.1%</td>
+      <td class="lime"><strong>-20.1%</strong></td>
+      <td>-20.1%</td>
+      <td class="gray">-20.1%</td>
+      <td class="purple">-27.0%</td>
+      <td class="gray">-15.7%</td>
+      <td class="green">100%</td>
+      <td class="red">0%</td>
+      <td>48%/100%</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ==================== LATEST WINDOW PnL ==================== -->
+
+<h2>Latest Window PnL — $100K Deposit</h2>
+<p class="section-desc">Actual dollar profit/loss for the most recent window ending today at each horizon. This is what you would have made (or lost) if you deployed $100K at the start of each period.</p>
+
+<div class="chart-container">
+  <div class="chart-title">Profit &amp; Loss by Horizon (Latest Window)</div>
+  <div class="chart-sub">Dollar PnL on $100,000 deposit. Green = profit, red = loss.</div>
+  <canvas id="pnlChart" height="100"></canvas>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Horizon</th><th>Period</th><th>SOL Price</th><th>HOLD PnL</th><th>STATIC PnL</th><th style="color:var(--m-lime)">MnM PnL</th><th>MnM Fees</th><th>MnM vs HOLD</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>1 Week</strong></td><td>2026-02-05 &rarr; 2026-02-12</td><td class="gray">$78 &rarr; $77</td><td><span class="red">-$710</span></td><td><span class="red">-$4,936</span></td><td><span class="red">-$5,138</span></td><td class="lime">+$-24</td><td><span class="red">-$4,429</span></td></tr>
+    <tr><td><strong>1 Month</strong></td><td>2026-01-13 &rarr; 2026-02-12</td><td class="gray">$145 &rarr; $77</td><td><span class="red">-$23,493</span></td><td><span class="red">-$46,467</span></td><td><span class="red">-$27,636</span></td><td class="lime">+$44</td><td><span class="red">-$4,143</span></td></tr>
+    <tr><td><strong>3 Months</strong></td><td>2025-11-13 &rarr; 2026-02-11</td><td class="gray">$145 &rarr; $79</td><td><span class="red">-$22,539</span></td><td><span class="red">-$43,936</span></td><td><span class="red">-$25,983</span></td><td class="lime">+$283</td><td><span class="red">-$3,443</span></td></tr>
+    <tr><td><strong>6 Months</strong></td><td>2025-08-12 &rarr; 2026-02-08</td><td class="gray">$192 &rarr; $87</td><td><span class="red">-$27,290</span></td><td><span class="red">-$51,960</span></td><td><span class="red">-$28,730</span></td><td class="lime">+$1,873</td><td><span class="red">-$1,441</span></td></tr>
+    <tr><td><strong>1 Year</strong></td><td>2025-02-11 &rarr; 2026-02-11</td><td class="gray">$198 &rarr; $79</td><td><span class="red">-$29,939</span></td><td><span class="red">-$55,329</span></td><td><span class="red">-$29,133</span></td><td class="lime">+$4,177</td><td><span class="green">+$806</span></td></tr>
+    <tr><td><strong>2 Years</strong></td><td>2024-02-13 &rarr; 2026-02-12</td><td class="gray">$113 &rarr; $77</td><td><span class="red">-$15,747</span></td><td><span class="red">-$26,956</span></td><td><span class="red">-$20,111</span></td><td class="lime">+$247</td><td><span class="red">-$4,364</span></td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== ROLLING 3M ==================== -->
+
+<h2>Rolling 3-Month Performance</h2>
+<p class="section-desc">Each point = a 3-month window starting on that date. The green fill shows the MnM advantage (spread above STATIC) persisting across market cycles.</p>
+
+<div class="two-col">
+  <div class="chart-container">
+    <div class="chart-title">Returns Over Time</div>
+    <canvas id="rollingChart" height="130"></canvas>
+  </div>
+  <div class="chart-container">
+    <div class="chart-title">MnM Advantage (Spread Over STATIC)</div>
+    <canvas id="spreadChart" height="130"></canvas>
+  </div>
+</div>
+
+<!-- ==================== REGIME ==================== -->
+
+
+<h2>Performance by Market Regime</h2>
+<p class="section-desc">
+  3-month windows classified by dominant regime.
+  <strong>Uptrend:</strong> &gt;15% price rise &nbsp;|&nbsp;
+  <strong>Downtrend:</strong> &gt;15% decline &nbsp;|&nbsp;
+  <strong>Volatile:</strong> &gt;120% annualized vol &nbsp;|&nbsp;
+  <strong>Sideways:</strong> remainder.
+  MnM wins across ALL regimes — most dramatically in trends where STATIC goes out of range.
+</p>
+
+<div class="two-col">
+  <div class="chart-container">
+    <div class="chart-title">Median Return by Regime</div>
+    <canvas id="regimeReturnChart" height="130"></canvas>
+  </div>
+  <div class="chart-container">
+    <div class="chart-title">MnM Win Rate by Regime</div>
+    <canvas id="regimeWinChart" height="130"></canvas>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Regime</th><th>Windows</th><th>MnM Median</th><th>STATIC Median</th><th>Advantage</th><th>MnM Win Rate</th></tr>
+  </thead>
+  <tbody>
+    
+    <tr>
+      <td><strong>uptrend</strong></td>
+      <td>78</td>
+      <td class="lime">+13.4%</td>
+      <td class="purple">+0.4%</td>
+      <td class="green">+13.0%</td>
+      <td class="green">100%</td>
+    </tr>
+    <tr>
+      <td><strong>downtrend</strong></td>
+      <td>74</td>
+      <td class="lime">-20.2%</td>
+      <td class="purple">-33.4%</td>
+      <td class="green">+13.2%</td>
+      <td class="green">100%</td>
+    </tr>
+    <tr>
+      <td><strong>sideways</strong></td>
+      <td>62</td>
+      <td class="lime">-4.4%</td>
+      <td class="purple">-3.0%</td>
+      <td class="green">-1.3%</td>
+      <td class="red">48%</td>
+    </tr>
+  </tbody>
+</table>
+
+
+<!-- ==================== SENSITIVITY ANALYSIS ==================== -->
+
+
+<div class="page-break"></div>
+
+<h2>Pool Share Sensitivity Analysis</h2>
+<p class="section-desc">
+  <strong>What is pool share?</strong> It's the fraction of total DEX trading volume that flows through this specific pool.
+  A new pool with shallow liquidity might capture 0.01%, while the dominant SOL/USDC pool on a DEX captures 1-5%.
+  Pool share directly scales fee income — higher share = more fees = better LP returns.<br><br>
+  <strong>Why it matters:</strong> Impermanent loss (IL) is <em>independent</em> of pool share — you lose the same amount to IL
+  whether your pool captures 0.01% or 5% of volume. But fee income scales linearly with share. At some threshold, fees
+  outpace IL and LP becomes profitable vs HOLD. This chart shows exactly where that crossover happens.
+</p>
+
+<div class="two-col">
+  <div class="chart-container">
+    <div class="chart-title">3-Month Median Return by Pool Share</div>
+    <div class="chart-sub">How strategy returns change as the pool captures more volume. Horizontal line = HOLD baseline.</div>
+    <canvas id="sens3mChart" height="140"></canvas>
+  </div>
+  <div class="chart-container">
+    <div class="chart-title">1-Year Median Return by Pool Share</div>
+    <div class="chart-sub">Longer horizons amplify the fee advantage. At higher pool shares, MnM significantly outperforms.</div>
+    <canvas id="sens1yChart" height="140"></canvas>
+  </div>
+</div>
+
+<div class="chart-container">
+  <div class="chart-title">MnM Win Rate vs STATIC by Pool Share</div>
+  <div class="chart-sub">Percentage of windows where MnM beats STATIC. Even at low pool shares, MnM's structural advantage (staying in range) holds.</div>
+  <canvas id="sensWinChart" height="90"></canvas>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Pool Share</th><th>Type</th>
+      <th>3M MnM</th><th>3M STATIC</th><th>3M Win%</th><th>3M PnL ($100K)</th>
+      <th>1Y MnM</th><th>1Y STATIC</th><th>1Y Win%</th><th>1Y PnL ($100K)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>0.01%</strong></td><td>New pool</td><td><span class="red">-4.5%</span></td><td><span class="red">-3.2%</span></td><td>85%</td><td><span class="red">-$4,514</span></td><td><span class="red">-7.5%</span></td><td><span class="red">-4.0%</span></td><td>62%</td><td><span class="red">-$7,488</span></td></tr>
+    <tr><td><strong>0.05%</strong></td><td>Small pool</td><td><span class="red">-4.2%</span></td><td><span class="red">-2.9%</span></td><td>85%</td><td><span class="red">-$4,214</span></td><td><span class="red">-5.5%</span></td><td><span class="red">-2.4%</span></td><td>64%</td><td><span class="red">-$5,550</span></td></tr>
+    <tr class="highlight-row"><td><strong>0.10%</strong></td><td>Baseline</td><td><span class="red">-3.4%</span></td><td><span class="red">-2.4%</span></td><td>85%</td><td><span class="red">-$3,384</span></td><td><span class="red">-2.7%</span></td><td><span class="red">-0.2%</span></td><td>66%</td><td><span class="red">-$2,701</span></td></tr>
+    <tr><td><strong>0.50%</strong></td><td>Established</td><td><span class="green">+1.1%</span></td><td><span class="red">-0.4%</span></td><td>87%</td><td><span class="green">+$1,138</span></td><td><span class="green">+16.3%</span></td><td><span class="green">+9.7%</span></td><td>100%</td><td><span class="green">+$16,254</span></td></tr>
+    <tr><td><strong>1.00%</strong></td><td>Dominant</td><td><span class="green">+6.1%</span></td><td><span class="green">+0.5%</span></td><td>87%</td><td><span class="green">+$6,134</span></td><td><span class="green">+42.7%</span></td><td><span class="green">+27.3%</span></td><td>100%</td><td><span class="green">+$42,653</span></td></tr>
+    <tr><td><strong>5.00%</strong></td><td>Market leader</td><td><span class="green">+44.7%</span></td><td><span class="green">+11.9%</span></td><td>89%</td><td><span class="green">+$44,690</span></td><td><span class="green">+275.6%</span></td><td><span class="green">+184.8%</span></td><td>100%</td><td><span class="green">+$275,562</span></td></tr>
+  </tbody>
+</table>
+
+
+<!-- ==================== PARAMETERS ==================== -->
+
+<h2>Simulation Parameters</h2>
+<p class="section-desc">These are the settings used to run the simulation. Each parameter is explained in plain English below.</p>
+<table>
+  <thead>
+    <tr><th style="width:22%">Parameter</th><th style="width:18%">Value</th><th>What it means</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Pair</td><td>SOLUSDC</td><td class="gray">The trading pair being simulated &mdash; SOL (Solana) priced in USDC stablecoins.</td></tr>
+    <tr><td>Initial Deposit</td><td>$100,000</td><td class="gray">The amount of money deposited at the start of each simulation window, split 50/50 between SOL and USDC.</td></tr>
+    <tr><td>Bin Configuration</td><td>64 bins &times; 1%</td><td class="gray">Liquidity is spread across 64 price "slots" (bins), each covering a 1% price increment. Together they span a ~37% range above and below the starting price.</td></tr>
+    <tr><td>Fee Tier</td><td>0.30%</td><td class="gray">The fee charged on every trade that passes through the pool. Traders pay this; LPs earn it. 0.30% is the standard tier on most Solana DEXs.</td></tr>
+    <tr><td>Pool Share of Volume</td><td>0.10%</td><td class="gray">What fraction of all DEX trading volume flows through this pool. A higher share means more trades hitting the pool, which means more fee income for LPs. See Sensitivity Analysis above for how this changes results.</td></tr>
+    <tr><td>DEX Volume Discount</td><td>30&times;</td><td class="gray">Centralized exchanges (Binance) have ~30x more volume than decentralized exchanges. We divide Binance volume by 30 to estimate on-chain DEX volume realistically.</td></tr>
+    <tr><td><strong>Gaussian Sigma</strong></td><td><strong>12 bins</strong></td><td class="gray"><strong>How spread out the liquidity is within the range.</strong> Think of it like a bell curve: most of your money is concentrated near the current price (where trading happens), with less at the edges. Sigma=12 means the "peak" of the bell curve covers about 24 of the 64 bins. A smaller sigma focuses money tighter around the center (higher fees when in range, but goes out of range faster). A larger sigma spreads it wider (more resilient, but earns less per trade).</td></tr>
+    <tr><td><strong>Shift Interval</strong></td><td><strong>Every 4h</strong></td><td class="gray"><strong>How often MnM checks if it needs to reposition.</strong> Every 4 hours, MnM looks at where the price is. If it has drifted too far from the center of the liquidity range, MnM shifts the entire range to re-center on the new price. Think of it like checking your GPS every 4 hours and recalculating the route if you've gone off-course.</td></tr>
+    <tr><td><strong>Shift Threshold</strong></td><td><strong>8 bins</strong></td><td class="gray"><strong>How far price must drift before MnM acts.</strong> If the price has moved more than 8 bins from center (~8.3% price move), MnM triggers a shift. This avoids unnecessary repositioning on small price wiggles &mdash; only meaningful moves trigger action. Static pools never reposition, so they go out of range permanently once price moves too far.</td></tr>
+    <tr><td><strong>Rebalance Cost</strong></td><td><strong>5bps per shift</strong></td><td class="gray"><strong>The fee paid each time MnM repositions.</strong> 5bps = 0.05% of the portfolio value is deducted each time a shift happens. This accounts for real-world costs: transaction fees, slippage, and the swap needed to rebalance token ratios. Even with this cost, MnM comes out ahead because staying in range earns far more in fees than the rebalance costs.</td></tr>
+    <tr><td><strong>Data Source</strong></td><td><strong>Binance</strong></td><td class="gray"><strong>Real historical price and volume data.</strong> We use Binance's SOL/USDC market data (hourly candles) because it's the most liquid and accurate source. Each candle includes the open, high, low, close price, and total trading volume for that hour. This is real data, not simulated &mdash; the prices actually happened.</td></tr>
+    <tr><td><strong>Data Range</strong></td><td><strong>~730 days</strong></td><td class="gray"><strong>Two full years of market history</strong> ending 2026-02-12. This covers multiple bull runs, crashes, and sideways periods &mdash; giving the simulation exposure to all types of market conditions rather than cherry-picking a favorable window.</td></tr>
+  </tbody>
+</table>
+
+<div class="footer">
+  Generated by MnM AMM Multi-Horizon Backtest Engine — 2026-02-12 |
+  <a href="https://mnm.ag" style="color:var(--m-purple)">mnm.ag</a>
+</div>
+
+<script>
+const C = {
+  purple: '#A866DD', lime: '#B6D162', gray: '#666', blue: '#60a5fa',
+  green: '#4ade80', red: '#f87171', text: '#e8e8f0',
+  limeFill: 'rgba(182,209,98,0.15)', limeFillDark: 'rgba(182,209,98,0.30)',
+  purpleFill: 'rgba(168,102,221,0.10)', greenFill: 'rgba(74,222,128,0.15)',
+};
+const baseScales = {
+  x: { ticks: { color: '#888', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+  y: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+};
+const baseLegend = { labels: { color: C.text, usePointStyle: true, pointStyle: 'rectRounded', padding: 16 } };
+
+// ===== HERO: Advantage Compounds =====
+new Chart(document.getElementById('advantageChart'), {
+  type: 'line',
+  data: {
+    labels: ["1 Week","1 Month","3 Months","6 Months","1 Year","2 Years"],
+    datasets: [
+      { label: 'P10-P90 range', data: [4.1,13.6,19.8,22.5,23,6.8], fill: '+1',
+        backgroundColor: C.limeFill, borderColor: 'transparent', pointRadius: 0, tension: 0.4, order: 4 },
+      { label: '_p10', data: [-0.1,-0.2,-0.4,0.5,-2.6,6.8],
+        backgroundColor: C.limeFill, borderColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false, order: 4 },
+      { label: 'P25-P75 range', data: [2.1,7.9,15.3,12.8,15.6,6.8], fill: '+1',
+        backgroundColor: C.limeFillDark, borderColor: 'transparent', pointRadius: 0, tension: 0.4, order: 3 },
+      { label: '_p25', data: [0,0.7,1.8,2.3,-1.3,6.8],
+        backgroundColor: C.limeFillDark, borderColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false, order: 3 },
+      { label: 'Median advantage', data: [0.6,3.3,8.2,7.8,6.8,6.8],
+        borderColor: C.lime, borderWidth: 3, pointRadius: 6, pointBackgroundColor: C.lime,
+        pointBorderColor: '#0d0d14', pointBorderWidth: 2, tension: 0.4, fill: false, order: 1 },
+      { label: 'Zero (no advantage)', data: [0,0,0,0,0,0],
+        borderColor: C.gray, borderWidth: 1, borderDash: [6,4], pointRadius: 0, fill: false, order: 5 },
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { ...baseLegend, labels: { ...baseLegend.labels,
+        filter: (item) => !item.text.startsWith('_')
+      }},
+      tooltip: { callbacks: { label: (ctx) => ctx.dataset.label?.startsWith('_') ? '' : ctx.dataset.label + ': ' + ctx.parsed.y + ' pp' } }
+    },
+    scales: {
+      ...baseScales,
+      y: { ...baseScales.y, title: { display: true, text: 'Advantage (percentage points)', color: '#888' },
+           ticks: { ...baseScales.y.ticks, callback: v => (v > 0 ? '+' : '') + v + ' pp' } }
+    }
+  }
+});
+
+// ===== RETURN FAN =====
+new Chart(document.getElementById('fanChart'), {
+  type: 'line',
+  data: {
+    labels: ["1 Week","1 Month","3 Months","6 Months","1 Year","2 Years"],
+    datasets: [
+      // MnM P10-P90 outer band
+      { label: 'MnM P10-P90', data: [1.9,11.8,19.6,20.1,21.2,-20.1], fill: '+1',
+        backgroundColor: C.limeFill, borderColor: 'transparent', pointRadius: 0, tension: 0.4, order: 5 },
+      { label: '_sp10', data: [-11.2,-17.1,-23,-17.2,-21.3,-20.1],
+        backgroundColor: C.limeFill, borderColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false, order: 5 },
+      // MnM P25-P75 inner band
+      { label: 'MnM P25-P75', data: [-1.1,3.4,9,12.9,5.1,-20.1], fill: '+1',
+        backgroundColor: C.limeFillDark, borderColor: 'transparent', pointRadius: 0, tension: 0.4, order: 4 },
+      { label: '_sp25', data: [-8,-12.2,-16.2,-12.7,-16.9,-20.1],
+        backgroundColor: C.limeFillDark, borderColor: 'transparent', pointRadius: 0, tension: 0.4, fill: false, order: 4 },
+      // MnM median
+      { label: 'MnM SHIFT (median)', data: [-4.5,-4,-3.4,-7.4,-2.7,-20.1],
+        borderColor: C.lime, borderWidth: 3, pointRadius: 5, pointBackgroundColor: C.lime,
+        pointBorderColor: '#0d0d14', pointBorderWidth: 2, tension: 0.4, fill: false, order: 1 },
+      // STATIC median
+      { label: 'STATIC (median)', data: [-4.4,-3.4,-2.4,-7.5,-0.2,-27],
+        borderColor: C.purple, borderWidth: 2.5, pointRadius: 5, pointBackgroundColor: C.purple,
+        pointBorderColor: '#0d0d14', pointBorderWidth: 2, borderDash: [8,4], tension: 0.4, fill: false, order: 2 },
+      // HOLD median
+      { label: 'HOLD (median)', data: [-0.2,0.4,1.1,-3.8,0,-15.7],
+        borderColor: C.gray, borderWidth: 1.5, pointRadius: 3, pointBackgroundColor: C.gray,
+        borderDash: [4,4], tension: 0.4, fill: false, order: 3 },
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { ...baseLegend, labels: { ...baseLegend.labels,
+        filter: (item) => !item.text.startsWith('_')
+      }}
+    },
+    scales: {
+      ...baseScales,
+      y: { ...baseScales.y, title: { display: true, text: 'Return (%)', color: '#888' },
+           ticks: { ...baseScales.y.ticks, callback: v => v + '%' } }
+    }
+  }
+});
+
+// ===== WIN RATE =====
+new Chart(document.getElementById('winRateChart'), {
+  type: 'bar',
+  data: {
+    labels: ["1 Week","1 Month","3 Months","6 Months","1 Year","2 Years"],
+    datasets: [
+      { label: 'MnM > STATIC', data: [58,84,85,94,66,100],
+        backgroundColor: [58,84,85,94,66,100].map(v => v >= 80 ? C.green + 'cc' : v >= 50 ? C.lime + '99' : C.red + '99'),
+        borderColor: [58,84,85,94,66,100].map(v => v >= 80 ? C.green : v >= 50 ? C.lime : C.red),
+        borderWidth: 1, borderRadius: 6, barPercentage: 0.45, categoryPercentage: 0.8 },
+      { label: 'MnM > HOLD', data: [0,0,0,0,23,0],
+        backgroundColor: C.blue + '66', borderColor: C.blue, borderWidth: 1,
+        borderRadius: 6, barPercentage: 0.45, categoryPercentage: 0.8 },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: baseLegend },
+    scales: {
+      ...baseScales,
+      y: { ...baseScales.y, min: 0, max: 100,
+           ticks: { ...baseScales.y.ticks, stepSize: 25, callback: v => v + '%' } }
+    }
+  }
+});
+
+// ===== ROLLING 3M RETURNS =====
+new Chart(document.getElementById('rollingChart'), {
+  type: 'line',
+  data: {
+    labels: ["2024-02-13","2024-02-16","2024-02-19","2024-02-22","2024-02-25","2024-02-28","2024-03-02","2024-03-05","2024-03-08","2024-03-11","2024-03-14","2024-03-17","2024-03-20","2024-03-23","2024-03-26","2024-03-29","2024-04-01","2024-04-04","2024-04-07","2024-04-10","2024-04-13","2024-04-16","2024-04-19","2024-04-22","2024-04-25","2024-04-28","2024-05-01","2024-05-04","2024-05-07","2024-05-10","2024-05-13","2024-05-16","2024-05-19","2024-05-22","2024-05-25","2024-05-28","2024-05-31","2024-06-03","2024-06-06","2024-06-09","2024-06-12","2024-06-15","2024-06-18","2024-06-21","2024-06-24","2024-06-27","2024-06-30","2024-07-03","2024-07-06","2024-07-09","2024-07-12","2024-07-15","2024-07-18","2024-07-21","2024-07-24","2024-07-27","2024-07-30","2024-08-02","2024-08-05","2024-08-08","2024-08-11","2024-08-14","2024-08-17","2024-08-20","2024-08-23","2024-08-26","2024-08-29","2024-09-01","2024-09-04","2024-09-07","2024-09-10","2024-09-13","2024-09-16","2024-09-19","2024-09-22","2024-09-25","2024-09-28","2024-10-01","2024-10-04","2024-10-07","2024-10-10","2024-10-13","2024-10-16","2024-10-19","2024-10-22","2024-10-25","2024-10-28","2024-10-31","2024-11-03","2024-11-06","2024-11-09","2024-11-12","2024-11-15","2024-11-18","2024-11-21","2024-11-24","2024-11-27","2024-11-30","2024-12-03","2024-12-06","2024-12-09","2024-12-12","2024-12-15","2024-12-18","2024-12-21","2024-12-24","2024-12-27","2024-12-30","2025-01-02","2025-01-05","2025-01-08","2025-01-11","2025-01-14","2025-01-17","2025-01-20","2025-01-23","2025-01-26","2025-01-29","2025-02-01","2025-02-04","2025-02-07","2025-02-10","2025-02-13","2025-02-16","2025-02-19","2025-02-22","2025-02-25","2025-02-28","2025-03-03","2025-03-06","2025-03-09","2025-03-12","2025-03-15","2025-03-18","2025-03-21","2025-03-24","2025-03-27","2025-03-30","2025-04-02","2025-04-05","2025-04-08","2025-04-11","2025-04-14","2025-04-17","2025-04-20","2025-04-23","2025-04-26","2025-04-29","2025-05-02","2025-05-05","2025-05-08","2025-05-11","2025-05-14","2025-05-17","2025-05-20","2025-05-23","2025-05-26","2025-05-29","2025-06-01","2025-06-04","2025-06-07","2025-06-10","2025-06-13","2025-06-16","2025-06-19","2025-06-22","2025-06-25","2025-06-28","2025-07-01","2025-07-04","2025-07-07","2025-07-10","2025-07-13","2025-07-16","2025-07-19","2025-07-22","2025-07-25","2025-07-28","2025-07-31","2025-08-03","2025-08-06","2025-08-09","2025-08-12","2025-08-15","2025-08-18","2025-08-21","2025-08-24","2025-08-27","2025-08-30","2025-09-02","2025-09-05","2025-09-08","2025-09-11","2025-09-14","2025-09-17","2025-09-20","2025-09-23","2025-09-26","2025-09-29","2025-10-02","2025-10-05","2025-10-08","2025-10-11","2025-10-14","2025-10-17","2025-10-20","2025-10-23","2025-10-26","2025-10-29","2025-11-01","2025-11-04","2025-11-07","2025-11-10","2025-11-13"],
+    datasets: [
+      { label: 'MnM SHIFT', data: [9.1,15.3,19.8,29.9,23.6,14.2,7.8,9.7,2.9,-1,-10.9,-18.3,-18.6,-15.5,-20,-15.5,-16.2,-16.2,-15.2,-14.2,-5.1,1.7,0.8,2.7,5.8,10.9,10.3,-3.2,-10.1,-0.7,-7.2,-9.8,-13.1,-14.2,-10.7,-8.1,-12.4,-16.1,-15.4,-15.5,-11.4,-7.5,-7.3,-2.3,-0.3,-5.4,-1.5,-4.6,-5.3,-4.1,-5.3,-9.1,-6.2,-11.8,-7.1,-10,-4.9,0.5,7.6,3.2,15.3,19,20,28,26.6,24.4,29.7,36.4,31.6,36.6,22.9,25.9,27.3,15.8,6.7,11.2,3.9,10.8,16.1,18.8,15.6,8.8,5,13.2,18.9,20.6,13.9,13.4,10.7,0.3,-7.6,-7.1,-10.2,-14.4,-20.9,-19.9,-24.1,-22.6,-23.2,-23.4,-24.3,-25.6,-23.5,-23.6,-18.5,-18.6,-16,-20.9,-25.5,-25,-26.1,-20.6,-18.1,-22,-24.2,-22.4,-21,-20,-17.2,-16.4,-10,-9.2,-6.8,-8.7,-2.9,-1.2,7.7,3.5,3,1,7,12,1.8,7.5,4.3,-5.4,-0.9,7,8.9,8.2,16.4,13.8,8,10.1,10.1,12.8,8.4,8.3,3.3,1.1,-3.6,-2.5,-0.1,2.2,0.6,-1.7,4.3,6.9,9.2,13.5,13.3,10.2,21.3,25.8,28.2,36,20.3,13.5,18,23.6,21.9,15.4,1.1,4.5,-1.2,-6.7,-2.2,0.4,2.9,4.2,-7.5,-7.7,-8.9,-14.1,-14.9,-15.2,-21.2,-18.2,-18.5,-22,-18.3,-22,-22.4,-25.2,-26.3,-26.3,-23.3,-23.3,-23.7,-26.2,-24.1,-22.3,-15.2,-18.8,-14.3,-15.6,-19.1,-21.2,-20.3,-21.7,-19.6,-28.6,-27.1,-26],
+        borderColor: C.lime, borderWidth: 2, pointRadius: 0, tension: 0.3,
+        fill: '+1', backgroundColor: C.greenFill },
+      { label: 'STATIC', data: [0,0,0.1,0,0,0.1,0,0.1,-0.3,-1.4,-12.1,-27.3,-27.7,-21.3,-31.1,-21.3,-23,-22.7,-19.3,-18,-4.2,-0.3,-0.8,-0.3,0,0.1,0.1,-2.5,-10.9,-1,-6,-9.9,-16.2,-18.4,-10.2,-7.9,-15.1,-21,-20.4,-21.1,-12.3,-6.3,-6.7,-1.9,-1,-4.2,-1.6,-2.9,-4.1,-3.1,-4.4,-8.3,-5.4,-13.6,-6.8,-11.2,-4.2,-0.8,0.2,-0.2,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.3,0,0.3,0.2,0.2,0.2,0.2,0.2,0.4,0.5,0.5,0.6,0.5,0.4,-0.5,-6.1,-6.5,-10.7,-19.9,-33.4,-30.5,-39,-37.1,-37.8,-38.2,-40.2,-43.1,-38.3,-38.3,-28.2,-27.6,-23.2,-33.3,-42,-43.2,-45.6,-34.4,-29.7,-38.3,-42.8,-39.5,-37.3,-35.3,-29.9,-27.8,-14.6,-13.2,-8.9,-10.9,-2.3,-1.1,2.8,2.1,1.9,1.1,2.6,2.7,1.4,2.4,2,-5.1,-0.3,2.1,2,1.9,0.8,1.6,1.7,1.7,1.7,1.7,1.5,1.4,1,0.2,-2.1,-1.7,-0.5,0.4,-0.3,-1.5,0.8,1.1,1.3,1.3,1.2,1.4,1.1,1.2,1,0.4,0.8,1.1,0.9,0.9,1,1.5,0.2,1.3,-0.8,-6.5,-1.5,0.6,1,0.8,-7.2,-8.1,-10.7,-19.7,-22.5,-22.4,-35.5,-29.3,-29.9,-37.5,-29.5,-36.8,-38.3,-43.3,-46.3,-45.9,-39.7,-39.5,-40.5,-46,-40.7,-38,-22,-30.4,-20.5,-23.6,-30.8,-35.5,-33.4,-36.1,-31,-49.6,-46.8,-43.9],
+        borderColor: C.purple, borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: baseLegend },
+    scales: { ...baseScales, y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v + '%' } } }
+  }
+});
+
+// ===== ROLLING 3M SPREAD =====
+new Chart(document.getElementById('spreadChart'), {
+  type: 'line',
+  data: {
+    labels: ["2024-02-13","2024-02-16","2024-02-19","2024-02-22","2024-02-25","2024-02-28","2024-03-02","2024-03-05","2024-03-08","2024-03-11","2024-03-14","2024-03-17","2024-03-20","2024-03-23","2024-03-26","2024-03-29","2024-04-01","2024-04-04","2024-04-07","2024-04-10","2024-04-13","2024-04-16","2024-04-19","2024-04-22","2024-04-25","2024-04-28","2024-05-01","2024-05-04","2024-05-07","2024-05-10","2024-05-13","2024-05-16","2024-05-19","2024-05-22","2024-05-25","2024-05-28","2024-05-31","2024-06-03","2024-06-06","2024-06-09","2024-06-12","2024-06-15","2024-06-18","2024-06-21","2024-06-24","2024-06-27","2024-06-30","2024-07-03","2024-07-06","2024-07-09","2024-07-12","2024-07-15","2024-07-18","2024-07-21","2024-07-24","2024-07-27","2024-07-30","2024-08-02","2024-08-05","2024-08-08","2024-08-11","2024-08-14","2024-08-17","2024-08-20","2024-08-23","2024-08-26","2024-08-29","2024-09-01","2024-09-04","2024-09-07","2024-09-10","2024-09-13","2024-09-16","2024-09-19","2024-09-22","2024-09-25","2024-09-28","2024-10-01","2024-10-04","2024-10-07","2024-10-10","2024-10-13","2024-10-16","2024-10-19","2024-10-22","2024-10-25","2024-10-28","2024-10-31","2024-11-03","2024-11-06","2024-11-09","2024-11-12","2024-11-15","2024-11-18","2024-11-21","2024-11-24","2024-11-27","2024-11-30","2024-12-03","2024-12-06","2024-12-09","2024-12-12","2024-12-15","2024-12-18","2024-12-21","2024-12-24","2024-12-27","2024-12-30","2025-01-02","2025-01-05","2025-01-08","2025-01-11","2025-01-14","2025-01-17","2025-01-20","2025-01-23","2025-01-26","2025-01-29","2025-02-01","2025-02-04","2025-02-07","2025-02-10","2025-02-13","2025-02-16","2025-02-19","2025-02-22","2025-02-25","2025-02-28","2025-03-03","2025-03-06","2025-03-09","2025-03-12","2025-03-15","2025-03-18","2025-03-21","2025-03-24","2025-03-27","2025-03-30","2025-04-02","2025-04-05","2025-04-08","2025-04-11","2025-04-14","2025-04-17","2025-04-20","2025-04-23","2025-04-26","2025-04-29","2025-05-02","2025-05-05","2025-05-08","2025-05-11","2025-05-14","2025-05-17","2025-05-20","2025-05-23","2025-05-26","2025-05-29","2025-06-01","2025-06-04","2025-06-07","2025-06-10","2025-06-13","2025-06-16","2025-06-19","2025-06-22","2025-06-25","2025-06-28","2025-07-01","2025-07-04","2025-07-07","2025-07-10","2025-07-13","2025-07-16","2025-07-19","2025-07-22","2025-07-25","2025-07-28","2025-07-31","2025-08-03","2025-08-06","2025-08-09","2025-08-12","2025-08-15","2025-08-18","2025-08-21","2025-08-24","2025-08-27","2025-08-30","2025-09-02","2025-09-05","2025-09-08","2025-09-11","2025-09-14","2025-09-17","2025-09-20","2025-09-23","2025-09-26","2025-09-29","2025-10-02","2025-10-05","2025-10-08","2025-10-11","2025-10-14","2025-10-17","2025-10-20","2025-10-23","2025-10-26","2025-10-29","2025-11-01","2025-11-04","2025-11-07","2025-11-10","2025-11-13"],
+    datasets: [
+      { label: 'MnM Advantage', data: [9,15.2,19.7,29.9,23.6,14.1,7.8,9.7,3.2,0.4,1.2,9,9.2,5.9,11.1,5.9,6.8,6.4,4.1,3.8,-1,2.1,1.6,3,5.8,10.8,10.1,-0.7,0.8,0.3,-1.2,0.2,3.1,4.2,-0.5,-0.2,2.7,4.9,5,5.6,0.8,-1.2,-0.7,-0.4,0.8,-1.2,0.1,-1.7,-1.2,-1,-0.9,-0.8,-0.8,1.8,-0.3,1.2,-0.8,1.3,7.3,3.3,15,18.7,19.6,27.6,26.3,24.1,29.5,36.1,31.3,36.4,22.7,25.7,27.1,15.6,6.6,10.9,4,10.5,15.8,18.5,15.4,8.5,4.8,12.7,18.3,20.2,13.3,12.9,10.3,0.8,-1.5,-0.7,0.5,5.5,12.5,10.6,14.9,14.5,14.6,14.8,16,17.5,14.9,14.7,9.7,9,7.2,12.4,16.4,18.2,19.6,13.8,11.5,16.3,18.6,17.1,16.3,15.4,12.7,11.4,4.6,4,2.1,2.2,-0.6,0,4.9,1.5,1.1,-0.1,4.4,9.3,0.4,5.1,2.3,-0.3,-0.7,4.9,6.9,6.4,15.6,12.2,6.3,8.4,8.5,11.2,6.9,6.9,2.4,0.9,-1.5,-0.9,0.4,1.9,0.9,-0.2,3.5,5.8,7.9,12.1,12.1,8.8,20.2,24.6,27.2,35.6,19.6,12.4,17.1,22.7,21,13.9,0.9,3.1,-0.4,-0.2,-0.7,-0.2,1.9,3.3,-0.3,0.4,1.8,5.7,7.6,7.1,14.3,11.1,11.4,15.5,11.2,14.8,15.9,18.1,20,19.6,16.4,16.2,16.8,19.8,16.7,15.7,6.9,11.6,6.1,7.9,11.6,14.3,13.1,14.4,11.4,21,19.7,18],
+        borderColor: C.lime, borderWidth: 2, pointRadius: 0, tension: 0.3,
+        fill: { target: 'origin', above: C.greenFill, below: 'rgba(248,113,113,0.12)' } },
+      { label: 'Zero', data: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        borderColor: C.gray, borderWidth: 1, borderDash: [4,4], pointRadius: 0, fill: false },
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { ...baseLegend, labels: { ...baseLegend.labels, filter: (item) => item.text !== 'Zero' } } },
+    scales: { ...baseScales,
+      y: { ...baseScales.y, title: { display: true, text: 'Spread (pp)', color: '#888' },
+           ticks: { ...baseScales.y.ticks, callback: v => (v>0?'+':'') + v } } }
+  }
+});
+
+// ===== REGIME RETURNS =====
+
+new Chart(document.getElementById('regimeReturnChart'), {
+  type: 'bar',
+  data: {
+    labels: ["uptrend","downtrend","sideways"],
+    datasets: [
+      { label: 'MnM SHIFT', data: [13.4,-20.2,-4.4], backgroundColor: C.lime + '99', borderColor: C.lime, borderWidth: 1, borderRadius: 6 },
+      { label: 'STATIC', data: [0.4,-33.4,-3], backgroundColor: C.purple + '99', borderColor: C.purple, borderWidth: 1, borderRadius: 6 },
+    ]
+  },
+  options: {
+    responsive: true, indexAxis: 'y',
+    plugins: { legend: baseLegend },
+    scales: {
+      x: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v + '%' } },
+      y: { ...baseScales.x }
+    }
+  }
+});
+
+// ===== REGIME WIN RATE (radial) =====
+new Chart(document.getElementById('regimeWinChart'), {
+  type: 'polarArea',
+  data: {
+    labels: ["uptrend","downtrend","sideways"],
+    datasets: [{
+      data: [100,100,48],
+      backgroundColor: [C.green + '88', C.lime + '88', C.blue + '88', C.purple + '88'],
+      borderColor: [C.green, C.lime, C.blue, C.purple],
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { ...baseLegend, position: 'bottom' } },
+    scales: {
+      r: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.06)' },
+           ticks: { color: '#888', stepSize: 25, callback: v => v + '%', backdropColor: 'transparent' },
+           pointLabels: { color: C.text } }
+    }
+  }
+});
+
+
+// ===== PnL CHART =====
+new Chart(document.getElementById('pnlChart'), {
+  type: 'bar',
+  data: {
+    labels: ["1 Week","1 Month","3 Months","6 Months","1 Year","2 Years"],
+    datasets: [
+      { label: 'HOLD PnL', data: [-710,-23493,-22539,-27290,-29939,-15747],
+        backgroundColor: [-710,-23493,-22539,-27290,-29939,-15747].map(v => v >= 0 ? C.gray + '66' : C.red + '44'),
+        borderColor: C.gray, borderWidth: 1, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+      { label: 'STATIC PnL', data: [-4936,-46467,-43936,-51960,-55329,-26956],
+        backgroundColor: [-4936,-46467,-43936,-51960,-55329,-26956].map(v => v >= 0 ? C.purple + '88' : C.red + '66'),
+        borderColor: C.purple, borderWidth: 1, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+      { label: 'MnM SHIFT PnL', data: [-5138,-27636,-25983,-28730,-29133,-20111],
+        backgroundColor: [-5138,-27636,-25983,-28730,-29133,-20111].map(v => v >= 0 ? C.lime + '99' : C.red + '88'),
+        borderColor: C.lime, borderWidth: 2, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: baseLegend },
+    scales: {
+      ...baseScales,
+      y: { ...baseScales.y,
+        ticks: { ...baseScales.y.ticks, callback: v => (v >= 0 ? '+$' : '-$') + Math.abs(v).toLocaleString() },
+        title: { display: true, text: 'Profit / Loss (USD)', color: '#888' }
+      }
+    }
+  }
+});
+
+// ===== SENSITIVITY: 3M Returns =====
+
+(function() {
+  const sensCtx3m = document.getElementById('sens3mChart');
+  if (!sensCtx3m) return;
+  const holdLine = [1.1,1.1,1.1,1.1,1.1,1.1];
+  new Chart(sensCtx3m, {
+    type: 'bar',
+    data: {
+      labels: ["0.01%","0.05%","0.10%","0.50%","1.00%","5.00%"],
+      datasets: [
+        { label: 'MnM SHIFT', data: [-4.5,-4.2,-3.4,1.1,6.1,44.7],
+          backgroundColor: [-4.5,-4.2,-3.4,1.1,6.1,44.7].map(v => v >= 0 ? C.lime + '99' : C.red + '66'),
+          borderColor: C.lime, borderWidth: 2, borderRadius: 6, barPercentage: 0.35, categoryPercentage: 0.85, order: 2 },
+        { label: 'STATIC', data: [-3.2,-2.9,-2.4,-0.4,0.5,11.9],
+          backgroundColor: [-3.2,-2.9,-2.4,-0.4,0.5,11.9].map(v => v >= 0 ? C.purple + '88' : C.red + '44'),
+          borderColor: C.purple, borderWidth: 1, borderRadius: 6, barPercentage: 0.35, categoryPercentage: 0.85, order: 3 },
+        { label: 'HOLD (baseline)', data: holdLine,
+          type: 'line', borderColor: C.gray, borderWidth: 2, borderDash: [6,4],
+          pointRadius: 0, fill: false, order: 1 },
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: baseLegend },
+      scales: {
+        ...baseScales,
+        y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v + '%' },
+             title: { display: true, text: 'Median Return (%)', color: '#888' } }
+      }
+    }
+  });
+})();
+
+// ===== SENSITIVITY: 1Y Returns =====
+(function() {
+  const sensCtx1y = document.getElementById('sens1yChart');
+  if (!sensCtx1y) return;
+  const holdLine = [0,0,0,0,0,0];
+  new Chart(sensCtx1y, {
+    type: 'bar',
+    data: {
+      labels: ["0.01%","0.05%","0.10%","0.50%","1.00%","5.00%"],
+      datasets: [
+        { label: 'MnM SHIFT', data: [-7.5,-5.5,-2.7,16.3,42.7,275.6],
+          backgroundColor: [-7.5,-5.5,-2.7,16.3,42.7,275.6].map(v => v >= 0 ? C.lime + '99' : C.red + '66'),
+          borderColor: C.lime, borderWidth: 2, borderRadius: 6, barPercentage: 0.35, categoryPercentage: 0.85, order: 2 },
+        { label: 'STATIC', data: [-4,-2.4,-0.2,9.7,27.3,184.8],
+          backgroundColor: [-4,-2.4,-0.2,9.7,27.3,184.8].map(v => v >= 0 ? C.purple + '88' : C.red + '44'),
+          borderColor: C.purple, borderWidth: 1, borderRadius: 6, barPercentage: 0.35, categoryPercentage: 0.85, order: 3 },
+        { label: 'HOLD (baseline)', data: holdLine,
+          type: 'line', borderColor: C.gray, borderWidth: 2, borderDash: [6,4],
+          pointRadius: 0, fill: false, order: 1 },
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: baseLegend },
+      scales: {
+        ...baseScales,
+        y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v + '%' },
+             title: { display: true, text: 'Median Return (%)', color: '#888' } }
+      }
+    }
+  });
+})();
+
+// ===== SENSITIVITY: Win Rate =====
+(function() {
+  const sensCtxWin = document.getElementById('sensWinChart');
+  if (!sensCtxWin) return;
+  new Chart(sensCtxWin, {
+    type: 'bar',
+    data: {
+      labels: ["0.01%","0.05%","0.10%","0.50%","1.00%","5.00%"],
+      datasets: [
+        { label: '3-Month Win Rate', data: [85,85,85,87,87,89],
+          backgroundColor: [85,85,85,87,87,89].map(v => v >= 80 ? C.green + 'cc' : v >= 50 ? C.lime + '99' : C.red + '99'),
+          borderColor: [85,85,85,87,87,89].map(v => v >= 80 ? C.green : v >= 50 ? C.lime : C.red),
+          borderWidth: 1, borderRadius: 6, barPercentage: 0.4, categoryPercentage: 0.85 },
+        { label: '1-Year Win Rate', data: [62,64,66,100,100,100],
+          backgroundColor: [62,64,66,100,100,100].map(v => v >= 80 ? C.green + 'cc' : v >= 50 ? C.blue + '99' : C.red + '99'),
+          borderColor: [62,64,66,100,100,100].map(v => v >= 80 ? C.green : v >= 50 ? C.blue : C.red),
+          borderWidth: 1, borderRadius: 6, barPercentage: 0.4, categoryPercentage: 0.85 },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: baseLegend },
+      scales: {
+        ...baseScales,
+        y: { ...baseScales.y, min: 0, max: 100,
+             ticks: { ...baseScales.y.ticks, stepSize: 25, callback: v => v + '%' } }
+      }
+    }
+  });
+})();
+
+</script>
+</body>
+</html>

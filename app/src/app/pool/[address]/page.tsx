@@ -143,7 +143,7 @@ export default function PoolPage() {
 
       {/* Sticky header bar */}
       <div
-        className="animate-slide-up sticky top-16 z-10 -mx-1 px-1"
+        className="animate-slide-up -mx-1 px-1"
         style={{ animationDelay: '0ms', animationFillMode: 'both' }}
       >
         <Card variant="glass" className="bg-m-surface/90">

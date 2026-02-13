@@ -10,6 +10,8 @@ interface PositionListProps {
   poolAddress: PublicKey;
   onRefresh: () => void;
   onRemove: (position: Position, address: PublicKey) => void;
+  /** Whether the connected wallet owns these positions */
+  isOwner?: boolean;
 }
 
 export function PositionList({
@@ -18,6 +20,7 @@ export function PositionList({
   poolAddress,
   onRefresh,
   onRemove,
+  isOwner = true,
 }: PositionListProps) {
   if (positions.length === 0) {
     return (
@@ -39,6 +42,7 @@ export function PositionList({
           poolAddress={poolAddress}
           onRefresh={onRefresh}
           onRemove={() => onRemove(p.account, p.address)}
+          isOwner={isOwner}
         />
       ))}
     </div>

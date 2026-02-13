@@ -1,5 +1,7 @@
 'use client';
 
+import { useState, useEffect } from 'react';
+import { useConnection } from '@solana/wallet-adapter-react';
 import type { PoolState } from '@sdk/types';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -39,6 +41,32 @@ function StatItem({
 }
 
 export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
+  const { connection } = useConnection();
+  const [currentSlot, setCurrentSlot] = useState<number | null>(null);
+
+  const cooldownSlots = pool.shiftCooldownSlots.toNumber();
+  const lastShiftSlot = pool.lastShiftSlot.toNumber();
+  const hasCooldown = cooldownSlots > 0;
+
+  // Fetch current slot only when cooldown is configured
+  useEffect(() => {
+    if (!hasCooldown) return;
+    let cancelled = false;
+    const fetch = async () => {
+      try {
+        const slot = await connection.getSlot();
+        if (!cancelled) setCurrentSlot(slot);
+      } catch {}
+    };
+    fetch();
+    const id = setInterval(fetch, 5000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [connection, hasCooldown]);
+
+  const cooldownExpiresAt = lastShiftSlot + cooldownSlots;
+  const cooldownActive = hasCooldown && currentSlot !== null && currentSlot < cooldownExpiresAt;
+  const slotsRemaining = cooldownActive ? cooldownExpiresAt - currentSlot! : 0;
+
   return (
     <Card variant="glass" className="p-0 divide-y divide-white/[0.06]">
       <div className="px-4 py-3 bg-white/[0.02]">
@@ -71,6 +99,34 @@ export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
             {shiftModeDescription(pool.shiftDefaultMode)}
           </span>
         </div>
+      </div>
+      {/* Cooldown status */}
+      <div className="px-4 py-3">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Shift Cooldown</div>
+        {!hasCooldown ? (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-m-text-secondary">Disabled</span>
+          </div>
+        ) : cooldownActive ? (
+          <div className="flex items-center gap-2">
+            <Badge variant="warning">Active</Badge>
+            <span className="text-xs text-m-text-secondary font-mono">
+              {slotsRemaining.toLocaleString()} slots remaining
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Badge variant="success">Ready</Badge>
+            <span className="text-xs text-m-text-secondary font-mono">
+              {cooldownSlots.toLocaleString()} slot window
+            </span>
+          </div>
+        )}
+        {hasCooldown && lastShiftSlot > 0 && (
+          <div className="text-[10px] text-m-text-tertiary mt-1 font-mono">
+            Last shift: slot {lastShiftSlot.toLocaleString()}
+          </div>
+        )}
       </div>
     </Card>
   );

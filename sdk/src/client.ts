@@ -1112,6 +1112,7 @@ function deserializePoolState(raw: any): PoolState {
     shiftDefaultMode: raw.shiftDefaultMode as number,
     maxShiftBins: raw.maxShiftBins as number,
     shiftCooldownSlots: raw.shiftCooldownSlots as BN,
+    lastShiftSlot: (raw.lastShiftSlot ?? new BN(0)) as BN,
   };
 }
 
