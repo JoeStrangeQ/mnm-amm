@@ -9,6 +9,7 @@ dist
 sdk/dist
 *.so
 app/.next
+preflight/.next
 app/.env.local
 app/.env.mainnet
 .vercel

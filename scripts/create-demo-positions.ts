@@ -125,8 +125,8 @@ async function main() {
     if (amount < 1000) continue;
     paramsNeg.push({
       binId,
-      amountX: new BN(Math.round(amount * 0.3)),
-      amountY: new BN(Math.round(amount * 0.7)),
+      amountX: new BN(Math.round(amount * 0.5)),
+      amountY: new BN(Math.round(amount * 0.5)),
     });
   }
 
@@ -175,8 +175,8 @@ async function main() {
     if (amount < 1000) continue;
     paramsPos.push({
       binId,
-      amountX: new BN(Math.round(amount * 0.7)),
-      amountY: new BN(Math.round(amount * 0.3)),
+      amountX: new BN(Math.round(amount * 0.5)),
+      amountY: new BN(Math.round(amount * 0.5)),
     });
   }
 

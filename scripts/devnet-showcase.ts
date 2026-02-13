@@ -192,16 +192,9 @@ async function main() {
       let amountX: number;
       let amountY: number;
 
-      if (binId < ACTIVE_BIN_ID) {
-        amountX = Math.round(amount * 0.2);
-        amountY = Math.round(amount * 0.8);
-      } else if (binId > ACTIVE_BIN_ID) {
-        amountX = Math.round(amount * 0.8);
-        amountY = Math.round(amount * 0.2);
-      } else {
-        amountX = Math.round(amount * 0.5);
-        amountY = Math.round(amount * 0.5);
-      }
+      // Equal 50/50 split for all bins to create symmetric distribution
+      amountX = Math.round(amount * 0.5);
+      amountY = Math.round(amount * 0.5);
 
       liquidityParams.push({
         binId,
