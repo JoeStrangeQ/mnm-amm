@@ -98,6 +98,7 @@ describe("MnM AMM - Edge Cases", () => {
 
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -107,6 +108,7 @@ describe("MnM AMM - Edge Cases", () => {
 
     const swapIx = buildSwapIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -130,6 +132,7 @@ describe("MnM AMM - Edge Cases", () => {
 
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -139,6 +142,7 @@ describe("MnM AMM - Edge Cases", () => {
 
     const swapIx = buildSwapIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -168,6 +172,7 @@ describe("MnM AMM - Edge Cases", () => {
     const maxU64 = BigInt("18446744073709551615");
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -190,6 +195,7 @@ describe("MnM AMM - Edge Cases", () => {
     // First deposit: 1000 X + 1000 Y
     const addIx1 = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -200,6 +206,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Second deposit to same bin: 2000 X + 500 Y (different amounts to avoid duplicate tx hash)
     const addIx2 = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -231,6 +238,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Deposit 1000 + 1000 = 2000 shares
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -241,6 +249,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Try to remove 5000 shares (only 2000 exist)
     const removeIx = buildRemoveLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -264,6 +273,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Deposit some liquidity but do no swaps -> no fees generated
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -274,6 +284,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Claim fees -- should succeed with 0 transfer
     const claimIx = buildClaimFeesIx(
       poolSetup.pool, position, poolSetup.binArray,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey
@@ -319,6 +330,7 @@ describe("MnM AMM - Edge Cases", () => {
 
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -338,6 +350,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Try to swap on paused pool
     const swapIx = buildSwapIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -365,6 +378,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Add liquidity so position has shares
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,
@@ -393,6 +407,7 @@ describe("MnM AMM - Edge Cases", () => {
     // Add liquidity
     const addIx = buildAddLiquidityIx(
       poolSetup.pool, poolSetup.tickMap, poolSetup.binArray, position,
+      poolSetup.mintX.publicKey, poolSetup.mintY.publicKey,
       poolSetup.vaultX, poolSetup.vaultY,
       userSetup.userTokenX.publicKey, userSetup.userTokenY.publicKey,
       payer.publicKey,

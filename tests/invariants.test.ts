@@ -144,6 +144,7 @@ describe("Invariant Tests", () => {
     }
     const ix = buildAddLiquidityIx(
       ps.pool, ps.tickMap, ps.binArray, pos,
+      ps.mintX.publicKey, ps.mintY.publicKey,
       ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey, params
@@ -154,8 +155,9 @@ describe("Invariant Tests", () => {
 
   it("holds after swap X→Y", async () => {
     const ix = buildSwapIx(
-      ps.pool, ps.tickMap, ps.binArray,
-      ps.vaultX, ps.vaultY,
+        ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
+        ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey, BigInt(10_000_000), BigInt(0), true
     );
@@ -165,8 +167,9 @@ describe("Invariant Tests", () => {
 
   it("holds after swap Y→X", async () => {
     const ix = buildSwapIx(
-      ps.pool, ps.tickMap, ps.binArray,
-      ps.vaultX, ps.vaultY,
+        ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
+        ps.vaultX, ps.vaultY,
       us.userTokenY.publicKey, us.userTokenX.publicKey,
       payer.publicKey, BigInt(10_000_000), BigInt(0), false
     );
@@ -177,6 +180,7 @@ describe("Invariant Tests", () => {
   it("holds after claim_fees", async () => {
     const ix = buildClaimFeesIx(
       ps.pool, pos, ps.binArray,
+      ps.mintX.publicKey, ps.mintY.publicKey,
       ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey
@@ -191,8 +195,9 @@ describe("Invariant Tests", () => {
 
     // Swap X→Y
     const ix1 = buildSwapIx(
-      ps.pool, ps.tickMap, ps.binArray,
-      ps.vaultX, ps.vaultY,
+        ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
+        ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey, BigInt(5_000_000), BigInt(0), true
     );
@@ -205,6 +210,7 @@ describe("Invariant Tests", () => {
     if (yReceived > BigInt(0)) {
       const ix2 = buildSwapIx(
         ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
         ps.vaultX, ps.vaultY,
         us.userTokenY.publicKey, us.userTokenX.publicKey,
         payer.publicKey, yReceived, BigInt(0), false
@@ -222,6 +228,7 @@ describe("Invariant Tests", () => {
       const xToY = i % 2 === 0;
       const ix = buildSwapIx(
         ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
         ps.vaultX, ps.vaultY,
         xToY ? us.userTokenX.publicKey : us.userTokenY.publicKey,
         xToY ? us.userTokenY.publicKey : us.userTokenX.publicKey,
@@ -237,6 +244,7 @@ describe("Invariant Tests", () => {
     const amounts = binIds.map(() => BigInt(50_000_000));
     const ix = buildRemoveLiquidityIx(
       ps.pool, ps.tickMap, ps.binArray, pos,
+      ps.mintX.publicKey, ps.mintY.publicKey,
       ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey, binIds, amounts

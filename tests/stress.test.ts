@@ -47,6 +47,7 @@ async function addLiquidityBatched(
     const batch = params.slice(i, i + 10);
     await sendTx(ctx, [buildAddLiquidityIx(
       ps.pool, ps.tickMap, ps.binArray, pos,
+      ps.mintX.publicKey, ps.mintY.publicKey,
       ps.vaultX, ps.vaultY,
       us.userTokenX.publicKey, us.userTokenY.publicKey,
       payer.publicKey, batch
@@ -101,6 +102,7 @@ describe("Stress Tests", () => {
         await ctx.warpToSlot(BigInt(200 + i));
         await sendTx(ctx, [buildSwapIx(
           ps.pool, ps.tickMap, ps.binArray,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenX.publicKey, us.userTokenY.publicKey,
           payer.publicKey, BigInt(50_000_000), BigInt(0), true
@@ -111,6 +113,7 @@ describe("Stress Tests", () => {
         await ctx.warpToSlot(BigInt(210 + i));
         await sendTx(ctx, [buildSwapIx(
           ps.pool, ps.tickMap, ps.binArray,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenY.publicKey, us.userTokenX.publicKey,
           payer.publicKey, BigInt(50_000_000), BigInt(0), false
@@ -155,6 +158,7 @@ describe("Stress Tests", () => {
       }
       await sendTx(ctx, [buildAddLiquidityIx(
         ps.pool, ps.tickMap, ps.binArray, pos,
+        ps.mintX.publicKey, ps.mintY.publicKey,
         ps.vaultX, ps.vaultY,
         us.userTokenX.publicKey, us.userTokenY.publicKey,
         payer.publicKey, params
@@ -171,6 +175,7 @@ describe("Stress Tests", () => {
       try {
         await sendTx(ctx, [buildSwapIx(
           ps.pool, ps.tickMap, ps.binArray,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenX.publicKey, us.userTokenY.publicKey,
           payer.publicKey, BigInt(5), BigInt(0), true
@@ -189,6 +194,7 @@ describe("Stress Tests", () => {
       try {
         await sendTx(ctx, [buildSwapIx(
           ps.pool, ps.tickMap, ps.binArray,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenX.publicKey, us.userTokenY.publicKey,
           payer.publicKey, BigInt(1000), BigInt(0), true
@@ -244,6 +250,7 @@ describe("Stress Tests", () => {
         await ctx.warpToSlot(BigInt(300 + i));
         await sendTx(ctx, [buildSwapIx(
           ps.pool, ps.tickMap, ps.binArray,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenX.publicKey, us.userTokenY.publicKey,
           payer.publicKey, swapChunk, BigInt(0), true
@@ -327,6 +334,7 @@ describe("Stress Tests", () => {
           if (op === 0 || op === 1) {
             await sendTx(ctx, [buildSwapIx(
               ps.pool, ps.tickMap, ps.binArray,
+              ps.mintX.publicKey, ps.mintY.publicKey,
               ps.vaultX, ps.vaultY,
               us.userTokenX.publicKey, us.userTokenY.publicKey,
               payer.publicKey, BigInt(1_000_000 + i * 50_000), BigInt(0), true
@@ -334,6 +342,7 @@ describe("Stress Tests", () => {
           } else if (op === 2 || op === 3) {
             await sendTx(ctx, [buildSwapIx(
               ps.pool, ps.tickMap, ps.binArray,
+              ps.mintX.publicKey, ps.mintY.publicKey,
               ps.vaultX, ps.vaultY,
               us.userTokenY.publicKey, us.userTokenX.publicKey,
               payer.publicKey, BigInt(1_000_000 + i * 50_000), BigInt(0), false
@@ -341,6 +350,7 @@ describe("Stress Tests", () => {
           } else {
             await sendTx(ctx, [buildAddLiquidityIx(
               ps.pool, ps.tickMap, ps.binArray, pos,
+              ps.mintX.publicKey, ps.mintY.publicKey,
               ps.vaultX, ps.vaultY,
               us.userTokenX.publicKey, us.userTokenY.publicKey,
               payer.publicKey, [{ binId: 5, amountX: BigInt(10_000_000), amountY: BigInt(10_000_000) }]
@@ -367,6 +377,7 @@ describe("Stress Tests", () => {
         const removeAmount = shares / BigInt(2);
         await sendTx(ctx, [buildRemoveLiquidityIx(
           ps.pool, ps.tickMap, ps.binArray, pos,
+          ps.mintX.publicKey, ps.mintY.publicKey,
           ps.vaultX, ps.vaultY,
           us.userTokenX.publicKey, us.userTokenY.publicKey,
           payer.publicKey, [5], [removeAmount]
@@ -405,6 +416,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildAddLiquidityIx(
         ps.pool, ps.tickMap, ps.binArray, pos,
+        ps.mintX.publicKey, ps.mintY.publicKey,
         ps.vaultX, ps.vaultY,
         us.userTokenX.publicKey, us.userTokenY.publicKey,
         payer.publicKey,
@@ -417,6 +429,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildSwapIx(
         ps.pool, ps.tickMap, ps.binArray,
+        ps.mintX.publicKey, ps.mintY.publicKey,
         ps.vaultX, ps.vaultY,
         us.userTokenX.publicKey, us.userTokenY.publicKey,
         payer.publicKey, BigInt(10_000_000), BigInt(0), true

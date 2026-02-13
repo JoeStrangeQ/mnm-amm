@@ -357,7 +357,9 @@ export function buildInitializePoolIx(
   binStep: number,
   activeBinId: number,
   protocolFeeBps: number,
-  lpFeeBps: number
+  lpFeeBps: number,
+  tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramY: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("initialize_pool");
   const data = Buffer.alloc(8 + 2 + 4 + 2 + 2); // disc + bin_step + active_bin_id + protocol_fee_bps + lp_fee_bps
@@ -372,8 +374,8 @@ export function buildInitializePoolIx(
       { pubkey: pool, isSigner: false, isWritable: true },
       { pubkey: tokenMintX, isSigner: false, isWritable: false },
       { pubkey: tokenMintY, isSigner: false, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramX, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramY, isSigner: false, isWritable: false },
       { pubkey: authority, isSigner: true, isWritable: true },
       {
         pubkey: SystemProgram.programId,
@@ -415,7 +417,9 @@ export function buildInitializeVaultsIx(
   tokenMintY: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
-  authority: PublicKey
+  authority: PublicKey,
+  tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramY: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("initialize_vaults");
 
@@ -427,13 +431,13 @@ export function buildInitializeVaultsIx(
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: authority, isSigner: true, isWritable: true },
+      { pubkey: tokenProgramX, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramY, isSigner: false, isWritable: false },
       {
         pubkey: SystemProgram.programId,
         isSigner: false,
         isWritable: false,
       },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-      { pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_ID,
     data: disc,
@@ -505,12 +509,16 @@ export function buildAddLiquidityIx(
   tickMap: PublicKey,
   binArray: PublicKey,
   position: PublicKey,
+  tokenMintX: PublicKey,
+  tokenMintY: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
   userTokenX: PublicKey,
   userTokenY: PublicKey,
   owner: PublicKey,
-  params: LiquidityParam[]
+  params: LiquidityParam[],
+  tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramY: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("add_liquidity");
 
@@ -538,12 +546,15 @@ export function buildAddLiquidityIx(
       { pubkey: tickMap, isSigner: false, isWritable: true },
       { pubkey: binArray, isSigner: false, isWritable: true },
       { pubkey: position, isSigner: false, isWritable: true },
+      { pubkey: tokenMintX, isSigner: false, isWritable: false },
+      { pubkey: tokenMintY, isSigner: false, isWritable: false },
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: userTokenX, isSigner: false, isWritable: true },
       { pubkey: userTokenY, isSigner: false, isWritable: true },
       { pubkey: owner, isSigner: true, isWritable: true },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramX, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramY, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_ID,
     data,
@@ -554,6 +565,8 @@ export function buildSwapIx(
   pool: PublicKey,
   tickMap: PublicKey,
   binArray: PublicKey,
+  tokenMintX: PublicKey,
+  tokenMintY: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
   userTokenIn: PublicKey,
@@ -561,7 +574,9 @@ export function buildSwapIx(
   user: PublicKey,
   amountIn: bigint,
   minAmountOut: bigint,
-  swapXtoY: boolean
+  swapXtoY: boolean,
+  tokenProgramIn: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramOut: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("swap");
 
@@ -577,12 +592,15 @@ export function buildSwapIx(
       { pubkey: pool, isSigner: false, isWritable: true },
       { pubkey: tickMap, isSigner: false, isWritable: true },
       { pubkey: binArray, isSigner: false, isWritable: true },
+      { pubkey: tokenMintX, isSigner: false, isWritable: false },
+      { pubkey: tokenMintY, isSigner: false, isWritable: false },
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: userTokenIn, isSigner: false, isWritable: true },
       { pubkey: userTokenOut, isSigner: false, isWritable: true },
       { pubkey: user, isSigner: true, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramIn, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramOut, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_ID,
     data,
@@ -594,13 +612,17 @@ export function buildRemoveLiquidityIx(
   tickMap: PublicKey,
   binArray: PublicKey,
   position: PublicKey,
+  tokenMintX: PublicKey,
+  tokenMintY: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
   userTokenX: PublicKey,
   userTokenY: PublicKey,
   owner: PublicKey,
   binIds: number[],
-  amounts: bigint[]
+  amounts: bigint[],
+  tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramY: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("remove_liquidity");
 
@@ -631,12 +653,15 @@ export function buildRemoveLiquidityIx(
       { pubkey: tickMap, isSigner: false, isWritable: true },
       { pubkey: binArray, isSigner: false, isWritable: true },
       { pubkey: position, isSigner: false, isWritable: true },
+      { pubkey: tokenMintX, isSigner: false, isWritable: false },
+      { pubkey: tokenMintY, isSigner: false, isWritable: false },
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: userTokenX, isSigner: false, isWritable: true },
       { pubkey: userTokenY, isSigner: false, isWritable: true },
       { pubkey: owner, isSigner: true, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramX, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramY, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_ID,
     data,
@@ -647,11 +672,15 @@ export function buildClaimFeesIx(
   pool: PublicKey,
   position: PublicKey,
   binArray: PublicKey,
+  tokenMintX: PublicKey,
+  tokenMintY: PublicKey,
   tokenVaultX: PublicKey,
   tokenVaultY: PublicKey,
   userTokenX: PublicKey,
   userTokenY: PublicKey,
-  owner: PublicKey
+  owner: PublicKey,
+  tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+  tokenProgramY: PublicKey = TOKEN_PROGRAM_ID
 ): TransactionInstruction {
   const disc = getInstructionDiscriminator("claim_fees");
 
@@ -660,12 +689,15 @@ export function buildClaimFeesIx(
       { pubkey: pool, isSigner: false, isWritable: false },
       { pubkey: position, isSigner: false, isWritable: true },
       { pubkey: binArray, isSigner: false, isWritable: false },
+      { pubkey: tokenMintX, isSigner: false, isWritable: false },
+      { pubkey: tokenMintY, isSigner: false, isWritable: false },
       { pubkey: tokenVaultX, isSigner: false, isWritable: true },
       { pubkey: tokenVaultY, isSigner: false, isWritable: true },
       { pubkey: userTokenX, isSigner: false, isWritable: true },
       { pubkey: userTokenY, isSigner: false, isWritable: true },
       { pubkey: owner, isSigner: true, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramX, isSigner: false, isWritable: false },
+      { pubkey: tokenProgramY, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_ID,
     data: disc,

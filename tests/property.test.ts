@@ -78,7 +78,7 @@ describe("Property: Swap Output Monotonicity", () => {
     for (let i = 0; i <= 4; i++) {
       params.push({ binId: i, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) });
     }
-    await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
+    await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
   });
 
   it("larger X→Y input yields larger output (10 iterations)", async () => {
@@ -146,7 +146,7 @@ describe("Property: Add/Remove Liquidity Conservation", () => {
       // Add liquidity
       const [pos] = getPositionAddress(ps.pool, payer.publicKey, binId);
       await sendTx(ctx, [buildInitializePositionIx(ps.pool, pos, payer.publicKey, binId)], [payer]);
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [{ binId, amountX, amountY }])], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [{ binId, amountX, amountY }])], [payer]);
 
       // Read shares
       const posState = decodePosition(Buffer.from((await ctx.banksClient.getAccount(pos))!.data));
@@ -155,7 +155,7 @@ describe("Property: Add/Remove Liquidity Conservation", () => {
 
       // Remove all
       if (shares > BigInt(0)) {
-        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [binId], [shares])], [payer]);
+        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [binId], [shares])], [payer]);
       }
 
       const xAfter = await getTokenBalance(ctx, user.userTokenX.publicKey);
@@ -193,13 +193,13 @@ describe("Property: Price Monotonicity Across Bins", () => {
       const user = await setupUserTokens(ctx, payer, ps.mintX.publicKey, ps.mintY.publicKey, payer.publicKey, BigInt(10_000_000_000), BigInt(10_000_000_000));
       const [pos] = getPositionAddress(ps.pool, payer.publicKey, activeBin);
       await sendTx(ctx, [buildInitializePositionIx(ps.pool, pos, payer.publicKey, activeBin)], [payer]);
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [{ binId: activeBin, amountX: BigInt(1_000_000_000), amountY: BigInt(1_000_000_000) }])], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, payer.publicKey, [{ binId: activeBin, amountX: BigInt(1_000_000_000), amountY: BigInt(1_000_000_000) }])], [payer]);
 
       // Swap X→Y
       const swapper = await setupUserTokens(ctx, payer, ps.mintX.publicKey, ps.mintY.publicKey, payer.publicKey, BigInt(10_000_000_000), BigInt(10_000_000_000));
       const yBefore = await getTokenBalance(ctx, swapper.userTokenY.publicKey);
       const swapAmt = BigInt(1_000_000);
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, swapper.userTokenX.publicKey, swapper.userTokenY.publicKey, payer.publicKey, swapAmt, BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, swapper.userTokenX.publicKey, swapper.userTokenY.publicKey, payer.publicKey, swapAmt, BigInt(0), true)], [payer]);
       const yAfter = await getTokenBalance(ctx, swapper.userTokenY.publicKey);
       outputs.push(yAfter - yBefore);
     }

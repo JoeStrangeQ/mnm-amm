@@ -52,7 +52,7 @@ describe("Economic Simulation Tests", () => {
       for (let i = 0; i <= 4; i++) {
         params.push({ binId: i, amountX: BigInt(1_000_000_000), amountY: BigInt(1_000_000_000) });
       }
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
     });
 
     it("attacker loses money in sandwich attack", async () => {
@@ -64,16 +64,16 @@ describe("Economic Simulation Tests", () => {
 
       // Front-run: attacker swaps X→Y
       const frontRunAmount = BigInt(50_000_000);
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, attacker.userTokenX.publicKey, attacker.userTokenY.publicKey, payer.publicKey, frontRunAmount, BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, attacker.userTokenX.publicKey, attacker.userTokenY.publicKey, payer.publicKey, frontRunAmount, BigInt(0), true)], [payer]);
 
       // Victim swap X→Y
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, victim.userTokenX.publicKey, victim.userTokenY.publicKey, payer.publicKey, BigInt(20_000_000), BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, victim.userTokenX.publicKey, victim.userTokenY.publicKey, payer.publicKey, BigInt(20_000_000), BigInt(0), true)], [payer]);
 
       // Back-run: attacker swaps Y→X
       const attackerYAfterFrontRun = await getTokenBalance(ctx, attacker.userTokenY.publicKey);
       const yGained = attackerYAfterFrontRun - attackerYBefore;
       if (yGained > BigInt(0)) {
-        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, attacker.userTokenY.publicKey, attacker.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
+        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, attacker.userTokenY.publicKey, attacker.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
       }
 
       const attackerXAfter = await getTokenBalance(ctx, attacker.userTokenX.publicKey);
@@ -105,7 +105,7 @@ describe("Economic Simulation Tests", () => {
       for (let i = 0; i <= 4; i++) {
         params.push({ binId: i, amountX: BigInt(1_000_000_000), amountY: BigInt(1_000_000_000) });
       }
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
     });
 
     it("large swap + buy-back is not profitable", async () => {
@@ -115,13 +115,13 @@ describe("Economic Simulation Tests", () => {
       const yBefore = await getTokenBalance(ctx, manipulator.userTokenY.publicKey);
 
       // Large swap X→Y
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, manipulator.userTokenX.publicKey, manipulator.userTokenY.publicKey, payer.publicKey, BigInt(200_000_000), BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, manipulator.userTokenX.publicKey, manipulator.userTokenY.publicKey, payer.publicKey, BigInt(200_000_000), BigInt(0), true)], [payer]);
 
       // Buy back: Y→X
       const yAfterPush = await getTokenBalance(ctx, manipulator.userTokenY.publicKey);
       const yGained = yAfterPush - yBefore;
       if (yGained > BigInt(0)) {
-        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, manipulator.userTokenY.publicKey, manipulator.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
+        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, manipulator.userTokenY.publicKey, manipulator.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
       }
 
       const xAfter = await getTokenBalance(ctx, manipulator.userTokenX.publicKey);
@@ -159,19 +159,19 @@ describe("Economic Simulation Tests", () => {
       const liqAmount = BigInt(1_000_000_000);
       const [pos] = getPositionAddress(ps.pool, payer.publicKey, binId);
       await sendTx(ctx, [buildInitializePositionIx(ps.pool, pos, payer.publicKey, binId)], [payer]);
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, [{ binId, amountX: liqAmount, amountY: liqAmount }])], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, [{ binId, amountX: liqAmount, amountY: liqAmount }])], [payer]);
 
       // Swap to generate fees
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, BigInt(500_000_000), BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, BigInt(500_000_000), BigInt(0), true)], [payer]);
 
       // Claim fees
-      await sendTx(ctx, [buildClaimFeesIx(ps.pool, pos, ps.binArray, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey)], [payer]);
+      await sendTx(ctx, [buildClaimFeesIx(ps.pool, pos, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey)], [payer]);
 
       // Remove all liquidity
       const posState = decodePosition(Buffer.from((await ctx.banksClient.getAccount(pos))!.data));
       const shares = BigInt(posState.liquidityShares[0].toString());
       if (shares > BigInt(0)) {
-        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, [binId], [shares])], [payer]);
+        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, pos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, gamer.userTokenX.publicKey, gamer.userTokenY.publicKey, payer.publicKey, [binId], [shares])], [payer]);
       }
 
       const xAfter = await getTokenBalance(ctx, gamer.userTokenX.publicKey);
@@ -203,7 +203,7 @@ describe("Economic Simulation Tests", () => {
       for (let i = 0; i <= 4; i++) {
         params.push({ binId: i, amountX: BigInt(1_000_000_000), amountY: BigInt(1_000_000_000) });
       }
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
     });
 
     it("many tiny swaps don't leak value through rounding", async () => {
@@ -218,7 +218,7 @@ describe("Economic Simulation Tests", () => {
       for (let i = 0; i < 100; i++) {
         try {
           const xToY = i % 2 === 0;
-          await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY,
+          await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY,
             xToY ? duster.userTokenX.publicKey : duster.userTokenY.publicKey,
             xToY ? duster.userTokenY.publicKey : duster.userTokenX.publicKey,
             payer.publicKey, dustAmount, BigInt(0), xToY)], [payer]);
@@ -263,7 +263,7 @@ describe("Economic Simulation Tests", () => {
       for (let i = 0; i <= 4; i++) {
         params.push({ binId: i, amountX: BigInt(200_000_000), amountY: BigInt(200_000_000) });
       }
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, lpPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, payer.publicKey, params)], [payer]);
     });
 
     it("add huge liquidity → swap → remove in same block is not profitable", async () => {
@@ -283,10 +283,10 @@ describe("Economic Simulation Tests", () => {
       const [flashPos] = getPositionAddress(ps.pool, payer.publicKey, flashBinStart);
       await sendTx(ctx, [buildInitializePositionIx(ps.pool, flashPos, payer.publicKey, flashBinStart)], [payer]);
       const addParams: LiquidityParam[] = binIds.map(id => ({ binId: id, amountX: hugeAmount, amountY: hugeAmount }));
-      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, flashPos, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, addParams)], [payer]);
+      await sendTx(ctx, [buildAddLiquidityIx(ps.pool, ps.tickMap, ps.binArray, flashPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, addParams)], [payer]);
 
       // Swap to move price
-      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, BigInt(300_000_000), BigInt(0), true)], [payer]);
+      await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, BigInt(300_000_000), BigInt(0), true)], [payer]);
 
       // Remove all liquidity
       const posState = decodePosition(Buffer.from((await ctx.banksClient.getAccount(flashPos))!.data));
@@ -300,14 +300,14 @@ describe("Economic Simulation Tests", () => {
         }
       }
       if (activeBinIds.length > 0) {
-        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, flashPos, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, activeBinIds, shareAmounts)], [payer]);
+        await sendTx(ctx, [buildRemoveLiquidityIx(ps.pool, ps.tickMap, ps.binArray, flashPos, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, flashTokens.userTokenX.publicKey, flashTokens.userTokenY.publicKey, payer.publicKey, activeBinIds, shareAmounts)], [payer]);
       }
 
       // Swap back
       const yMid = await getTokenBalance(ctx, flashTokens.userTokenY.publicKey);
       const yGained = yMid > yBefore ? yMid - yBefore : BigInt(0);
       if (yGained > BigInt(0)) {
-        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.vaultX, ps.vaultY, flashTokens.userTokenY.publicKey, flashTokens.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
+        await sendTx(ctx, [buildSwapIx(ps.pool, ps.tickMap, ps.binArray, ps.mintX.publicKey, ps.mintY.publicKey, ps.vaultX, ps.vaultY, flashTokens.userTokenY.publicKey, flashTokens.userTokenX.publicKey, payer.publicKey, yGained, BigInt(0), false)], [payer]);
       }
 
       const xAfter = await getTokenBalance(ctx, flashTokens.userTokenX.publicKey);
