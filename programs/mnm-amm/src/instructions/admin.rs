@@ -55,10 +55,16 @@ pub struct ClaimProtocolFees<'info> {
     )]
     pub token_vault_y: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = recipient_x.owner == authority.key() @ MnmError::Unauthorized,
+    )]
     pub recipient_x: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = recipient_y.owner == authority.key() @ MnmError::Unauthorized,
+    )]
     pub recipient_y: Box<Account<'info, TokenAccount>>,
 
     #[account(constraint = authority.key() == pool.load()?.authority)]

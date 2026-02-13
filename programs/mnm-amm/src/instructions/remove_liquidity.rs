@@ -39,10 +39,16 @@ pub struct RemoveLiquidity<'info> {
     )]
     pub token_vault_y: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
+    )]
     pub user_token_x: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
+    )]
     pub user_token_y: Box<Account<'info, TokenAccount>>,
 
     pub owner: Signer<'info>,

@@ -40,7 +40,10 @@ pub struct Swap<'info> {
     )]
     pub user_token_in: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_out.owner == user.key() @ MnmError::Unauthorized,
+    )]
     pub user_token_out: Box<Account<'info, TokenAccount>>,
 
     pub user: Signer<'info>,
