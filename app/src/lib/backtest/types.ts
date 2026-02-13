@@ -34,6 +34,16 @@ export interface WindowResult {
   rebalanceCost: number;
   shiftBeatsStatic: boolean;
   shiftBeatsHold: boolean;
+  // DLMM/CLMM comparison models
+  cpmmReturn: number;       // Constant-product (Uniswap v2 style) return
+  cpmmFees: number;
+  cpmmIL: number;
+  clmmReturn: number;       // Concentrated liquidity (Uniswap v3 / Orca style) return
+  clmmFees: number;
+  clmmIL: number;
+  clmmInRange: number;
+  shiftBeatsCpmm: boolean;
+  shiftBeatsClmm: boolean;
 }
 
 export interface HorizonSummary {
@@ -63,6 +73,11 @@ export interface HorizonSummary {
   medianInRangeShift: number;
   medianShiftCount: number;
   medianFeesDelta: number;
+  // DLMM/CLMM comparison
+  cpmmMedian: number;
+  clmmMedian: number;
+  shiftBeatsCpmmPct: number;
+  shiftBeatsClmmPct: number;
   regimeBreakdown: Array<{
     regime: MarketRegime;
     count: number;

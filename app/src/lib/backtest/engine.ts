@@ -169,6 +169,20 @@ export function simulateWindow(
   let rebalanceCost = 0;
   let shiftInitialPrice = startPrice;
 
+  // ── CPMM model (Uniswap v2 / constant-product, full range) ──
+  let cpmmFees = 0;
+
+  // ── CLMM model (Uniswap v3 / Orca style, fixed concentrated range, no shifting) ──
+  // Uses same bin range as static but with tighter concentration (2x narrower)
+  const clmmHalfBins = Math.max(Math.floor(halfBins / 2), 2);
+  const clmmLower = refBinId - clmmHalfBins;
+  const clmmUpper = refBinId + clmmHalfBins - 1;
+  let clmmFees = 0;
+  let clmmHoursInRange = 0;
+  // CLMM concentrates liquidity → higher effective fee capture when in range
+  // but narrower range → more IL and more time out of range
+  const clmmConcentrationFactor = config.numBins / (clmmHalfBins * 2);
+
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
     const price = c.close;
@@ -208,6 +222,29 @@ export function simulateWindow(
       shiftFees += dexVolume * shiftEffectiveShare * config.feeBps / 10_000;
     }
 
+    // CPMM: always in range (full range), but lower fee capture due to spread liquidity
+    {
+      const dexVolume = c.volume / config.dexVolumeDiscount;
+      const cpmmEffectiveShare = config.compound
+        ? poolShare * (1 + cpmmFees / config.initialDeposit)
+        : poolShare;
+      // CPMM uses 30bps standard fee (typical Raydium/Orca legacy)
+      cpmmFees += dexVolume * cpmmEffectiveShare * 30 / 10_000;
+    }
+
+    // CLMM: tighter range, higher concentration
+    {
+      const clmmCloseInRange = closeBin >= clmmLower && closeBin <= clmmUpper;
+      if (clmmCloseInRange) {
+        clmmHoursInRange++;
+        const dexVolume = c.volume / config.dexVolumeDiscount;
+        const clmmEffectiveShare = config.compound
+          ? poolShare * (1 + clmmFees / config.initialDeposit) * clmmConcentrationFactor
+          : poolShare * clmmConcentrationFactor;
+        clmmFees += dexVolume * clmmEffectiveShare * config.feeBps / 10_000;
+      }
+    }
+
     if (i > 0 && i % config.shiftIntervalHours === 0) {
       const drift = Math.abs(closeBin - shiftCenter);
       if (drift > config.shiftThresholdBins) {
@@ -242,6 +279,23 @@ export function simulateWindow(
   const shiftReturn = ((shiftValue - config.initialDeposit) / config.initialDeposit) * 100;
   const shiftIL = holdValue * shiftILFactor;
 
+  // CPMM IL: standard x*y=k impermanent loss formula
+  const priceRatio = endPrice / startPrice;
+  const cpmmILFactor = 2 * Math.sqrt(priceRatio) / (1 + priceRatio) - 1;
+  const cpmmBase = holdValue * (1 + cpmmILFactor);
+  const cpmmValue = cpmmBase + cpmmFees;
+  const cpmmReturn = ((cpmmValue - config.initialDeposit) / config.initialDeposit) * 100;
+  const cpmmIL = holdValue * cpmmILFactor;
+
+  // CLMM IL: uses same bin-based IL but with the tighter CLMM range
+  const clmmConfig = { ...config, numBins: clmmHalfBins * 2 };
+  const clmmWeights = createBinWeights(clmmConfig);
+  const clmmILFactor = computeILFactor(endPrice, startPrice, refBinId, clmmConfig, clmmWeights);
+  const clmmBase = holdValue * (1 + clmmILFactor);
+  const clmmValue = clmmBase + clmmFees;
+  const clmmReturn = ((clmmValue - config.initialDeposit) / config.initialDeposit) * 100;
+  const clmmIL = holdValue * clmmILFactor;
+
   const totalHours = candles.length;
 
   return {
@@ -265,6 +319,15 @@ export function simulateWindow(
     rebalanceCost,
     shiftBeatsStatic: shiftReturn > staticReturn,
     shiftBeatsHold: shiftReturn > holdReturn,
+    cpmmReturn,
+    cpmmFees,
+    cpmmIL,
+    clmmReturn,
+    clmmFees,
+    clmmIL,
+    clmmInRange: (clmmHoursInRange / totalHours) * 100,
+    shiftBeatsCpmm: shiftReturn > cpmmReturn,
+    shiftBeatsClmm: shiftReturn > clmmReturn,
   };
 }
 
@@ -318,6 +381,7 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
       advantageMedian: 0, advantageP10: 0, advantageP25: 0, advantageP75: 0, advantageP90: 0,
       shiftBeatsStaticPct: 0, shiftBeatsHoldPct: 0,
       medianInRangeStatic: 0, medianInRangeShift: 0, medianShiftCount: 0, medianFeesDelta: 0,
+      cpmmMedian: 0, clmmMedian: 0, shiftBeatsCpmmPct: 0, shiftBeatsClmmPct: 0,
       regimeBreakdown: [],
     };
   }
@@ -367,6 +431,10 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
     medianInRangeShift: median(hrs.map((r) => r.shiftInRange)),
     medianShiftCount: median(hrs.map((r) => r.shiftCount)),
     medianFeesDelta: median(hrs.map((r) => r.shiftFees - r.staticFees)),
+    cpmmMedian: median(hrs.map((r) => r.cpmmReturn)),
+    clmmMedian: median(hrs.map((r) => r.clmmReturn)),
+    shiftBeatsCpmmPct: hrs.filter((r) => r.shiftBeatsCpmm).length / hrs.length * 100,
+    shiftBeatsClmmPct: hrs.filter((r) => r.shiftBeatsClmm).length / hrs.length * 100,
     regimeBreakdown,
   };
 }
