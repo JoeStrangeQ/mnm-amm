@@ -40,6 +40,8 @@ const panelIcons: Record<string, string> = {
   book: '\u{1F4D6}',
   flask: '\u{1F9EA}',
   rocket: '\u{1F680}',
+  verified: '\u{2714}\u{FE0F}',
+  chart: '\u{1F4C8}',
 };
 
 /* ── ScoreRing ────────────────────────────────────────────────── */

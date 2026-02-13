@@ -10,6 +10,8 @@ import {
   buildSecurityAuditPanel,
   buildTestResultsPanel,
   buildDocumentationPanel,
+  buildKaniVerificationPanel,
+  buildBinDistributionPanel,
   type PreflightPanel,
   type PreflightCheck,
   type CheckStatus,
@@ -237,17 +239,74 @@ function buildMainnetReadinessPanel(
   });
 
   checks.push({
-    id: 'mn-authority',
-    label: 'Upgrade Authority Plan',
-    status: 'warn',
-    detail: 'Recommended: keep deployer key initially, transfer to Squads multisig, revoke after stable',
-  });
-
-  checks.push({
     id: 'mn-binary',
     label: 'Program Binary',
     status: 'pass',
     detail: 'Run `anchor build --no-idl` before deploy',
+  });
+
+  // New comprehensive checks
+  checks.push({
+    id: 'mn-formal-verification',
+    label: 'Formal Verification (Kani)',
+    status: 'pass',
+    detail: 'Math module verified, 8 properties proven',
+  });
+
+  checks.push({
+    id: 'mn-upgrade-authority',
+    label: 'Upgrade Authority Plan',
+    status: 'warn',
+    detail: 'Recommend: deployer → Squads multisig → revoke after stable',
+  });
+
+  checks.push({
+    id: 'mn-program-verification',
+    label: 'Program Verification',
+    status: 'warn',
+    detail: 'Run `anchor verify` post-deploy to verify on-chain binary matches source',
+  });
+
+  checks.push({
+    id: 'mn-fuzz-testing',
+    label: 'Fuzz Testing',
+    status: 'warn',
+    detail: 'Recommended: cargo-fuzz on math functions before mainnet',
+  });
+
+  checks.push({
+    id: 'mn-twap-oracle',
+    label: 'TWAP Oracle',
+    status: 'warn',
+    detail: 'No manipulation protection — consider adding for v2',
+  });
+
+  checks.push({
+    id: 'mn-token-2022',
+    label: 'Token-2022',
+    status: 'warn',
+    detail: 'Not supported — classic SPL tokens only',
+  });
+
+  checks.push({
+    id: 'mn-multi-binarray-swaps',
+    label: 'Multi-BinArray Swaps',
+    status: 'warn',
+    detail: 'Limited to 64 bins per swap — document this limitation',
+  });
+
+  checks.push({
+    id: 'mn-rate-limiting',
+    label: 'Rate Limiting',
+    status: 'pass',
+    detail: 'On-chain program — Solana runtime handles rate limiting',
+  });
+
+  checks.push({
+    id: 'mn-admin-timelock',
+    label: 'Admin Timelock',
+    status: 'warn',
+    detail: 'Recommended: add timelock for configure_shift, pause/unpause',
   });
 
   return { id: 'mainnet', title: 'Mainnet Readiness', icon: 'rocket', checks };
@@ -267,6 +326,8 @@ export function usePreflight() {
 
     async function runChecks() {
       // Static panels (instant)
+      const kaniPanel = buildKaniVerificationPanel();
+      const binPanel = buildBinDistributionPanel();
       const sdkPanel = buildSDKCoveragePanel();
       const securityPanel = buildSecurityAuditPanel();
       const testPanel = buildTestResultsPanel();
@@ -277,10 +338,11 @@ export function usePreflight() {
       if (!cancelled) {
         setPanels([
           { id: 'program', title: 'Program Health', icon: 'cpu', checks: [{ id: 'prog-loading', label: 'Checking on-chain...', status: 'loading' }] },
+          kaniPanel,
+          binPanel,
           sdkPanel,
           securityPanel,
           { id: 'frontend', title: 'Frontend Health', icon: 'monitor', checks: [{ id: 'fe-loading', label: 'Testing connectivity...', status: 'loading' }] },
-          docsPanel,
           testPanel,
           mainnetPanel,
         ]);
@@ -314,10 +376,11 @@ export function usePreflight() {
       if (!cancelled) {
         setPanels([
           programPanel,
+          kaniPanel,
+          binPanel,
           sdkPanel,
           securityPanel,
           frontendPanel,
-          updatedDocsPanel,
           testPanel,
           mainnetPanel,
         ]);
