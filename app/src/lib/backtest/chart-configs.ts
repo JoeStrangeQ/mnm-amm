@@ -12,6 +12,8 @@ const C = {
   blue: '#60a5fa',
   green: '#4ade80',
   red: '#f87171',
+  orange: '#fb923c',
+  cyan: '#22d3ee',
   text: '#e8e8f0',
   limeFill: 'rgba(182,209,98,0.15)',
   limeFillDark: 'rgba(182,209,98,0.30)',
@@ -98,6 +100,12 @@ export function returnFanChart(summaries: HorizonSummary[]) {
         { label: 'STATIC (median)', data: active.map((s) => +s.staticMedian.toFixed(1)),
           borderColor: C.purple, borderWidth: 2.5, pointRadius: 5, pointBackgroundColor: C.purple,
           pointBorderColor: '#0d0d14', pointBorderWidth: 2, borderDash: [8, 4], tension: 0.4, fill: false, order: 2 },
+        { label: 'DLMM + Rebalancing', data: active.map((s) => +s.dlmmRebalMedian.toFixed(1)),
+          borderColor: C.orange, borderWidth: 2, pointRadius: 4, pointBackgroundColor: C.orange,
+          pointBorderColor: '#0d0d14', pointBorderWidth: 2, borderDash: [6, 3], tension: 0.4, fill: false, order: 2.5 },
+        { label: 'CLMM (Orca/Uni v3)', data: active.map((s) => +s.clmmMedian.toFixed(1)),
+          borderColor: C.cyan, borderWidth: 2, pointRadius: 4, pointBackgroundColor: C.cyan,
+          pointBorderColor: '#0d0d14', pointBorderWidth: 2, borderDash: [3, 3], tension: 0.4, fill: false, order: 2.7 },
         { label: 'HOLD (median)', data: active.map((s) => +s.holdMedian.toFixed(1)),
           borderColor: C.gray, borderWidth: 1.5, pointRadius: 3, pointBackgroundColor: C.gray,
           borderDash: [4, 4], tension: 0.4, fill: false, order: 3 },
@@ -126,6 +134,8 @@ export function winRateChart(summaries: HorizonSummary[]) {
   const active = summaries.filter((s) => s.windowCount > 0);
   const labels = active.map((s) => s.label);
   const winRates = active.map((s) => +s.shiftBeatsStaticPct.toFixed(0));
+  const dlmmRebalWinRates = active.map((s) => +s.shiftBeatsDlmmRebalPct.toFixed(0));
+  const clmmWinRates = active.map((s) => +s.shiftBeatsClmmPct.toFixed(0));
   const holdWinRates = active.map((s) => +s.shiftBeatsHoldPct.toFixed(0));
 
   return {
@@ -136,10 +146,18 @@ export function winRateChart(summaries: HorizonSummary[]) {
         { label: 'MnM > STATIC', data: winRates,
           backgroundColor: winRates.map((v) => v >= 80 ? C.green + 'cc' : v >= 50 ? C.lime + '99' : C.red + '99'),
           borderColor: winRates.map((v) => v >= 80 ? C.green : v >= 50 ? C.lime : C.red),
-          borderWidth: 1, borderRadius: 6, barPercentage: 0.45, categoryPercentage: 0.8 },
+          borderWidth: 1, borderRadius: 6, barPercentage: 0.22, categoryPercentage: 0.9 },
+        { label: 'MnM > DLMM+Rebal', data: dlmmRebalWinRates,
+          backgroundColor: dlmmRebalWinRates.map((v) => v >= 80 ? C.green + 'cc' : v >= 50 ? C.orange + '99' : C.red + '99'),
+          borderColor: C.orange, borderWidth: 1,
+          borderRadius: 6, barPercentage: 0.22, categoryPercentage: 0.9 },
+        { label: 'MnM > CLMM', data: clmmWinRates,
+          backgroundColor: clmmWinRates.map((v) => v >= 80 ? C.green + 'cc' : v >= 50 ? C.cyan + '99' : C.red + '99'),
+          borderColor: C.cyan, borderWidth: 1,
+          borderRadius: 6, barPercentage: 0.22, categoryPercentage: 0.9 },
         { label: 'MnM > HOLD', data: holdWinRates,
           backgroundColor: C.blue + '66', borderColor: C.blue, borderWidth: 1,
-          borderRadius: 6, barPercentage: 0.45, categoryPercentage: 0.8 },
+          borderRadius: 6, barPercentage: 0.22, categoryPercentage: 0.9 },
       ],
     },
     options: {
@@ -162,6 +180,8 @@ export function pnlChart(latestWindows: WindowResult[], deposit: number) {
   const labels = latestWindows.map((w) => w.horizon);
   const pnlHold = latestWindows.map((w) => +(deposit * w.holdReturn / 100).toFixed(0));
   const pnlStatic = latestWindows.map((w) => +(deposit * w.staticReturn / 100).toFixed(0));
+  const pnlDlmmRebal = latestWindows.map((w) => +(deposit * w.dlmmRebalReturn / 100).toFixed(0));
+  const pnlClmm = latestWindows.map((w) => +(deposit * w.clmmReturn / 100).toFixed(0));
   const pnlShift = latestWindows.map((w) => +(deposit * w.shiftReturn / 100).toFixed(0));
 
   return {
@@ -171,13 +191,19 @@ export function pnlChart(latestWindows: WindowResult[], deposit: number) {
       datasets: [
         { label: 'HOLD PnL', data: pnlHold,
           backgroundColor: pnlHold.map((v) => v >= 0 ? C.gray + '66' : C.red + '44'),
-          borderColor: C.gray, borderWidth: 1, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+          borderColor: C.gray, borderWidth: 1, borderRadius: 6, barPercentage: 0.18, categoryPercentage: 0.92 },
         { label: 'STATIC PnL', data: pnlStatic,
           backgroundColor: pnlStatic.map((v) => v >= 0 ? C.purple + '88' : C.red + '66'),
-          borderColor: C.purple, borderWidth: 1, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+          borderColor: C.purple, borderWidth: 1, borderRadius: 6, barPercentage: 0.18, categoryPercentage: 0.92 },
+        { label: 'DLMM+Rebal PnL', data: pnlDlmmRebal,
+          backgroundColor: pnlDlmmRebal.map((v) => v >= 0 ? C.orange + '88' : C.red + '66'),
+          borderColor: C.orange, borderWidth: 1, borderRadius: 6, barPercentage: 0.18, categoryPercentage: 0.92 },
+        { label: 'CLMM PnL', data: pnlClmm,
+          backgroundColor: pnlClmm.map((v) => v >= 0 ? C.cyan + '88' : C.red + '66'),
+          borderColor: C.cyan, borderWidth: 1, borderRadius: 6, barPercentage: 0.18, categoryPercentage: 0.92 },
         { label: 'MnM SHIFT PnL', data: pnlShift,
           backgroundColor: pnlShift.map((v) => v >= 0 ? C.lime + '99' : C.red + '88'),
-          borderColor: C.lime, borderWidth: 2, borderRadius: 6, barPercentage: 0.3, categoryPercentage: 0.9 },
+          borderColor: C.lime, borderWidth: 2, borderRadius: 6, barPercentage: 0.18, categoryPercentage: 0.92 },
       ],
     },
     options: {

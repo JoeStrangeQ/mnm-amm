@@ -121,6 +121,8 @@ export function BacktestResultsView({ data }: { data: Results }) {
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">P75</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">P90</th>
                 <th className="text-right py-2 px-2 text-m-accent uppercase tracking-wider font-normal">STATIC</th>
+                <th className="text-right py-2 px-2 text-[#fb923c] uppercase tracking-wider font-normal">DLMM+R</th>
+                <th className="text-right py-2 px-2 text-[#22d3ee] uppercase tracking-wider font-normal">CLMM</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">HOLD</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">Win S</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">Win H</th>
@@ -137,6 +139,8 @@ export function BacktestResultsView({ data }: { data: Results }) {
                   <td className="py-2 px-2 text-right text-m-text-secondary">{fmtPct(s.shiftP75)}</td>
                   <td className="py-2 px-2 text-right text-m-text-tertiary">{fmtPct(s.shiftP90)}</td>
                   <td className="py-2 px-2 text-right text-m-accent">{fmtPct(s.staticMedian)}</td>
+                  <td className="py-2 px-2 text-right text-[#fb923c]">{fmtPct(s.dlmmRebalMedian)}</td>
+                  <td className="py-2 px-2 text-right text-[#22d3ee]">{fmtPct(s.clmmMedian)}</td>
                   <td className="py-2 px-2 text-right text-m-text-tertiary">{fmtPct(s.holdMedian)}</td>
                   <td className={`py-2 px-2 text-right ${s.shiftBeatsStaticPct >= 50 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{s.shiftBeatsStaticPct.toFixed(0)}%</td>
                   <td className={`py-2 px-2 text-right ${s.shiftBeatsHoldPct >= 50 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{s.shiftBeatsHoldPct.toFixed(0)}%</td>
@@ -167,8 +171,9 @@ export function BacktestResultsView({ data }: { data: Results }) {
                 <th className="text-left py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">Period</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">HOLD</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">STATIC</th>
+                <th className="text-right py-2 px-2 text-[#fb923c] uppercase tracking-wider font-normal">DLMM+R</th>
+                <th className="text-right py-2 px-2 text-[#22d3ee] uppercase tracking-wider font-normal">CLMM</th>
                 <th className="text-right py-2 px-2 text-m-accent-hot uppercase tracking-wider font-normal">MnM</th>
-                <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">Fees</th>
                 <th className="text-right py-2 px-2 text-m-text-tertiary uppercase tracking-wider font-normal">MnM vs HOLD</th>
               </tr>
             </thead>
@@ -176,6 +181,8 @@ export function BacktestResultsView({ data }: { data: Results }) {
               {latestWindows.map((w) => {
                 const holdPnl = dep * w.holdReturn / 100;
                 const staticPnl = dep * w.staticReturn / 100;
+                const dlmmRebalPnl = dep * w.dlmmRebalReturn / 100;
+                const clmmPnl = dep * w.clmmReturn / 100;
                 const shiftPnl = dep * w.shiftReturn / 100;
                 return (
                   <tr key={w.horizon} className="border-b border-white/[0.04]">
@@ -183,8 +190,9 @@ export function BacktestResultsView({ data }: { data: Results }) {
                     <td className="py-2 px-2 text-m-text-secondary">{w.startDate} &rarr; {w.endDate}</td>
                     <td className={`py-2 px-2 text-right ${holdPnl >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(holdPnl)}</td>
                     <td className={`py-2 px-2 text-right ${staticPnl >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(staticPnl)}</td>
+                    <td className={`py-2 px-2 text-right ${dlmmRebalPnl >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(dlmmRebalPnl)}</td>
+                    <td className={`py-2 px-2 text-right ${clmmPnl >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(clmmPnl)}</td>
                     <td className={`py-2 px-2 text-right font-semibold ${shiftPnl >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(shiftPnl)}</td>
-                    <td className="py-2 px-2 text-right text-m-accent-hot">{fmtUsd(w.shiftFees)}</td>
                     <td className={`py-2 px-2 text-right ${(shiftPnl - holdPnl) >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'}`}>{fmtUsd(shiftPnl - holdPnl)}</td>
                   </tr>
                 );

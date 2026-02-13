@@ -34,15 +34,18 @@ export interface WindowResult {
   rebalanceCost: number;
   shiftBeatsStatic: boolean;
   shiftBeatsHold: boolean;
-  // DLMM/CLMM comparison models
-  cpmmReturn: number;       // Constant-product (Uniswap v2 style) return
-  cpmmFees: number;
-  cpmmIL: number;
+  // Comparison models
+  dlmmRebalReturn: number;  // DLMM with manual rebalancing (same bins, but withdraw/swap/re-deposit friction)
+  dlmmRebalFees: number;
+  dlmmRebalIL: number;
+  dlmmRebalCost: number;    // Total rebalancing friction paid
+  dlmmRebalCount: number;   // Number of manual rebalances
+  dlmmRebalInRange: number;
   clmmReturn: number;       // Concentrated liquidity (Uniswap v3 / Orca style) return
   clmmFees: number;
   clmmIL: number;
   clmmInRange: number;
-  shiftBeatsCpmm: boolean;
+  shiftBeatsDlmmRebal: boolean;
   shiftBeatsClmm: boolean;
 }
 
@@ -73,10 +76,10 @@ export interface HorizonSummary {
   medianInRangeShift: number;
   medianShiftCount: number;
   medianFeesDelta: number;
-  // DLMM/CLMM comparison
-  cpmmMedian: number;
+  // Comparison models
+  dlmmRebalMedian: number;
   clmmMedian: number;
-  shiftBeatsCpmmPct: number;
+  shiftBeatsDlmmRebalPct: number;
   shiftBeatsClmmPct: number;
   regimeBreakdown: Array<{
     regime: MarketRegime;

@@ -169,8 +169,19 @@ export function simulateWindow(
   let rebalanceCost = 0;
   let shiftInitialPrice = startPrice;
 
-  // ── CPMM model (Uniswap v2 / constant-product, full range) ──
-  let cpmmFees = 0;
+  // ── DLMM with manual rebalancing model ──
+  // Same bin structure as MnM, but rebalancing requires withdraw/swap/re-deposit
+  // Each rebalance incurs rebalanceCostBps friction (typical: 50-150bps per reposition)
+  let dlmmRebalCenter = refBinId;
+  let dlmmRebalLower = dlmmRebalCenter - halfBins;
+  let dlmmRebalUpper = dlmmRebalCenter + halfBins - 1;
+  let dlmmRebalFees = 0;
+  let dlmmRebalHoursInRange = 0;
+  let dlmmRebalCount = 0;
+  let dlmmRebalCost = 0;
+  let dlmmRebalInitialPrice = startPrice;
+  // Use a higher rebalance cost for manual DLMM (default 50bps if config is 0, else config * 2)
+  const dlmmRebalCostBps = config.rebalanceCostBps > 0 ? config.rebalanceCostBps * 2 : 50;
 
   // ── CLMM model (Uniswap v3 / Orca style, fixed concentrated range, no shifting) ──
   // Uses same bin range as static but with tighter concentration (2x narrower)
@@ -222,14 +233,41 @@ export function simulateWindow(
       shiftFees += dexVolume * shiftEffectiveShare * config.feeBps / 10_000;
     }
 
-    // CPMM: always in range (full range), but lower fee capture due to spread liquidity
+    // DLMM with manual rebalancing: same bins, but rebalance triggers cost friction
     {
-      const dexVolume = c.volume / config.dexVolumeDiscount;
-      const cpmmEffectiveShare = config.compound
-        ? poolShare * (1 + cpmmFees / config.initialDeposit)
-        : poolShare;
-      // CPMM uses 30bps standard fee (typical Raydium/Orca legacy)
-      cpmmFees += dexVolume * cpmmEffectiveShare * 30 / 10_000;
+      const dlmmCloseInRange = closeBin >= dlmmRebalLower && closeBin <= dlmmRebalUpper;
+      const dlmmHighOut = highBin > dlmmRebalUpper;
+      const dlmmLowOut = lowBin < dlmmRebalLower;
+      const dlmmFullyOut = dlmmHighOut && dlmmLowOut;
+      const dlmmInRange = dlmmCloseInRange && !dlmmFullyOut;
+
+      if (dlmmInRange) {
+        dlmmRebalHoursInRange++;
+        const dexVolume = c.volume / config.dexVolumeDiscount;
+        const dlmmEffectiveShare = config.compound
+          ? poolShare * (1 + dlmmRebalFees / config.initialDeposit)
+          : poolShare;
+        dlmmRebalFees += dexVolume * dlmmEffectiveShare * config.feeBps / 10_000;
+      }
+
+      // DLMM rebalance check (same interval as MnM shift, but with higher friction)
+      if (i > 0 && i % config.shiftIntervalHours === 0) {
+        const drift = Math.abs(closeBin - dlmmRebalCenter);
+        if (drift > config.shiftThresholdBins) {
+          dlmmRebalCenter = closeBin;
+          dlmmRebalLower = dlmmRebalCenter - halfBins;
+          dlmmRebalUpper = dlmmRebalCenter + halfBins - 1;
+
+          const holdEquiv = holdSol * price + holdUsdc;
+          const ilFactor = computeILFactor(price, dlmmRebalInitialPrice, dlmmRebalCenter, config, binWeights);
+          const currentVal = Math.max(0, holdEquiv * (1 + ilFactor) + dlmmRebalFees);
+          const cost = currentVal * dlmmRebalCostBps / 10_000;
+          dlmmRebalCost += cost;
+          dlmmRebalFees -= cost;
+          dlmmRebalCount++;
+          dlmmRebalInitialPrice = price;
+        }
+      }
     }
 
     // CLMM: tighter range, higher concentration
@@ -279,13 +317,12 @@ export function simulateWindow(
   const shiftReturn = ((shiftValue - config.initialDeposit) / config.initialDeposit) * 100;
   const shiftIL = holdValue * shiftILFactor;
 
-  // CPMM IL: standard x*y=k impermanent loss formula
-  const priceRatio = endPrice / startPrice;
-  const cpmmILFactor = 2 * Math.sqrt(priceRatio) / (1 + priceRatio) - 1;
-  const cpmmBase = holdValue * (1 + cpmmILFactor);
-  const cpmmValue = cpmmBase + cpmmFees;
-  const cpmmReturn = ((cpmmValue - config.initialDeposit) / config.initialDeposit) * 100;
-  const cpmmIL = holdValue * cpmmILFactor;
+  // DLMM rebal IL: same bin structure, rebalanced to current center
+  const dlmmRebalILFactor = computeILFactor(endPrice, dlmmRebalInitialPrice, dlmmRebalCenter, config, binWeights);
+  const dlmmRebalBase = holdValue * (1 + dlmmRebalILFactor);
+  const dlmmRebalValue = dlmmRebalBase + dlmmRebalFees;
+  const dlmmRebalReturn = ((dlmmRebalValue - config.initialDeposit) / config.initialDeposit) * 100;
+  const dlmmRebalIL = holdValue * dlmmRebalILFactor;
 
   // CLMM IL: uses same bin-based IL but with the tighter CLMM range
   const clmmConfig = { ...config, numBins: clmmHalfBins * 2 };
@@ -319,14 +356,17 @@ export function simulateWindow(
     rebalanceCost,
     shiftBeatsStatic: shiftReturn > staticReturn,
     shiftBeatsHold: shiftReturn > holdReturn,
-    cpmmReturn,
-    cpmmFees,
-    cpmmIL,
+    dlmmRebalReturn,
+    dlmmRebalFees,
+    dlmmRebalIL,
+    dlmmRebalCost,
+    dlmmRebalCount,
+    dlmmRebalInRange: (dlmmRebalHoursInRange / totalHours) * 100,
     clmmReturn,
     clmmFees,
     clmmIL,
     clmmInRange: (clmmHoursInRange / totalHours) * 100,
-    shiftBeatsCpmm: shiftReturn > cpmmReturn,
+    shiftBeatsDlmmRebal: shiftReturn > dlmmRebalReturn,
     shiftBeatsClmm: shiftReturn > clmmReturn,
   };
 }
@@ -381,7 +421,7 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
       advantageMedian: 0, advantageP10: 0, advantageP25: 0, advantageP75: 0, advantageP90: 0,
       shiftBeatsStaticPct: 0, shiftBeatsHoldPct: 0,
       medianInRangeStatic: 0, medianInRangeShift: 0, medianShiftCount: 0, medianFeesDelta: 0,
-      cpmmMedian: 0, clmmMedian: 0, shiftBeatsCpmmPct: 0, shiftBeatsClmmPct: 0,
+      dlmmRebalMedian: 0, clmmMedian: 0, shiftBeatsDlmmRebalPct: 0, shiftBeatsClmmPct: 0,
       regimeBreakdown: [],
     };
   }
@@ -431,9 +471,9 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
     medianInRangeShift: median(hrs.map((r) => r.shiftInRange)),
     medianShiftCount: median(hrs.map((r) => r.shiftCount)),
     medianFeesDelta: median(hrs.map((r) => r.shiftFees - r.staticFees)),
-    cpmmMedian: median(hrs.map((r) => r.cpmmReturn)),
+    dlmmRebalMedian: median(hrs.map((r) => r.dlmmRebalReturn)),
     clmmMedian: median(hrs.map((r) => r.clmmReturn)),
-    shiftBeatsCpmmPct: hrs.filter((r) => r.shiftBeatsCpmm).length / hrs.length * 100,
+    shiftBeatsDlmmRebalPct: hrs.filter((r) => r.shiftBeatsDlmmRebal).length / hrs.length * 100,
     shiftBeatsClmmPct: hrs.filter((r) => r.shiftBeatsClmm).length / hrs.length * 100,
     regimeBreakdown,
   };
