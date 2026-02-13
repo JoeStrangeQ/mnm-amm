@@ -372,6 +372,8 @@ export function buildInitializePoolIx(
       { pubkey: pool, isSigner: false, isWritable: true },
       { pubkey: tokenMintX, isSigner: false, isWritable: false },
       { pubkey: tokenMintY, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
       { pubkey: authority, isSigner: true, isWritable: true },
       {
         pubkey: SystemProgram.programId,

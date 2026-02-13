@@ -1,10 +1,11 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::FeesClaimed;
 use crate::math::fee_math;
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
+use crate::token_utils;
 
 #[derive(Accounts)]
 pub struct ClaimFees<'info> {
@@ -17,38 +18,44 @@ pub struct ClaimFees<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
-    /// H-05: BinArray is now required to read per-bin fee growth accumulators.
     #[account(
         has_one = pool,
     )]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
-    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+    pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
-    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_x: Box<Account<'info, TokenAccount>>,
+    pub user_token_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_y: Box<Account<'info, TokenAccount>>,
+    pub user_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     pub owner: Signer<'info>,
-    pub token_program: Program<'info, Token>,
+
+    /// Token program for mint X
+    pub token_program_x: Interface<'info, TokenInterface>,
+    /// Token program for mint Y
+    pub token_program_y: Interface<'info, TokenInterface>,
 }
 
 pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
@@ -56,12 +63,10 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     let mut position = ctx.accounts.position.load_mut()?;
     let bin_array = ctx.accounts.bin_array.load()?;
 
-    // Validate the bin_array covers this position's range
     let pos_lower = position.lower_bin_id;
     let expected_array_index = pos_lower.div_euclid(BINS_PER_ARRAY as i32);
     require!(bin_array.index == expected_array_index, MnmError::InvalidBinArrayIndex);
 
-    // H-05: Compute per-bin fees using bin-level fee growth accumulators
     let mut total_fees_x: u64 = 0;
     let mut total_fees_y: u64 = 0;
 
@@ -84,21 +89,17 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
             total_fees_x = total_fees_x.saturating_add(fees_x);
             total_fees_y = total_fees_y.saturating_add(fees_y);
 
-            // Update checkpoint to current bin fee growth
             position.fee_checkpoint_x[i] = bin_array.bins[inner_index].fee_growth_x;
             position.fee_checkpoint_y[i] = bin_array.bins[inner_index].fee_growth_y;
         }
     }
 
-    // Add any previously accumulated unclaimed fees
     total_fees_x = total_fees_x.saturating_add(position.fees_owed_x);
     total_fees_y = total_fees_y.saturating_add(position.fees_owed_y);
 
-    // Reset accumulated fees
     position.fees_owed_x = 0;
     position.fees_owed_y = 0;
 
-    // Build PDA signer seeds
     let mint_x = pool.token_mint_x;
     let mint_y = pool.token_mint_y;
     let pool_bin_step = pool.bin_step;
@@ -115,37 +116,26 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
         &[pool_bump],
     ];
 
-    // Transfer fee X from vault to user
-    if total_fees_x > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_x.to_account_info(),
-                    to: ctx.accounts.user_token_x.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            total_fees_x,
-        )?;
-    }
+    let decimals_x = ctx.accounts.token_mint_x.decimals;
+    let decimals_y = ctx.accounts.token_mint_y.decimals;
 
-    // Transfer fee Y from vault to user
-    if total_fees_y > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_y.to_account_info(),
-                    to: ctx.accounts.user_token_y.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            total_fees_y,
-        )?;
-    }
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_x.to_account_info(),
+        &ctx.accounts.token_vault_x.to_account_info(),
+        &ctx.accounts.user_token_x.to_account_info(),
+        &ctx.accounts.token_mint_x.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        total_fees_x, decimals_x, signer_seeds,
+    )?;
+
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_y.to_account_info(),
+        &ctx.accounts.token_vault_y.to_account_info(),
+        &ctx.accounts.user_token_y.to_account_info(),
+        &ctx.accounts.token_mint_y.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        total_fees_y, decimals_y, signer_seeds,
+    )?;
 
     emit!(FeesClaimed {
         pool: ctx.accounts.pool.key(),

@@ -32,6 +32,8 @@ pub enum MnmError {
     Unauthorized,
     #[msg("Invalid token pair")]
     InvalidTokenPair,
+    #[msg("Invalid token program")]
+    InvalidTokenProgram,
     #[msg("Active bin ID out of range")]
     ActiveBinIdOutOfRange,
     #[msg("Position still has liquidity or unclaimed fees")]

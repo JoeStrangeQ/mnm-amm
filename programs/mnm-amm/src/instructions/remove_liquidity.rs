@@ -1,10 +1,11 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::LiquidityRemoved;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
+use crate::token_utils;
 
 #[derive(Accounts)]
 pub struct RemoveLiquidity<'info> {
@@ -27,32 +28,39 @@ pub struct RemoveLiquidity<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
-    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+    pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
-    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_x: Box<Account<'info, TokenAccount>>,
+    pub user_token_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_y: Box<Account<'info, TokenAccount>>,
+    pub user_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     pub owner: Signer<'info>,
-    pub token_program: Program<'info, Token>,
+
+    /// Token program for mint X
+    pub token_program_x: Interface<'info, TokenInterface>,
+    /// Token program for mint Y
+    pub token_program_y: Interface<'info, TokenInterface>,
 }
 
 pub fn handler(
@@ -88,7 +96,6 @@ pub fn handler(
 
         let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
-        // Update position shares — require sufficient shares
         let pos_index = (bin_id - position.lower_bin_id) as usize;
         require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
         require!(
@@ -115,7 +122,6 @@ pub fn handler(
         let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
         require!(total_bin_liquidity > 0, MnmError::InsufficientLiquidity);
 
-        // Compute proportional withdrawal based on share_amount vs total bin liquidity
         let withdraw_x = if total_bin_liquidity > 0 {
             ((bin.liquidity_x as u128 * share_amount as u128) / total_bin_liquidity as u128) as u64
         } else {
@@ -127,7 +133,6 @@ pub fn handler(
             0
         };
 
-        // Remove proportional shift liquidity (must be calculated before reducing bin liquidity)
         if bin.liquidity_x > 0 {
             let shift_remove_x = (withdraw_x as u128)
                 .checked_mul(bin.shift_liquidity_x as u128)
@@ -145,15 +150,12 @@ pub fn handler(
             bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_sub(shift_remove_y);
         }
 
-        // Reduce bin liquidity
         bin.liquidity_x = bin.liquidity_x.saturating_sub(withdraw_x);
         bin.liquidity_y = bin.liquidity_y.saturating_sub(withdraw_y);
 
-        // Clear bitmap bits if bin is empty
         if bin.liquidity_x == 0 && bin.liquidity_y == 0 {
             let bit_index = bin_id.rem_euclid(896) as u32;
             bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
-            // H-03: Clear bin_array.active_bins bit
             bitmap::clear_bit_u64(&mut bin_array.active_bins, inner_index as u32);
         }
 
@@ -161,7 +163,6 @@ pub fn handler(
             .checked_sub(share_amount)
             .ok_or(MnmError::MathOverflow)?;
 
-        // H-05: Update checkpoint to current bin fee growth
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 
@@ -169,13 +170,11 @@ pub fn handler(
         total_y = total_y.saturating_add(withdraw_y);
     }
 
-    // Update pool totals
     pool.total_liquidity_x = pool.total_liquidity_x.saturating_sub(total_x);
     pool.total_liquidity_y = pool.total_liquidity_y.saturating_sub(total_y);
 
     let bin_count = bin_ids.len() as u8;
 
-    // Build PDA signer seeds
     let mint_x = pool.token_mint_x;
     let mint_y = pool.token_mint_y;
     let pool_bin_step = pool.bin_step;
@@ -193,37 +192,26 @@ pub fn handler(
         &[pool_bump],
     ];
 
-    // Transfer token X from vault to user
-    if total_x > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_x.to_account_info(),
-                    to: ctx.accounts.user_token_x.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            total_x,
-        )?;
-    }
+    let decimals_x = ctx.accounts.token_mint_x.decimals;
+    let decimals_y = ctx.accounts.token_mint_y.decimals;
 
-    // Transfer token Y from vault to user
-    if total_y > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_y.to_account_info(),
-                    to: ctx.accounts.user_token_y.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            total_y,
-        )?;
-    }
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_x.to_account_info(),
+        &ctx.accounts.token_vault_x.to_account_info(),
+        &ctx.accounts.user_token_x.to_account_info(),
+        &ctx.accounts.token_mint_x.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        total_x, decimals_x, signer_seeds,
+    )?;
+
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_y.to_account_info(),
+        &ctx.accounts.token_vault_y.to_account_info(),
+        &ctx.accounts.user_token_y.to_account_info(),
+        &ctx.accounts.token_mint_y.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        total_y, decimals_y, signer_seeds,
+    )?;
 
     emit!(LiquidityRemoved {
         pool: pool_key,

@@ -53,8 +53,12 @@ pub struct PoolState {
     pub shift_cooldown_slots: u64,
     /// Slot of the last shift operation (0=never shifted)
     pub last_shift_slot: u64,
+    /// Token program for mint X (Token or Token-2022)
+    pub token_program_x: Pubkey,
+    /// Token program for mint Y (Token or Token-2022)
+    pub token_program_y: Pubkey,
     /// Reserved for future use
-    pub _reserved: [u8; 104],
+    pub _reserved: [u8; 40],
 }
 // Layout verification (repr(C), all fields 8-byte aligned):
 //   Offset   0: authority        (32 bytes)  -> Pubkey align=1
@@ -82,5 +86,7 @@ pub struct PoolState {
 //   Offset 251: _shift_padding   (5 bytes)   -> brings to 256 (8-aligned)
 //   Offset 256: shift_cooldown_slots (8 bytes) u64
 //   Offset 264: last_shift_slot  (8 bytes)   u64
-//   Offset 272: _reserved        (104 bytes)
+//   Offset 272: token_program_x  (32 bytes)  Pubkey
+//   Offset 304: token_program_y  (32 bytes)  Pubkey
+//   Offset 336: _reserved        (40 bytes)
 //   Total: 376 bytes (unchanged)

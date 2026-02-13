@@ -1,9 +1,10 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::{PoolPausedEvent, ProtocolFeesClaimed, ShiftConfigured};
 use crate::state::PoolState;
+use crate::token_utils;
 
 #[derive(Accounts)]
 pub struct PausePool<'info> {
@@ -43,34 +44,40 @@ pub struct ClaimProtocolFees<'info> {
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
-    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+    pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
-    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = recipient_x.owner == authority.key() @ MnmError::Unauthorized,
     )]
-    pub recipient_x: Box<Account<'info, TokenAccount>>,
+    pub recipient_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = recipient_y.owner == authority.key() @ MnmError::Unauthorized,
     )]
-    pub recipient_y: Box<Account<'info, TokenAccount>>,
+    pub recipient_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(constraint = authority.key() == pool.load()?.authority)]
     pub authority: Signer<'info>,
 
-    pub token_program: Program<'info, Token>,
+    /// Token program for mint X
+    pub token_program_x: Interface<'info, TokenInterface>,
+    /// Token program for mint Y
+    pub token_program_y: Interface<'info, TokenInterface>,
 }
 
 #[derive(Accounts)]
@@ -132,35 +139,26 @@ pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()
         &[pool_bump],
     ];
 
-    if fees_x > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_x.to_account_info(),
-                    to: ctx.accounts.recipient_x.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            fees_x,
-        )?;
-    }
+    let decimals_x = ctx.accounts.token_mint_x.decimals;
+    let decimals_y = ctx.accounts.token_mint_y.decimals;
 
-    if fees_y > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.token_vault_y.to_account_info(),
-                    to: ctx.accounts.recipient_y.to_account_info(),
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            fees_y,
-        )?;
-    }
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_x.to_account_info(),
+        &ctx.accounts.token_vault_x.to_account_info(),
+        &ctx.accounts.recipient_x.to_account_info(),
+        &ctx.accounts.token_mint_x.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        fees_x, decimals_x, signer_seeds,
+    )?;
+
+    token_utils::transfer_from_vault(
+        &ctx.accounts.token_program_y.to_account_info(),
+        &ctx.accounts.token_vault_y.to_account_info(),
+        &ctx.accounts.recipient_y.to_account_info(),
+        &ctx.accounts.token_mint_y.to_account_info(),
+        &ctx.accounts.pool.to_account_info(),
+        fees_y, decimals_y, signer_seeds,
+    )?;
 
     emit!(ProtocolFeesClaimed {
         pool: ctx.accounts.pool.key(),

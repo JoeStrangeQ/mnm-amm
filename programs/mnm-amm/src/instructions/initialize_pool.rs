@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::Mint;
+use anchor_spl::token_interface::{Mint, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::PoolCreated;
@@ -17,8 +17,13 @@ pub struct InitializePool<'info> {
     )]
     pub pool: AccountLoader<'info, PoolState>,
 
-    pub token_mint_x: Box<Account<'info, Mint>>,
-    pub token_mint_y: Box<Account<'info, Mint>>,
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
+    /// Token program for mint X (Token or Token-2022)
+    pub token_program_x: Interface<'info, TokenInterface>,
+    /// Token program for mint Y (Token or Token-2022)
+    pub token_program_y: Interface<'info, TokenInterface>,
 
     #[account(mut)]
     pub authority: Signer<'info>,
@@ -36,9 +41,6 @@ pub fn handler(
     require!(bin_step >= 1 && bin_step <= 500, MnmError::InvalidBinStep);
     require!(protocol_fee_bps < 1000, MnmError::ExcessiveFee);
     require!(lp_fee_bps < 1000, MnmError::ExcessiveFee);
-    // Kani verification found: compute_fee can return fee > amount if total_bps > 10000.
-    // Individual checks above cap each at 999, so max total = 1998 — safe.
-    // Belt-and-suspenders: explicitly validate combined fee.
     require!(
         (protocol_fee_bps as u32 + lp_fee_bps as u32) <= 10_000,
         MnmError::ExcessiveFee
@@ -47,8 +49,17 @@ pub fn handler(
         ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
         MnmError::InvalidTokenPair
     );
-    // Cap active_bin_id dynamically based on bin_step to prevent Q64.64 overflow.
-    // Larger bin_steps have a smaller safe range (e.g., bin_step=500 → ±880 bins).
+
+    // Validate that the token programs own their respective mints
+    require!(
+        *ctx.accounts.token_mint_x.to_account_info().owner == ctx.accounts.token_program_x.key(),
+        MnmError::InvalidTokenProgram
+    );
+    require!(
+        *ctx.accounts.token_mint_y.to_account_info().owner == ctx.accounts.token_program_y.key(),
+        MnmError::InvalidTokenProgram
+    );
+
     let max_bin = crate::math::bin_math::max_safe_bin_id(bin_step);
     require!(
         active_bin_id >= -max_bin && active_bin_id <= max_bin,
@@ -64,6 +75,8 @@ pub fn handler(
     pool.protocol_fee_bps = protocol_fee_bps;
     pool.lp_fee_bps = lp_fee_bps;
     pool.bump = ctx.bumps.pool;
+    pool.token_program_x = ctx.accounts.token_program_x.key();
+    pool.token_program_y = ctx.accounts.token_program_y.key();
 
     emit!(PoolCreated {
         pool: ctx.accounts.pool.key(),

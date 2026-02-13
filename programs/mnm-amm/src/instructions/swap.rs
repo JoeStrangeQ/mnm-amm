@@ -1,10 +1,11 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::SwapExecuted;
 use crate::math::{bin_math, bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, TickMap};
+use crate::token_utils;
 
 const MAX_BIN_CROSSINGS: u8 = 4;
 
@@ -22,32 +23,39 @@ pub struct Swap<'info> {
     #[account(mut)]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
-    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+    pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
-    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_in.owner == user.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_in: Box<Account<'info, TokenAccount>>,
+    pub user_token_in: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_out.owner == user.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_out: Box<Account<'info, TokenAccount>>,
+    pub user_token_out: Box<InterfaceAccount<'info, TokenAccount>>,
 
     pub user: Signer<'info>,
-    pub token_program: Program<'info, Token>,
+
+    /// Token program for the input token
+    pub token_program_in: Interface<'info, TokenInterface>,
+    /// Token program for the output token
+    pub token_program_out: Interface<'info, TokenInterface>,
 }
 
 pub fn handler(
@@ -61,6 +69,15 @@ pub fn handler(
     let pool_key = ctx.accounts.pool.key();
     let mut pool = ctx.accounts.pool.load_mut()?;
     require!(pool.is_paused == 0, MnmError::PoolPaused);
+
+    // Validate token programs match pool config
+    let (expected_tp_in, expected_tp_out) = if swap_x_to_y {
+        (pool.token_program_x, pool.token_program_y)
+    } else {
+        (pool.token_program_y, pool.token_program_x)
+    };
+    require!(ctx.accounts.token_program_in.key() == expected_tp_in, MnmError::InvalidTokenProgram);
+    require!(ctx.accounts.token_program_out.key() == expected_tp_out, MnmError::InvalidTokenProgram);
 
     let tick_map = ctx.accounts.tick_map.load()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
@@ -84,7 +101,6 @@ pub fn handler(
 
         let price = bin_math::get_price_from_bin_id(current_bin_id, bin_step);
 
-        // Deduct fee from input
         let fee = bin_math::compute_fee(remaining_in, total_fee_bps);
         let amount_after_fee = remaining_in.saturating_sub(fee);
 
@@ -96,7 +112,6 @@ pub fn handler(
             swap_x_to_y,
         );
 
-        // Update bin liquidity
         if swap_x_to_y {
             bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
             bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
@@ -105,17 +120,13 @@ pub fn handler(
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
         }
 
-        // Determine fee and total consumed — avoid dust loss from double computation
         let (fee_for_consumed, consumed_with_fee) = if amount_consumed >= amount_after_fee {
-            // Bin absorbed everything — consume all remaining input including full fee
             (fee, remaining_in)
         } else {
-            // Partial fill — proportional fee on consumed amount
             let f = bin_math::compute_fee(amount_consumed, total_fee_bps);
             (f, amount_consumed.saturating_add(f))
         };
 
-        // Split fee proportionally between LP and protocol
         let lp_fee = if total_fee_bps > 0 {
             ((fee_for_consumed as u128 * pool.lp_fee_bps as u128) / total_fee_bps as u128) as u64
         } else {
@@ -123,7 +134,6 @@ pub fn handler(
         };
         let protocol_fee = fee_for_consumed.saturating_sub(lp_fee);
 
-        // Update fee accumulators
         let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
         if swap_x_to_y {
             bin.fee_growth_x = fee_math::update_fee_growth(bin.fee_growth_x, lp_fee, total_bin_liquidity);
@@ -137,10 +147,8 @@ pub fn handler(
 
         total_fee = total_fee.saturating_add(fee_for_consumed);
         total_out = total_out.saturating_add(amount_out);
-
         remaining_in = remaining_in.saturating_sub(consumed_with_fee);
 
-        // Check if bin is exhausted and we need to cross
         let bin_exhausted = if swap_x_to_y {
             bin.liquidity_y == 0
         } else {
@@ -151,10 +159,8 @@ pub fn handler(
             crossings += 1;
             require!(crossings <= MAX_BIN_CROSSINGS, MnmError::MaxCrossingsExceeded);
 
-            // H-03 fix: Use bin_array.active_bins (1:1 mapping) instead of
-            // tick_map.bitmap which aliases via rem_euclid(896).
             let inner_idx = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as u32;
-            let direction = !swap_x_to_y; // x_to_y searches decreasing, y_to_x searches increasing
+            let direction = !swap_x_to_y;
             let next_inner = if direction {
                 bitmap::next_set_bit_u64(bin_array.active_bins, inner_idx.saturating_add(1), true)
             } else {
@@ -170,9 +176,7 @@ pub fn handler(
                     let new_inner_index = next as usize;
                     let old_inner_index = inner_idx as usize;
 
-                    // Inline bin shifting: move shift liquidity from exhausted bin to next bin
                     if pool.shift_enabled != 0 {
-                        // Check shift cooldown — skip shift silently if cooling down
                         let cooldown_active = if pool.shift_cooldown_slots > 0 {
                             let clock = Clock::get()?;
                             clock.slot < pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots)
@@ -186,14 +190,13 @@ pub fn handler(
 
                             if sx > 0 || sy > 0 {
                                 let should_shift = match pool.shift_default_mode {
-                                    1 => swap_x_to_y,   // right: shift when price goes up (X->Y)
-                                    2 => !swap_x_to_y,  // left: shift when price goes down (Y->X)
-                                    3 => true,           // both: always shift
-                                    _ => false,          // static: never
+                                    1 => swap_x_to_y,
+                                    2 => !swap_x_to_y,
+                                    3 => true,
+                                    _ => false,
                                 };
 
                                 if should_shift {
-                                    // Remove shift liquidity from exhausted bin
                                     bin_array.bins[old_inner_index].shift_liquidity_x = 0;
                                     bin_array.bins[old_inner_index].shift_liquidity_y = 0;
                                     bin_array.bins[old_inner_index].liquidity_x =
@@ -201,7 +204,6 @@ pub fn handler(
                                     bin_array.bins[old_inner_index].liquidity_y =
                                         bin_array.bins[old_inner_index].liquidity_y.saturating_sub(sy);
 
-                                    // Add shift liquidity to destination (next active) bin
                                     bin_array.bins[new_inner_index].shift_liquidity_x =
                                         bin_array.bins[new_inner_index].shift_liquidity_x.saturating_add(sx);
                                     bin_array.bins[new_inner_index].shift_liquidity_y =
@@ -211,7 +213,6 @@ pub fn handler(
                                     bin_array.bins[new_inner_index].liquidity_y =
                                         bin_array.bins[new_inner_index].liquidity_y.saturating_add(sy);
 
-                                    // Update active_bins bitmap
                                     if bin_array.bins[old_inner_index].liquidity_x == 0
                                         && bin_array.bins[old_inner_index].liquidity_y == 0
                                     {
@@ -219,18 +220,16 @@ pub fn handler(
                                     }
                                     bin_array.active_bins |= 1u64 << new_inner_index;
 
-                                    // Record shift timestamp
                                     pool.last_shift_slot = Clock::get()?.slot;
                                 }
                             }
                         }
                     }
 
-                    // Reconstruct actual bin ID from inner index + array base
                     let array_base = bin_array.index * BINS_PER_ARRAY as i32;
                     current_bin_id = array_base + (next as i32);
                 }
-                None => break, // No more active bins in this array
+                None => break,
             }
         } else {
             break;
@@ -239,11 +238,9 @@ pub fn handler(
 
     require!(total_out >= min_amount_out, MnmError::SlippageExceeded);
 
-    // Update active bin
     pool.active_bin_id = current_bin_id;
     let final_active_bin = current_bin_id;
 
-    // Build PDA signer seeds for vault transfers
     let mint_x = pool.token_mint_x;
     let mint_y = pool.token_mint_y;
     let pool_bin_step = pool.bin_step;
@@ -260,13 +257,18 @@ pub fn handler(
         &[pool_bump],
     ];
 
-    // Transfer input tokens from user to vault
-    let (vault_in, vault_out, user_in, user_out) = if swap_x_to_y {
+    let (vault_in, vault_out, user_in, user_out, mint_in, mint_out, tp_in, tp_out, decimals_in, decimals_out) = if swap_x_to_y {
         (
             ctx.accounts.token_vault_x.to_account_info(),
             ctx.accounts.token_vault_y.to_account_info(),
             ctx.accounts.user_token_in.to_account_info(),
             ctx.accounts.user_token_out.to_account_info(),
+            ctx.accounts.token_mint_x.to_account_info(),
+            ctx.accounts.token_mint_y.to_account_info(),
+            ctx.accounts.token_program_in.to_account_info(),
+            ctx.accounts.token_program_out.to_account_info(),
+            ctx.accounts.token_mint_x.decimals,
+            ctx.accounts.token_mint_y.decimals,
         )
     } else {
         (
@@ -274,39 +276,27 @@ pub fn handler(
             ctx.accounts.token_vault_x.to_account_info(),
             ctx.accounts.user_token_in.to_account_info(),
             ctx.accounts.user_token_out.to_account_info(),
+            ctx.accounts.token_mint_y.to_account_info(),
+            ctx.accounts.token_mint_x.to_account_info(),
+            ctx.accounts.token_program_in.to_account_info(),
+            ctx.accounts.token_program_out.to_account_info(),
+            ctx.accounts.token_mint_y.decimals,
+            ctx.accounts.token_mint_x.decimals,
         )
     };
 
     let actual_in = amount_in.saturating_sub(remaining_in);
-    if actual_in > 0 {
-        token::transfer(
-            CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: user_in,
-                    to: vault_in,
-                    authority: ctx.accounts.user.to_account_info(),
-                },
-            ),
-            actual_in,
-        )?;
-    }
+    token_utils::transfer_from_user(
+        &tp_in, &user_in, &vault_in, &mint_in,
+        &ctx.accounts.user.to_account_info(),
+        actual_in, decimals_in,
+    )?;
 
-    // Transfer output tokens from vault to user (PDA-signed)
-    if total_out > 0 {
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: vault_out,
-                    to: user_out,
-                    authority: ctx.accounts.pool.to_account_info(),
-                },
-                &[signer_seeds],
-            ),
-            total_out,
-        )?;
-    }
+    token_utils::transfer_from_vault(
+        &tp_out, &vault_out, &user_out, &mint_out,
+        &ctx.accounts.pool.to_account_info(),
+        total_out, decimals_out, signer_seeds,
+    )?;
 
     emit!(SwapExecuted {
         pool: pool_key,

@@ -1,10 +1,11 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::events::LiquidityAdded;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
+use crate::token_utils;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct LiquidityParam {
@@ -34,34 +35,40 @@ pub struct AddLiquidity<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
-    pub token_vault_x: Box<Account<'info, TokenAccount>>,
+    pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
-    pub token_vault_y: Box<Account<'info, TokenAccount>>,
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_x: Box<Account<'info, TokenAccount>>,
+    pub user_token_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(
         mut,
         constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
-    pub user_token_y: Box<Account<'info, TokenAccount>>,
+    pub user_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
     #[account(mut)]
     pub owner: Signer<'info>,
 
-    pub token_program: Program<'info, Token>,
+    /// Token program for mint X
+    pub token_program_x: Interface<'info, TokenInterface>,
+    /// Token program for mint Y
+    pub token_program_y: Interface<'info, TokenInterface>,
 }
 
 pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>) -> Result<()> {
@@ -72,10 +79,12 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
     let mut pool = ctx.accounts.pool.load_mut()?;
     require!(pool.is_paused == 0, MnmError::PoolPaused);
 
+    // Validate token programs
+    require!(ctx.accounts.token_program_x.key() == pool.token_program_x, MnmError::InvalidTokenProgram);
+    require!(ctx.accounts.token_program_y.key() == pool.token_program_y, MnmError::InvalidTokenProgram);
+
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
-
-    // Validate bin_array belongs to this pool
     require!(bin_array.pool == pool_key, MnmError::InvalidBinArrayIndex);
 
     let mut position = ctx.accounts.position.load_mut()?;
@@ -91,7 +100,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
 
         let inner_index = param.bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
-        // Validate bin is within position's fixed range (lower_bin_id is immutable after init)
         require!(
             param.bin_id >= position.lower_bin_id,
             MnmError::BinIndexOutOfRange
@@ -115,7 +123,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
         }
 
-        // Add liquidity to bin
         bin_array.bins[inner_index].liquidity_x = bin_array.bins[inner_index]
             .liquidity_x
             .checked_add(param.amount_x)
@@ -125,7 +132,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .checked_add(param.amount_y)
             .ok_or(MnmError::MathOverflow)?;
 
-        // Track shift liquidity for dynamic bin shifting positions
         if position.shift_mode != 0 {
             bin_array.bins[inner_index].shift_liquidity_x = bin_array.bins[inner_index]
                 .shift_liquidity_x
@@ -135,14 +141,10 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
                 .saturating_add(param.amount_y);
         }
 
-        // Set bit in tick_map bitmap (backwards compat)
         let bit_index = param.bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);
-
-        // H-03: Set bit in bin_array.active_bins (1:1 mapping, no aliasing)
         bitmap::set_bit_u64(&mut bin_array.active_bins, inner_index as u32);
 
-        // Track upper bound (informational, doesn't affect indexing)
         if param.bin_id > position.upper_bin_id {
             position.upper_bin_id = param.bin_id;
         }
@@ -152,7 +154,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .checked_add(shares)
             .ok_or(MnmError::MathOverflow)?;
 
-        // H-05: Snapshot current bin fee growth into position checkpoints
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 
@@ -160,7 +161,6 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         total_y = total_y.checked_add(param.amount_y).ok_or(MnmError::MathOverflow)?;
     }
 
-    // Update pool totals
     pool.total_liquidity_x = pool.total_liquidity_x
         .checked_add(total_x)
         .ok_or(MnmError::MathOverflow)?;
@@ -170,41 +170,31 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
 
     let bin_count = liquidity_params.len() as u8;
 
-    // Drop mutable borrows before CPI
     drop(pool);
     drop(tick_map);
     drop(bin_array);
     drop(position);
 
-    // Transfer token X from user to vault
-    if total_x > 0 {
-        token::transfer(
-            CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.user_token_x.to_account_info(),
-                    to: ctx.accounts.token_vault_x.to_account_info(),
-                    authority: ctx.accounts.owner.to_account_info(),
-                },
-            ),
-            total_x,
-        )?;
-    }
+    let decimals_x = ctx.accounts.token_mint_x.decimals;
+    let decimals_y = ctx.accounts.token_mint_y.decimals;
 
-    // Transfer token Y from user to vault
-    if total_y > 0 {
-        token::transfer(
-            CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
-                Transfer {
-                    from: ctx.accounts.user_token_y.to_account_info(),
-                    to: ctx.accounts.token_vault_y.to_account_info(),
-                    authority: ctx.accounts.owner.to_account_info(),
-                },
-            ),
-            total_y,
-        )?;
-    }
+    token_utils::transfer_from_user(
+        &ctx.accounts.token_program_x.to_account_info(),
+        &ctx.accounts.user_token_x.to_account_info(),
+        &ctx.accounts.token_vault_x.to_account_info(),
+        &ctx.accounts.token_mint_x.to_account_info(),
+        &ctx.accounts.owner.to_account_info(),
+        total_x, decimals_x,
+    )?;
+
+    token_utils::transfer_from_user(
+        &ctx.accounts.token_program_y.to_account_info(),
+        &ctx.accounts.user_token_y.to_account_info(),
+        &ctx.accounts.token_vault_y.to_account_info(),
+        &ctx.accounts.token_mint_y.to_account_info(),
+        &ctx.accounts.owner.to_account_info(),
+        total_y, decimals_y,
+    )?;
 
     emit!(LiquidityAdded {
         pool: pool_key,
