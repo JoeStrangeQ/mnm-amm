@@ -120,7 +120,7 @@ async function main() {
   console.log(`Wallet: ${payer.publicKey.toBase58()}`);
   console.log(`Balance: ${(balance / LAMPORTS_PER_SOL).toFixed(4)} SOL\n`);
 
-  if (balance < 2 * LAMPORTS_PER_SOL) {
+  if (balance < 1.5 * LAMPORTS_PER_SOL) {
     console.error("Need at least 2 SOL on devnet. Run: solana airdrop 2 --url devnet");
     process.exit(1);
   }
