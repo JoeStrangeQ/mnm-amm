@@ -206,11 +206,14 @@ export function AddLiquidityForm({
       }
 
       // Send as a single transaction — one wallet signature
-      await client.provider.sendAndConfirm(tx);
+      const sig = await client.provider.sendAndConfirm(tx);
+      console.log('Add liquidity tx:', sig);
 
       setSuccess('Liquidity added successfully');
       setAmountX('');
       setAmountY('');
+      // Wait for RPC to index the new position before refreshing
+      await new Promise((r) => setTimeout(r, 2000));
       onSuccess();
     } catch (err: any) {
       setError(err.message || 'Failed to add liquidity');
