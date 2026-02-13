@@ -36,6 +36,13 @@ pub fn handler(
     require!(bin_step >= 1 && bin_step <= 500, MnmError::InvalidBinStep);
     require!(protocol_fee_bps < 1000, MnmError::ExcessiveFee);
     require!(lp_fee_bps < 1000, MnmError::ExcessiveFee);
+    // Kani verification found: compute_fee can return fee > amount if total_bps > 10000.
+    // Individual checks above cap each at 999, so max total = 1998 — safe.
+    // Belt-and-suspenders: explicitly validate combined fee.
+    require!(
+        (protocol_fee_bps as u32 + lp_fee_bps as u32) <= 10_000,
+        MnmError::ExcessiveFee
+    );
     require!(
         ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
         MnmError::InvalidTokenPair
