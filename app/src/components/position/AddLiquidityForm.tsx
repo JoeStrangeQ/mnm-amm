@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { formatBN } from '@/lib/format';
 
+type DistributionType = 'uniform' | 'bell-curve' | 'concentrated';
+
 interface AddLiquidityFormProps {
   pool: PoolState;
   poolAddress: PublicKey;
@@ -35,9 +37,47 @@ export function AddLiquidityForm({
   );
   const [amountX, setAmountX] = useState('');
   const [amountY, setAmountY] = useState('');
+  const [distributionType, setDistributionType] = useState<DistributionType>('bell-curve');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Calculate distribution weights for given range and type
+  const calculateDistributionWeights = useCallback((
+    lower: number,
+    upper: number,
+    center: number,
+    type: DistributionType
+  ): number[] => {
+    const numBins = upper - lower + 1;
+    const weights: number[] = [];
+
+    for (let binId = lower; binId <= upper; binId++) {
+      switch (type) {
+        case 'uniform':
+          weights.push(1);
+          break;
+        case 'bell-curve': {
+          const sigma = numBins / 4;
+          const weight = Math.exp(-((binId - center) ** 2) / (2 * sigma ** 2));
+          weights.push(weight);
+          break;
+        }
+        case 'concentrated': {
+          // Triangular distribution peaked at center
+          const distance = Math.abs(binId - center);
+          const maxDistance = Math.max(center - lower, upper - center);
+          const weight = maxDistance > 0 ? Math.max(0, 1 - distance / maxDistance) : 1;
+          weights.push(weight);
+          break;
+        }
+      }
+    }
+
+    // Normalize weights to sum to 1
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    return weights.map(w => w / total);
+  }, []);
 
   const handleSubmit = useCallback(async () => {
     if (!tokenAccountX || !tokenAccountY) return;
@@ -69,15 +109,20 @@ export function AddLiquidityForm({
     setSuccess('');
 
     try {
-      const perBinX = totalX.div(new BN(numBins));
-      const perBinY = totalY.div(new BN(numBins));
-
+      // Calculate distribution weights
+      const weights = calculateDistributionWeights(lower, upper, pool.activeBinId, distributionType);
+      
       const liquidityParams: LiquidityParam[] = [];
-      for (let binId = lower; binId <= upper; binId++) {
+      for (let i = 0; i < numBins; i++) {
+        const binId = lower + i;
+        const weight = weights[i];
+        const binAmountX = totalX.mul(new BN(Math.floor(weight * 1000000))).div(new BN(1000000));
+        const binAmountY = totalY.mul(new BN(Math.floor(weight * 1000000))).div(new BN(1000000));
+        
         liquidityParams.push({
           binId,
-          amountX: perBinX,
-          amountY: perBinY,
+          amountX: binAmountX,
+          amountY: binAmountY,
         });
       }
 
@@ -108,6 +153,9 @@ export function AddLiquidityForm({
     upperBin,
     amountX,
     amountY,
+    distributionType,
+    calculateDistributionWeights,
+    pool.activeBinId,
     tokenAccountX,
     tokenAccountY,
     onSuccess,
