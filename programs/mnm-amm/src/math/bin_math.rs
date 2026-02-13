@@ -7,10 +7,34 @@
 /// Q64.64 fixed-point constant: 1.0
 pub const Q64_ONE: u128 = 1u128 << 64;
 
+/// Maximum safe bin ID for a given bin_step to stay within Q64.64 range.
+/// Beyond this, price computation overflows and loses monotonicity.
+/// Formula: floor(64 * ln(2) / ln(1 + bin_step/10000))
+/// Precomputed for key values; uses conservative estimate for others.
+pub fn max_safe_bin_id(bin_step: u16) -> i32 {
+    // 64 * ln(2) ≈ 44.3614
+    // max_bin ≈ 44.3614 / ln(1 + bin_step/10000)
+    // For small x, ln(1+x) ≈ x, so max_bin ≈ 443614 / bin_step
+    // Use slightly conservative factor to account for saturation effects
+    if bin_step == 0 {
+        return i32::MAX;
+    }
+    let max = 440000i64 / (bin_step as i64);
+    max.min(100_000) as i32
+}
+
 /// Compute the price for a bin using Q64.64 fixed-point.
 /// price = (1 + bin_step/10000) ^ bin_id
 /// Returns price in Q64.64 format.
+/// If bin_id exceeds safe range, saturates to max/min price.
 pub fn get_price_from_bin_id(bin_id: i32, bin_step: u16) -> u128 {
+    let max_bin = max_safe_bin_id(bin_step);
+    if bin_id > max_bin {
+        return u128::MAX; // Saturate to max price
+    }
+    if bin_id < -max_bin {
+        return 1; // Minimum representable price (near zero)
+    }
     // base = 1 + bin_step / 10000 in Q64.64
     // bin_step is in basis points, e.g., 10 = 0.10%
     let base = Q64_ONE + (Q64_ONE * bin_step as u128) / 10000;
@@ -66,8 +90,8 @@ pub fn q64_mul(a: u128, b: u128) -> u128 {
     let hi_lo = a_hi * b_lo;
     let hi_hi = a_hi * b_hi;
 
-    let mid = lo_hi + hi_lo + (lo_lo >> 64);
-    hi_hi.checked_shl(64).unwrap_or(0) + mid
+    let mid = lo_hi.saturating_add(hi_lo).saturating_add(lo_lo >> 64);
+    hi_hi.checked_shl(64).unwrap_or(0).saturating_add(mid)
 }
 
 /// Divide in Q64.64: (a << 64) / b
@@ -100,14 +124,24 @@ pub fn q64_div(a: u128, b: u128) -> u128 {
 
     // a_hi * floor((2^128-1)/b) + a_hi * adjustment
     let hi_quotient = a_hi.checked_mul(q_unit).unwrap_or(u128::MAX);
-    let hi_remainder = a_hi * (r_unit + 1); // +1 for the -1 in MAX
+    let hi_remainder = a_hi.checked_mul(r_unit.saturating_add(1)).unwrap_or(u128::MAX);
 
     // For the low part: a_lo << 64 fits in u128 since a_lo < 2^64
     let lo_result = (a_lo << 64) / b;
     let lo_carry = (a_lo << 64) % b;
 
-    // Combine
-    let carry_result = (hi_remainder + lo_carry) / b;
+    // Combine — use checked add to avoid overflow
+    let carry_result = match hi_remainder.checked_add(lo_carry) {
+        Some(sum) => sum / b,
+        None => {
+            // hi_remainder + lo_carry overflows u128, do it in two parts
+            // (hi_remainder / b) + (lo_carry / b) + adjustment
+            let q1 = hi_remainder / b;
+            let r1 = hi_remainder % b;
+            let q2 = (r1.saturating_add(lo_carry)) / b;
+            q1.saturating_add(q2)
+        }
+    };
     hi_quotient.saturating_add(lo_result).saturating_add(carry_result)
 }
 

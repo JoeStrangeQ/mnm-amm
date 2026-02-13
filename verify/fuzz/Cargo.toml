@@ -1,0 +1,30 @@
+[package]
+name = "mnm-amm-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+mnm-amm-verify = { path = ".." }
+arbitrary = { version = "1", features = ["derive"] }
+
+[[bin]]
+name = "fuzz_bin_math"
+path = "fuzz_targets/fuzz_bin_math.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_swap"
+path = "fuzz_targets/fuzz_swap.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_fee_math"
+path = "fuzz_targets/fuzz_fee_math.rs"
+doc = false

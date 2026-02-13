@@ -21,7 +21,15 @@ pub fn compute_fees_owed(
     liquidity: u64,
 ) -> u64 {
     let delta = fee_growth_current.wrapping_sub(fee_growth_checkpoint);
-    ((delta * liquidity as u128) >> 64) as u64
+    // Use split multiplication to avoid overflow: (delta * liquidity) >> 64
+    let delta_hi = delta >> 64;
+    let delta_lo = delta & 0xFFFFFFFFFFFFFFFF;
+    let liq = liquidity as u128;
+    // (delta_hi * 2^64 + delta_lo) * liq >> 64
+    // = delta_hi * liq + (delta_lo * liq) >> 64
+    let hi_part = delta_hi.saturating_mul(liq);
+    let lo_part = (delta_lo * liq) >> 64;
+    hi_part.saturating_add(lo_part) as u64
 }
 
 #[cfg(test)]

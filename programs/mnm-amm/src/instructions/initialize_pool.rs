@@ -47,10 +47,11 @@ pub fn handler(
         ctx.accounts.token_mint_x.key() != ctx.accounts.token_mint_y.key(),
         MnmError::InvalidTokenPair
     );
-    // Cap active_bin_id to range where Q64.64 price math is safe
-    // For bin_step=1 (0.01%): (1.0001)^443636 ≈ 2^64
+    // Cap active_bin_id dynamically based on bin_step to prevent Q64.64 overflow.
+    // Larger bin_steps have a smaller safe range (e.g., bin_step=500 → ±880 bins).
+    let max_bin = crate::math::bin_math::max_safe_bin_id(bin_step);
     require!(
-        active_bin_id >= -100_000 && active_bin_id <= 100_000,
+        active_bin_id >= -max_bin && active_bin_id <= max_bin,
         MnmError::ActiveBinIdOutOfRange
     );
 
