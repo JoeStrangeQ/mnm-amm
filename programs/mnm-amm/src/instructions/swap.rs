@@ -66,6 +66,16 @@ pub fn handler(
 ) -> Result<()> {
     require!(amount_in > 0, MnmError::SwapAmountTooSmall);
 
+    // Calculate the transfer fee on the input token (Token-2022 with TransferFeeConfig).
+    // The vault receives amount_in minus the transfer fee, so we use the post-fee amount
+    // for swap math to keep pool accounting consistent with actual vault balances.
+    let mint_in_info = if swap_x_to_y {
+        ctx.accounts.token_mint_x.to_account_info()
+    } else {
+        ctx.accounts.token_mint_y.to_account_info()
+    };
+    let effective_amount_in = token_utils::get_amount_after_transfer_fee(&mint_in_info, amount_in)?;
+
     let pool_key = ctx.accounts.pool.key();
     let mut pool = ctx.accounts.pool.load_mut()?;
     require!(pool.is_paused == 0, MnmError::PoolPaused);
@@ -86,7 +96,7 @@ pub fn handler(
     let total_fee_bps = pool.lp_fee_bps + pool.protocol_fee_bps;
     let bin_step = pool.bin_step;
 
-    let mut remaining_in = amount_in;
+    let mut remaining_in = effective_amount_in;
     let mut total_out: u64 = 0;
     let mut total_fee: u64 = 0;
     let mut crossings: u8 = 0;
@@ -285,7 +295,19 @@ pub fn handler(
         )
     };
 
-    let actual_in = amount_in.saturating_sub(remaining_in);
+    // actual_in is how much was consumed by swap math (post-transfer-fee basis).
+    // We need to figure out how much the user should send (pre-transfer-fee basis).
+    let effective_consumed = effective_amount_in.saturating_sub(remaining_in);
+    // Calculate the pre-fee amount the user needs to send so vault receives effective_consumed.
+    // For tokens without transfer fee, this equals effective_consumed.
+    let actual_in = if effective_consumed == effective_amount_in {
+        amount_in // Full amount consumed, send the original amount_in
+    } else {
+        // Proportionally scale: actual_in / amount_in ≈ effective_consumed / effective_amount_in
+        // But simpler: compute transfer fee on effective_consumed to get the gross amount
+        let fee = token_utils::get_transfer_fee(&mint_in_info, effective_consumed)?;
+        effective_consumed.saturating_add(fee)
+    };
     token_utils::transfer_from_user(
         &tp_in, &user_in, &vault_in, &mint_in,
         &ctx.accounts.user.to_account_info(),
