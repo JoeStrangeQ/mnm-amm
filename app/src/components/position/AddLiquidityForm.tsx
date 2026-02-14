@@ -23,11 +23,19 @@ const TOKEN_PROGRAM_ID = new PublicKey(
 );
 
 type DistributionType = 'uniform' | 'bell-curve' | 'concentrated';
+type PositionSize = 'sniper' | 'standard' | 'wide' | 'custom';
 
 const DISTRIBUTION_OPTIONS: { value: DistributionType; label: string; desc: string }[] = [
   { value: 'bell-curve', label: 'Bell Curve', desc: 'Gaussian — concentrated at center' },
   { value: 'uniform', label: 'Uniform', desc: 'Equal across all bins' },
   { value: 'concentrated', label: 'Concentrated', desc: 'Triangular — peaked at active bin' },
+];
+
+const POSITION_SIZE_OPTIONS: { value: PositionSize; label: string; emoji: string; bins: number; desc: string; efficiency: string }[] = [
+  { value: 'sniper', label: 'Sniper', emoji: '🎯', bins: 3, desc: 'Max capital efficiency. Best with auto-shift.', efficiency: '~20x vs full range' },
+  { value: 'standard', label: 'Standard', emoji: '⚖️', bins: 10, desc: 'Balanced range. Good with auto-shift.', efficiency: '~6x vs full range' },
+  { value: 'wide', label: 'Wide', emoji: '🌊', bins: 30, desc: 'Set and forget. Works without shifting.', efficiency: '~2x vs full range' },
+  { value: 'custom', label: 'Custom', emoji: '✏️', bins: 0, desc: 'Set your own bin range.', efficiency: '' },
 ];
 
 function computeWeights(lower: number, upper: number, center: number, type: DistributionType): number[] {
@@ -56,22 +64,28 @@ function computeWeights(lower: number, upper: number, center: number, type: Dist
 }
 
 function DistributionPreview({ type, bins }: { type: DistributionType; bins: number }) {
-  const n = Math.min(bins, 20);
+  const n = Math.max(Math.min(bins, 40), 1);
+  const barWidth = Math.max(2, Math.min(6, 120 / n));
+  const gap = Math.max(0.5, barWidth * 0.25);
+  const totalWidth = n * (barWidth + gap);
   const weights = computeWeights(0, n - 1, Math.floor(n / 2), type);
   const max = Math.max(...weights, 0.001);
   return (
-    <svg viewBox={`0 0 ${n * 6} 24`} className="w-full h-6 opacity-60">
-      {weights.map((w, i) => (
-        <rect
-          key={i}
-          x={i * 6 + 1}
-          y={24 - (w / max) * 20}
-          width={4}
-          height={(w / max) * 20}
-          rx={1}
-          fill="var(--m-accent)"
-        />
-      ))}
+    <svg viewBox={`0 0 ${totalWidth} 28`} className="w-full h-8 opacity-70">
+      {weights.map((w, i) => {
+        const h = Math.max(1, (w / max) * 24);
+        return (
+          <rect
+            key={i}
+            x={i * (barWidth + gap)}
+            y={28 - h}
+            width={barWidth}
+            height={h}
+            rx={barWidth > 3 ? 1 : 0.5}
+            fill="var(--m-accent)"
+          />
+        );
+      })}
     </svg>
   );
 }
@@ -91,6 +105,8 @@ export function AddLiquidityForm({
   const { balanceX, balanceY, tokenAccountX, tokenAccountY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 
+  const [positionSize, setPositionSize] = useState<PositionSize>('standard');
+  const [autoShift, setAutoShift] = useState(true);
   const [lowerBin, setLowerBin] = useState(
     String(pool.activeBinId - 5)
   );
@@ -103,6 +119,18 @@ export function AddLiquidityForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const handlePositionSizeChange = useCallback((size: PositionSize) => {
+    setPositionSize(size);
+    if (size !== 'custom') {
+      const preset = POSITION_SIZE_OPTIONS.find(o => o.value === size)!;
+      const half = Math.floor(preset.bins / 2);
+      setLowerBin(String(pool.activeBinId - half));
+      setUpperBin(String(pool.activeBinId + half));
+    }
+    // Auto-enable shift for tight positions
+    if (size === 'sniper' || size === 'standard') setAutoShift(true);
+  }, [pool.activeBinId]);
 
   const handleSubmit = useCallback(async () => {
     if (!tokenAccountX || !tokenAccountY) return;
@@ -239,6 +267,70 @@ export function AddLiquidityForm({
     <Card>
       <h3 className="text-lg font-semibold mb-6">Add Liquidity</h3>
 
+      {/* ── Position Size ─────────────────────── */}
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
+          Position Size
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {POSITION_SIZE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => handlePositionSizeChange(opt.value)}
+              className={`rounded-lg px-2 py-2.5 text-center transition-all duration-150 border ${
+                positionSize === opt.value
+                  ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
+                  : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
+              }`}
+            >
+              <div className="text-base leading-none mb-1">{opt.emoji}</div>
+              <div className="text-xs font-medium">{opt.label}</div>
+              {opt.bins > 0 && <div className="text-[10px] text-m-text-tertiary mt-0.5">{opt.bins} bins</div>}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const preset = POSITION_SIZE_OPTIONS.find(o => o.value === positionSize);
+          if (!preset) return null;
+          return (
+            <div className="mt-3 space-y-1">
+              <p className="text-xs text-m-text-secondary">{preset.desc}</p>
+              {preset.efficiency && (
+                <p className="text-xs font-medium text-m-accent">{preset.efficiency}</p>
+              )}
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* ── Auto-Shift Toggle ─────────────────── */}
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
+        <label className="flex items-center gap-3 cursor-pointer group">
+          <button
+            role="switch"
+            aria-checked={autoShift}
+            onClick={() => setAutoShift(!autoShift)}
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors duration-150 ${
+              autoShift ? 'bg-m-accent border-m-accent/40' : 'bg-white/[0.08] border-white/[0.12]'
+            }`}
+          >
+            <span className={`block h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-4' : 'translate-x-0.5'} mt-[1px]`} />
+          </button>
+          <div>
+            <span className="text-sm text-m-text-primary font-medium">Enable Auto-Shift</span>
+            <p className="text-[10px] text-m-text-tertiary mt-0.5">
+              Liquidity automatically follows price. Recommended for Sniper and Standard positions.
+            </p>
+          </div>
+        </label>
+        {!autoShift && positionSize === 'sniper' && (
+          <p className="text-xs text-m-accent-warn mt-2">
+            ⚠️ Sniper positions without auto-shift may go out of range quickly.
+          </p>
+        )}
+      </div>
+
       {/* ── Bin Range Section ──────────────────── */}
       <div className="pb-5 mb-5 border-b border-white/[0.06]">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
@@ -246,8 +338,8 @@ export function AddLiquidityForm({
           Bin Range
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => setLowerBin(e.target.value)} />
-          <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => setUpperBin(e.target.value)} />
+          <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
+          <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => { setUpperBin(e.target.value); setPositionSize('custom'); }} />
         </div>
         <div className="flex items-center gap-3 mt-3">
           <span className="text-xs text-m-text-tertiary">Active bin: {pool.activeBinId}</span>
@@ -255,8 +347,7 @@ export function AddLiquidityForm({
             variant="ghost"
             size="sm"
             onClick={() => {
-              setLowerBin(String(pool.activeBinId - 5));
-              setUpperBin(String(pool.activeBinId + 5));
+              handlePositionSizeChange(positionSize === 'custom' ? 'standard' : positionSize);
             }}
           >
             Center on active
