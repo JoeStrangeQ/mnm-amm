@@ -104,11 +104,11 @@ describe("Property: Swap Output Monotonicity", () => {
       for (let i = 0; i <= 4; i++) {
         params.push({ binId: i, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) });
       }
-      await sendTx(freshCtx, [buildAddLiquidityIx(freshPs.pool, freshPs.tickMap, freshPs.binArray, lpPos, freshPs.vaultX, freshPs.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, freshPayer.publicKey, params)], [freshPayer]);
+      await sendTx(freshCtx, [buildAddLiquidityIx(freshPs.pool, freshPs.tickMap, freshPs.binArray, lpPos, freshPs.mintX.publicKey, freshPs.mintY.publicKey, freshPs.vaultX, freshPs.vaultY, lp.userTokenX.publicKey, lp.userTokenY.publicKey, freshPayer.publicKey, params)], [freshPayer]);
 
       const user = await setupUserTokens(freshCtx, freshPayer, freshPs.mintX.publicKey, freshPs.mintY.publicKey, freshPayer.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const yBefore = await getTokenBalance(freshCtx, user.userTokenY.publicKey);
-      await sendTx(freshCtx, [buildSwapIx(freshPs.pool, freshPs.tickMap, freshPs.binArray, freshPs.vaultX, freshPs.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, freshPayer.publicKey, amt, BigInt(0), true)], [freshPayer]);
+      await sendTx(freshCtx, [buildSwapIx(freshPs.pool, freshPs.tickMap, freshPs.binArray, freshPs.mintX.publicKey, freshPs.mintY.publicKey, freshPs.vaultX, freshPs.vaultY, user.userTokenX.publicKey, user.userTokenY.publicKey, freshPayer.publicKey, amt, BigInt(0), true)], [freshPayer]);
       const yAfter = await getTokenBalance(freshCtx, user.userTokenY.publicKey);
       outputs.push(yAfter - yBefore);
     }
@@ -231,12 +231,12 @@ describe("Property: Fee Symmetry", () => {
       const lp1 = await setupUserTokens(ctx1, payer1, ps1.mintX.publicKey, ps1.mintY.publicKey, payer1.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const [lpPos1] = getPositionAddress(ps1.pool, payer1.publicKey, 0);
       await sendTx(ctx1, [buildInitializePositionIx(ps1.pool, lpPos1, payer1.publicKey, 0)], [payer1]);
-      await sendTx(ctx1, [buildAddLiquidityIx(ps1.pool, ps1.tickMap, ps1.binArray, lpPos1, ps1.vaultX, ps1.vaultY, lp1.userTokenX.publicKey, lp1.userTokenY.publicKey, payer1.publicKey, [{ binId: 0, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) }])], [payer1]);
+      await sendTx(ctx1, [buildAddLiquidityIx(ps1.pool, ps1.tickMap, ps1.binArray, lpPos1, ps1.mintX.publicKey, ps1.mintY.publicKey, ps1.vaultX, ps1.vaultY, lp1.userTokenX.publicKey, lp1.userTokenY.publicKey, payer1.publicKey, [{ binId: 0, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) }])], [payer1]);
 
       const user1 = await setupUserTokens(ctx1, payer1, ps1.mintX.publicKey, ps1.mintY.publicKey, payer1.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const x1Before = await getTokenBalance(ctx1, user1.userTokenX.publicKey);
       const y1Before = await getTokenBalance(ctx1, user1.userTokenY.publicKey);
-      await sendTx(ctx1, [buildSwapIx(ps1.pool, ps1.tickMap, ps1.binArray, ps1.vaultX, ps1.vaultY, user1.userTokenX.publicKey, user1.userTokenY.publicKey, payer1.publicKey, swapAmt, BigInt(0), true)], [payer1]);
+      await sendTx(ctx1, [buildSwapIx(ps1.pool, ps1.tickMap, ps1.binArray, ps1.mintX.publicKey, ps1.mintY.publicKey, ps1.vaultX, ps1.vaultY, user1.userTokenX.publicKey, user1.userTokenY.publicKey, payer1.publicKey, swapAmt, BigInt(0), true)], [payer1]);
       const x1After = await getTokenBalance(ctx1, user1.userTokenX.publicKey);
       const y1After = await getTokenBalance(ctx1, user1.userTokenY.publicKey);
       const xSpent = x1Before - x1After;
@@ -249,12 +249,12 @@ describe("Property: Fee Symmetry", () => {
       const lp2 = await setupUserTokens(ctx2, payer2, ps2.mintX.publicKey, ps2.mintY.publicKey, payer2.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const [lpPos2] = getPositionAddress(ps2.pool, payer2.publicKey, 0);
       await sendTx(ctx2, [buildInitializePositionIx(ps2.pool, lpPos2, payer2.publicKey, 0)], [payer2]);
-      await sendTx(ctx2, [buildAddLiquidityIx(ps2.pool, ps2.tickMap, ps2.binArray, lpPos2, ps2.vaultX, ps2.vaultY, lp2.userTokenX.publicKey, lp2.userTokenY.publicKey, payer2.publicKey, [{ binId: 0, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) }])], [payer2]);
+      await sendTx(ctx2, [buildAddLiquidityIx(ps2.pool, ps2.tickMap, ps2.binArray, lpPos2, ps2.mintX.publicKey, ps2.mintY.publicKey, ps2.vaultX, ps2.vaultY, lp2.userTokenX.publicKey, lp2.userTokenY.publicKey, payer2.publicKey, [{ binId: 0, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) }])], [payer2]);
 
       const user2 = await setupUserTokens(ctx2, payer2, ps2.mintX.publicKey, ps2.mintY.publicKey, payer2.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const y2Before = await getTokenBalance(ctx2, user2.userTokenY.publicKey);
       const x2Before = await getTokenBalance(ctx2, user2.userTokenX.publicKey);
-      await sendTx(ctx2, [buildSwapIx(ps2.pool, ps2.tickMap, ps2.binArray, ps2.vaultX, ps2.vaultY, user2.userTokenY.publicKey, user2.userTokenX.publicKey, payer2.publicKey, swapAmt, BigInt(0), false)], [payer2]);
+      await sendTx(ctx2, [buildSwapIx(ps2.pool, ps2.tickMap, ps2.binArray, ps2.mintX.publicKey, ps2.mintY.publicKey, ps2.vaultX, ps2.vaultY, user2.userTokenY.publicKey, user2.userTokenX.publicKey, payer2.publicKey, swapAmt, BigInt(0), false)], [payer2]);
       const y2After = await getTokenBalance(ctx2, user2.userTokenY.publicKey);
       const x2After = await getTokenBalance(ctx2, user2.userTokenX.publicKey);
       const ySpent = y2Before - y2After;
@@ -309,13 +309,13 @@ describe("Property: Splitting Penalty", () => {
       for (let i = 0; i <= 4; i++) {
         params1.push({ binId: i, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) });
       }
-      await sendTx(ctx1, [buildAddLiquidityIx(ps1.pool, ps1.tickMap, ps1.binArray, lpPos1, ps1.vaultX, ps1.vaultY, lp1.userTokenX.publicKey, lp1.userTokenY.publicKey, payer1.publicKey, params1)], [payer1]);
+      await sendTx(ctx1, [buildAddLiquidityIx(ps1.pool, ps1.tickMap, ps1.binArray, lpPos1, ps1.mintX.publicKey, ps1.mintY.publicKey, ps1.vaultX, ps1.vaultY, lp1.userTokenX.publicKey, lp1.userTokenY.publicKey, payer1.publicKey, params1)], [payer1]);
 
       const singleUser = await setupUserTokens(ctx1, payer1, ps1.mintX.publicKey, ps1.mintY.publicKey, payer1.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       // Use exact amount = pieceAmt * numPieces (may differ from totalAmt due to integer division)
       const exactTotal = pieceAmt * BigInt(numPieces);
       const yBefore1 = await getTokenBalance(ctx1, singleUser.userTokenY.publicKey);
-      await sendTx(ctx1, [buildSwapIx(ps1.pool, ps1.tickMap, ps1.binArray, ps1.vaultX, ps1.vaultY, singleUser.userTokenX.publicKey, singleUser.userTokenY.publicKey, payer1.publicKey, exactTotal, BigInt(0), true)], [payer1]);
+      await sendTx(ctx1, [buildSwapIx(ps1.pool, ps1.tickMap, ps1.binArray, ps1.mintX.publicKey, ps1.mintY.publicKey, ps1.vaultX, ps1.vaultY, singleUser.userTokenX.publicKey, singleUser.userTokenY.publicKey, payer1.publicKey, exactTotal, BigInt(0), true)], [payer1]);
       const yAfter1 = await getTokenBalance(ctx1, singleUser.userTokenY.publicKey);
       const singleOutput = yAfter1 - yBefore1;
 
@@ -330,14 +330,14 @@ describe("Property: Splitting Penalty", () => {
       for (let i = 0; i <= 4; i++) {
         params2.push({ binId: i, amountX: BigInt(5_000_000_000), amountY: BigInt(5_000_000_000) });
       }
-      await sendTx(ctx2, [buildAddLiquidityIx(ps2.pool, ps2.tickMap, ps2.binArray, lpPos2, ps2.vaultX, ps2.vaultY, lp2.userTokenX.publicKey, lp2.userTokenY.publicKey, payer2.publicKey, params2)], [payer2]);
+      await sendTx(ctx2, [buildAddLiquidityIx(ps2.pool, ps2.tickMap, ps2.binArray, lpPos2, ps2.mintX.publicKey, ps2.mintY.publicKey, ps2.vaultX, ps2.vaultY, lp2.userTokenX.publicKey, lp2.userTokenY.publicKey, payer2.publicKey, params2)], [payer2]);
 
       const splitUser = await setupUserTokens(ctx2, payer2, ps2.mintX.publicKey, ps2.mintY.publicKey, payer2.publicKey, BigInt(50_000_000_000), BigInt(50_000_000_000));
       const yBefore2 = await getTokenBalance(ctx2, splitUser.userTokenY.publicKey);
       for (let p = 0; p < numPieces; p++) {
         // Warp slot forward to avoid duplicate tx hash
         await ctx2.warpToSlot(BigInt(100 + p * 10));
-        await sendTx(ctx2, [buildSwapIx(ps2.pool, ps2.tickMap, ps2.binArray, ps2.vaultX, ps2.vaultY, splitUser.userTokenX.publicKey, splitUser.userTokenY.publicKey, payer2.publicKey, pieceAmt, BigInt(0), true)], [payer2]);
+        await sendTx(ctx2, [buildSwapIx(ps2.pool, ps2.tickMap, ps2.binArray, ps2.mintX.publicKey, ps2.mintY.publicKey, ps2.vaultX, ps2.vaultY, splitUser.userTokenX.publicKey, splitUser.userTokenY.publicKey, payer2.publicKey, pieceAmt, BigInt(0), true)], [payer2]);
       }
       const yAfter2 = await getTokenBalance(ctx2, splitUser.userTokenY.publicKey);
       const splitOutput = yAfter2 - yBefore2;

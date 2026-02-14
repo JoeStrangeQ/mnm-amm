@@ -448,6 +448,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildAddLiquidityIx(
         ps63.pool, ps63.tickMap, ps63.binArray, pos63,
+        ps63.mintX.publicKey, ps63.mintY.publicKey,
         ps63.vaultX, ps63.vaultY,
         us63.userTokenX.publicKey, us63.userTokenY.publicKey,
         payer.publicKey,
@@ -460,6 +461,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildSwapIx(
         ps63.pool, ps63.tickMap, ps63.binArray,
+        ps63.mintX.publicKey, ps63.mintY.publicKey,
         ps63.vaultX, ps63.vaultY,
         us63.userTokenY.publicKey, us63.userTokenX.publicKey,
         payer.publicKey, BigInt(10_000_000), BigInt(0), false
@@ -478,6 +480,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildAddLiquidityIx(
         psSpan.pool, psSpan.tickMap, psSpan.binArray, posSpan,
+        psSpan.mintX.publicKey, psSpan.mintY.publicKey,
         psSpan.vaultX, psSpan.vaultY,
         usSpan.userTokenX.publicKey, usSpan.userTokenY.publicKey,
         payer.publicKey,
@@ -490,6 +493,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildSwapIx(
         psSpan.pool, psSpan.tickMap, psSpan.binArray,
+        psSpan.mintX.publicKey, psSpan.mintY.publicKey,
         psSpan.vaultX, psSpan.vaultY,
         usSpan.userTokenX.publicKey, usSpan.userTokenY.publicKey,
         payer.publicKey, BigInt(30_000_000), BigInt(0), true
@@ -497,6 +501,7 @@ describe("Stress Tests", () => {
 
       await sendTx(ctx, [buildSwapIx(
         psSpan.pool, psSpan.tickMap, psSpan.binArray,
+        psSpan.mintX.publicKey, psSpan.mintY.publicKey,
         psSpan.vaultX, psSpan.vaultY,
         usSpan.userTokenY.publicKey, usSpan.userTokenX.publicKey,
         payer.publicKey, BigInt(30_000_000), BigInt(0), false
