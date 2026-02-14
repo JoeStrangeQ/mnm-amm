@@ -8,7 +8,6 @@ import {
   ComputeBudgetProgram,
   PublicKey,
   SystemProgram,
-  SYSVAR_RENT_PUBKEY,
   type TransactionSignature,
 } from "@solana/web3.js";
 
@@ -34,6 +33,11 @@ import type {
 /** SPL Token program ID (avoids requiring @solana/spl-token as a dependency). */
 const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+);
+
+/** SPL Token-2022 program ID. */
+const TOKEN_2022_PROGRAM_ID = new PublicKey(
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 );
 
 /**
@@ -192,6 +196,8 @@ export class MnmClient {
           pool,
           tokenMintX: mintX,
           tokenMintY: mintY,
+          tokenProgramX: TOKEN_PROGRAM_ID,
+          tokenProgramY: TOKEN_PROGRAM_ID,
           authority: this.provider.wallet.publicKey,
           systemProgram: SystemProgram.programId,
         }),
@@ -254,9 +260,9 @@ export class MnmClient {
           tokenVaultX,
           tokenVaultY,
           authority: this.provider.wallet.publicKey,
+          tokenProgramX: TOKEN_PROGRAM_ID,
+          tokenProgramY: TOKEN_PROGRAM_ID,
           systemProgram: SystemProgram.programId,
-          tokenProgram: TOKEN_PROGRAM_ID,
-          rent: SYSVAR_RENT_PUBKEY,
         }),
       txOptions
     );
@@ -394,6 +400,10 @@ export class MnmClient {
     positionLowerBinId: number,
     userTokenX: PublicKey,
     userTokenY: PublicKey,
+    mintX: PublicKey,
+    mintY: PublicKey,
+    tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+    tokenProgramY: PublicKey = TOKEN_PROGRAM_ID,
     txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
@@ -422,12 +432,15 @@ export class MnmClient {
           tickMap,
           binArray,
           position,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
           tokenVaultX,
           tokenVaultY,
           userTokenX,
           userTokenY,
           owner: this.provider.wallet.publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          tokenProgramX,
+          tokenProgramY,
         }),
       txOptions
     );
@@ -456,6 +469,10 @@ export class MnmClient {
     amounts: BN[],
     userTokenX: PublicKey,
     userTokenY: PublicKey,
+    mintX: PublicKey,
+    mintY: PublicKey,
+    tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+    tokenProgramY: PublicKey = TOKEN_PROGRAM_ID,
     txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
@@ -477,12 +494,15 @@ export class MnmClient {
           tickMap,
           binArray,
           position,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
           tokenVaultX,
           tokenVaultY,
           userTokenX,
           userTokenY,
           owner: this.provider.wallet.publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          tokenProgramX,
+          tokenProgramY,
         }),
       txOptions
     );
@@ -515,6 +535,10 @@ export class MnmClient {
     swapXtoY: boolean,
     userTokenIn: PublicKey,
     userTokenOut: PublicKey,
+    mintX: PublicKey,
+    mintY: PublicKey,
+    tokenProgramIn: PublicKey = TOKEN_PROGRAM_ID,
+    tokenProgramOut: PublicKey = TOKEN_PROGRAM_ID,
     txOptions?: TxOptions
   ): Promise<string> {
     const [tickMap] = getTickMapAddress(pool, this.programId);
@@ -529,12 +553,15 @@ export class MnmClient {
           pool,
           tickMap,
           binArray,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
           tokenVaultX,
           tokenVaultY,
           userTokenIn,
           userTokenOut,
           user: this.provider.wallet.publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          tokenProgramIn,
+          tokenProgramOut,
         }),
       txOptions
     );
@@ -564,6 +591,10 @@ export class MnmClient {
     positionLowerBinId: number,
     userTokenX: PublicKey,
     userTokenY: PublicKey,
+    mintX: PublicKey,
+    mintY: PublicKey,
+    tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+    tokenProgramY: PublicKey = TOKEN_PROGRAM_ID,
     txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
@@ -583,12 +614,15 @@ export class MnmClient {
           pool,
           position,
           binArray,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
           tokenVaultX,
           tokenVaultY,
           userTokenX,
           userTokenY,
           owner: this.provider.wallet.publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          tokenProgramX,
+          tokenProgramY,
         }),
       txOptions
     );
@@ -807,6 +841,10 @@ export class MnmClient {
     pool: PublicKey,
     recipientX: PublicKey,
     recipientY: PublicKey,
+    mintX: PublicKey,
+    mintY: PublicKey,
+    tokenProgramX: PublicKey = TOKEN_PROGRAM_ID,
+    tokenProgramY: PublicKey = TOKEN_PROGRAM_ID,
     txOptions?: TxOptions
   ): Promise<string> {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
@@ -817,12 +855,15 @@ export class MnmClient {
         .claimProtocolFees()
         .accounts({
           pool,
+          tokenMintX: mintX,
+          tokenMintY: mintY,
           tokenVaultX,
           tokenVaultY,
           recipientX,
           recipientY,
           authority: this.provider.wallet.publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          tokenProgramX,
+          tokenProgramY,
         }),
       txOptions
     );
@@ -944,6 +985,30 @@ export class MnmClient {
           bytes: owner.toBase58(),
         },
       },
+      {
+        memcmp: {
+          offset: 8 + 32, // After discriminator + owner: pool field
+          bytes: pool.toBase58(),
+        },
+      },
+    ]);
+
+    return accounts.map((a: any) => ({
+      address: a.publicKey,
+      account: deserializePosition(a.account),
+    }));
+  }
+
+  /**
+   * Fetch ALL positions in a pool (across all owners).
+   *
+   * @param pool - Pool public key
+   * @returns Array of deserialized Positions with their addresses
+   */
+  async fetchPositionsByPool(
+    pool: PublicKey,
+  ): Promise<Array<{ address: PublicKey; account: Position }>> {
+    const accounts = await (this.program.account as any).position.all([
       {
         memcmp: {
           offset: 8 + 32, // After discriminator + owner: pool field

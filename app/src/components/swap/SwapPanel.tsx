@@ -99,7 +99,9 @@ export function SwapPanel({
         minAmountOut,
         swapXtoY,
         swapXtoY ? tokenAccountX : tokenAccountY,
-        swapXtoY ? tokenAccountY : tokenAccountX
+        swapXtoY ? tokenAccountY : tokenAccountX,
+        pool.tokenMintX,
+        pool.tokenMintY
       );
 
       setSwapStage('submitted');

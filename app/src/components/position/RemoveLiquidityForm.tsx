@@ -77,7 +77,9 @@ export function RemoveLiquidityForm({
         binIds,
         amounts,
         tokenAccountX,
-        tokenAccountY
+        tokenAccountY,
+        pool.tokenMintX,
+        pool.tokenMintY
       );
 
       if (percent === 100) {

@@ -194,12 +194,15 @@ export function AddLiquidityForm({
             tickMap,
             binArray,
             position: positionKey,
+            tokenMintX: pool.tokenMintX,
+            tokenMintY: pool.tokenMintY,
             tokenVaultX,
             tokenVaultY,
             userTokenX: tokenAccountX,
             userTokenY: tokenAccountY,
             owner,
-            tokenProgram: TOKEN_PROGRAM_ID,
+            tokenProgramX: TOKEN_PROGRAM_ID,
+            tokenProgramY: TOKEN_PROGRAM_ID,
           })
           .instruction();
         tx.add(addIx);

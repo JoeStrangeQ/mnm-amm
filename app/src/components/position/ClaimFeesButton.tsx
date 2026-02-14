@@ -41,7 +41,9 @@ export function ClaimFeesButton({
         binArrayIndex,
         position.lowerBinId,
         tokenAccountX,
-        tokenAccountY
+        tokenAccountY,
+        mintX,
+        mintY
       );
       onSuccess();
     } catch (err: any) {
