@@ -28,12 +28,12 @@ function StatItem({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="px-4 py-3">
+    <div className="px-3 md:px-4 py-3">
       <div className="flex items-center justify-between">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">{label}</div>
         {icon && <div className="text-m-text-tertiary">{icon}</div>}
       </div>
-      <div className="text-base font-mono font-semibold tabular-nums text-m-text-primary stat-value">
+      <div className="text-sm md:text-base font-mono font-semibold tabular-nums text-m-text-primary stat-value break-all">
         {children}
       </div>
     </div>

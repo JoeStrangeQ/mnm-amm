@@ -52,56 +52,71 @@ export function PoolHeader({
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-4">
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3 sm:gap-4">
         {/* Overlapping token logos with glow */}
         <div className="relative flex items-center">
           <div
             className="absolute blur-2xl opacity-25 rounded-full"
             style={{
               background: `linear-gradient(135deg, ${cX1}, ${cY1})`,
-              width: 72,
-              height: 48,
+              width: 60,
+              height: 40,
               top: -2,
               left: -8,
             }}
           />
           <div className="relative z-10">
-            <TokenLogo mint={mintX} symbol={symbolX} size="xl" />
+            <TokenLogo mint={mintX} symbol={symbolX} size="lg" />
           </div>
-          <div className="relative z-20 -ml-4">
-            <TokenLogo mint={mintY} symbol={symbolY} size="xl" />
+          <div className="relative z-20 -ml-3">
+            <TokenLogo mint={mintY} symbol={symbolY} size="lg" />
           </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-heading font-bold tracking-tight text-m-text-primary">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-m-text-primary">
             {symbolX} / {symbolY}
           </h1>
-          <p className="text-sm text-m-text-tertiary mt-0.5 font-mono tracking-wide">
+          <p className="text-xs md:text-sm text-m-text-tertiary mt-0.5 font-mono tracking-wide hidden sm:block">
             {formatAddress(address)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge>{formatBinStep(pool.binStep)}</Badge>
-          <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
-            {shiftModeLabel(pool.shiftDefaultMode)}
-          </Badge>
-          {pool.isPaused && <Badge variant="error">Paused</Badge>}
+        <div className="hidden sm:block">
+          <Button size="sm" variant="primary" onClick={handleManagePositions}>
+            {connected ? 'Manage Positions' : 'Connect Wallet'}
+          </Button>
+        </div>
+      </div>
+      
+      {/* Badges - wrap on mobile */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>{formatBinStep(pool.binStep)}</Badge>
+        <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
+          {shiftModeLabel(pool.shiftDefaultMode)}
+        </Badge>
+        {pool.isPaused && <Badge variant="error">Paused</Badge>}
+        {/* Mobile button */}
+        <div className="sm:hidden ml-auto">
+          <Button size="sm" variant="primary" onClick={handleManagePositions}>
+            {connected ? 'Manage' : 'Connect'}
+          </Button>
         </div>
       </div>
 
-      <div className="flex items-center gap-6">
-        <div className="text-right">
-          <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Price</div>
-          <div className="text-2xl font-mono font-semibold tabular-nums gradient-text stat-value">
+      
+      {/* Price stats - mobile friendly layout */}
+      <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+        <div className="text-left">
+          <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Active Price</div>
+          <div className="text-lg md:text-xl font-mono font-semibold tabular-nums gradient-text stat-value">
             {formatPriceNumber(activeBinPrice)}
           </div>
         </div>
         {priceChange24h !== undefined && (
           <div className="text-right">
-            <div className="text-xs text-m-text-tertiary uppercase tracking-wider">24h</div>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider">24h Change</div>
             <div
-              className={`text-lg font-mono font-semibold tabular-nums ${
+              className={`text-base md:text-lg font-mono font-semibold tabular-nums ${
                 priceChange24h >= 0 ? 'text-m-accent-hot' : 'text-m-accent-danger'
               }`}
             >
@@ -111,16 +126,13 @@ export function PoolHeader({
           </div>
         )}
         {volume24h !== undefined && (
-          <div className="text-right">
+          <div className="text-right hidden md:block">
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider">Volume</div>
             <div className="text-lg font-mono font-semibold tabular-nums text-m-text-primary">
               ${volume24h.toLocaleString('en-US', { maximumFractionDigits: 0 })}
             </div>
           </div>
         )}
-        <Button size="sm" variant="primary" onClick={handleManagePositions}>
-          {connected ? 'Manage Positions' : 'Connect Wallet'}
-        </Button>
       </div>
     </div>
   );

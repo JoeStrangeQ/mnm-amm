@@ -12,7 +12,7 @@ export function Card({
   children,
   ...props
 }: CardProps) {
-  const base = 'rounded-2xl p-6 transition-all duration-flow ease-flow';
+  const base = 'rounded-2xl p-4 md:p-6 transition-all duration-flow ease-flow';
   const variants = {
     default:
       'bg-white/[0.02] border border-white/[0.06] backdrop-blur-sm shadow-lg shadow-black/20',

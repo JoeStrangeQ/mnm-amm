@@ -189,21 +189,21 @@ export function SwapPanel({
           hover:border-m-accent/20 hover:bg-white/[0.05]
           transition-all duration-flow ease-flow group"
       >
-        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
+        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 min-w-0 ${
           swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
           <TokenLogo mint={mintInStr} symbol={symbolIn} size="sm" />
-          {symbolIn}
+          <span className="truncate">{symbolIn}</span>
         </span>
-        <span className="text-m-accent group-hover:scale-110 transition-transform duration-snap">
+        <span className="text-m-accent group-hover:scale-110 transition-transform duration-snap flex-shrink-0">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M4 10h12m0 0l-3-3m3 3l-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </span>
-        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
+        <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 min-w-0 ${
           !swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
-          {symbolOut}
+          <span className="truncate">{symbolOut}</span>
           <TokenLogo mint={mintOutStr} symbol={symbolOut} size="sm" />
         </span>
       </button>

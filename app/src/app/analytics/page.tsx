@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import Link from 'next/link';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
 import { DEMO_POOL_ADDRESS } from '@/lib/constants';
@@ -89,7 +90,8 @@ function LiquidityBar({
 }
 
 export default function AnalyticsDashboard() {
-  const { pool, loading, error } = usePool(DEMO_POOL_ADDRESS);
+  // Don't try to load pool if no demo address is configured
+  const { pool, loading, error } = usePool(DEMO_POOL_ADDRESS || 'skip');
 
   const poolKey = useMemo(() => {
     if (!DEMO_POOL_ADDRESS) return null;
@@ -174,11 +176,32 @@ export default function AnalyticsDashboard() {
             </div>
           ))}
         </div>
-      ) : error || !pool ? (
+      ) : error || !pool || !DEMO_POOL_ADDRESS ? (
         <Card className="text-center py-12">
-          <p className="text-m-accent-danger text-sm font-mono">
-            {error || 'No pool configured'}
-          </p>
+          <div className="flex flex-col items-center max-w-md mx-auto">
+            <div className="w-16 h-16 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mb-6">
+              <svg className="w-7 h-7 text-m-text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+              </svg>
+            </div>
+            <h2 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
+              Select a Pool
+            </h2>
+            <p className="text-m-text-secondary text-sm mb-6 text-center">
+              {!DEMO_POOL_ADDRESS
+                ? 'Visit a pool page to view analytics, or browse pools to find one to analyze.'
+                : error || 'Unable to load pool data. The configured pool may not exist.'}
+            </p>
+            <Link
+              href="/pools"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-m-accent text-white rounded-xl hover:bg-m-accent/90 transition-colors text-sm font-medium"
+            >
+              Browse Pools
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </Link>
+          </div>
         </Card>
       ) : (
         <>

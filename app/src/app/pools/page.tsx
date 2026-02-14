@@ -73,8 +73,8 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
 
   return (
     <Link href={`/pool/${address}`}>
-      <div className="glass-card rounded-xl p-5 hover:-translate-y-0.5 transition-all duration-flow ease-flow group hover:border-white/[0.12]">
-        <div className="flex items-center justify-between">
+      <div className="glass-card rounded-xl p-3 md:p-5 hover:-translate-y-0.5 transition-all duration-flow ease-flow group hover:border-white/[0.12]">
+        <div className="flex items-center justify-between min-w-0">
           <div className="flex items-center gap-4">
             {/* Overlapping token logos with glow */}
             <div className="relative flex items-center">
@@ -151,30 +151,31 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="text-right">
+          <div className="flex items-center gap-2 md:gap-6 min-w-0">
+            <div className="text-right hidden sm:block">
               <div className="text-xs text-m-text-tertiary mb-0.5">Price</div>
               <div className="text-sm font-mono tabular-nums text-m-text-primary">
                 {formatPriceNumber(price)}
               </div>
             </div>
-            <div className="text-right hidden sm:block">
+            <div className="text-right hidden md:block">
               <div className="text-xs text-m-text-tertiary mb-0.5">Fee Tier</div>
               <div className="text-sm font-mono text-m-text-primary">{formatBinStep(pool.binStep)}</div>
             </div>
-            <div className="text-right hidden md:block">
+            <div className="text-right hidden lg:block">
               <div className="text-xs text-m-text-tertiary mb-0.5">TVL</div>
               <div className="text-sm font-mono text-m-text-primary">
                 {formatTokenAmount(pool.totalLiquidityX)} / {formatTokenAmount(pool.totalLiquidityY)}
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right flex-shrink-0">
               <div className="text-xs text-m-text-tertiary mb-0.5">Shift</div>
               <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)} dot={pool.shiftEnabled === 1}>
-                {shiftModeLabel(pool.shiftDefaultMode)}
+                <span className="hidden sm:inline">{shiftModeLabel(pool.shiftDefaultMode)}</span>
+                <span className="sm:hidden">{shiftModeLabel(pool.shiftDefaultMode).charAt(0)}</span>
               </Badge>
             </div>
-            <div className="text-m-text-tertiary group-hover:text-m-text-secondary transition-colors">
+            <div className="text-m-text-tertiary group-hover:text-m-text-secondary transition-colors flex-shrink-0">
               &rarr;
             </div>
           </div>

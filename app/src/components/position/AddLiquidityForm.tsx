@@ -283,12 +283,12 @@ export function AddLiquidityForm({
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Position Size
         </div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {POSITION_SIZE_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               onClick={() => handlePositionSizeChange(opt.value)}
-              className={`rounded-lg px-2 py-2.5 text-center transition-all duration-150 border ${
+              className={`rounded-lg px-2 py-3 text-center transition-all duration-150 border min-h-[44px] ${
                 positionSize === opt.value
                   ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
                   : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
@@ -333,29 +333,35 @@ export function AddLiquidityForm({
       </div>
 
       {/* ── Auto-Shift Toggle ─────────────────── */}
-      <div className="pb-5 mb-5 border-b border-white/[0.06]">
-        <label className="flex items-center gap-3 cursor-pointer group">
+      <div className="pb-6 mb-6 border-b border-white/[0.06]">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-4 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
+          Auto-Shift Settings
+        </div>
+        <label className="flex items-start gap-4 cursor-pointer group">
           <button
             role="switch"
             aria-checked={autoShift}
             onClick={() => setAutoShift(!autoShift)}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors duration-150 ${
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border transition-colors duration-150 mt-0.5 ${
               autoShift ? 'bg-m-accent border-m-accent/40' : 'bg-white/[0.08] border-white/[0.12]'
             }`}
           >
-            <span className={`block h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-4' : 'translate-x-0.5'} mt-[1px]`} />
+            <span className={`block h-5 w-5 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-5' : 'translate-x-0.5'} mt-[1px]`} />
           </button>
-          <div>
+          <div className="flex-1">
             <span className="text-sm text-m-text-primary font-medium">Enable Auto-Shift</span>
-            <p className="text-[10px] text-m-text-tertiary mt-0.5">
+            <p className="text-xs text-m-text-tertiary mt-1 leading-relaxed">
               Liquidity automatically follows price. Recommended for Sniper and Standard positions.
             </p>
           </div>
         </label>
         {!autoShift && positionSize === 'sniper' && (
-          <p className="text-xs text-m-accent-warn mt-2">
-            ⚠️ Sniper positions without auto-shift may go out of range quickly.
-          </p>
+          <div className="mt-4 p-3 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
+            <p className="text-xs text-m-accent-warn">
+              ⚠️ Sniper positions without auto-shift may go out of range quickly.
+            </p>
+          </div>
         )}
       </div>
 
@@ -365,7 +371,7 @@ export function AddLiquidityForm({
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Bin Range
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
             {!isNaN(parseInt(lowerBin)) && (

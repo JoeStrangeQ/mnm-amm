@@ -128,16 +128,16 @@ export default function PoolPage() {
   /* ── 3-column layout ──────────────────────────────────────── */
   return (
     <div className="flex flex-col gap-4">
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm animate-fade-in">
+      {/* Breadcrumb - hide token names on mobile */}
+      <nav className="flex items-center gap-2 text-sm animate-fade-in overflow-hidden">
         <Link href="/pools" className="text-m-text-tertiary hover:text-m-text-secondary transition-colors">
           Pools
         </Link>
         <span className="text-m-text-tertiary">/</span>
-        <span className="text-m-text-secondary font-mono">
+        <span className="text-m-text-secondary font-mono hidden sm:block">
           {pool ? `${getTokenSymbol(pool.tokenMintX.toBase58())} / ${getTokenSymbol(pool.tokenMintY.toBase58())}` : formatAddress(address)}
         </span>
-        <span className="text-m-text-tertiary">/</span>
+        <span className="text-m-text-tertiary hidden sm:block">/</span>
         <span className="text-m-text-primary">Details</span>
       </nav>
 

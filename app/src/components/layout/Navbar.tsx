@@ -28,16 +28,16 @@ export function Navbar() {
           'linear-gradient(90deg, transparent, var(--m-accent-dim), rgba(182, 209, 98, 0.15), transparent) 1',
       }}
     >
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-6">
+      <div className="max-w-7xl mx-auto px-3 md:px-4 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-3 md:gap-6 min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-2 hover:opacity-90 hover:drop-shadow-[0_0_8px_rgba(168,102,221,0.5)] transition-opacity"
+            className="flex items-center gap-2 hover:opacity-90 hover:drop-shadow-[0_0_8px_rgba(168,102,221,0.5)] transition-opacity flex-shrink-0"
           >
             <Image src="/logo.png" alt="MnM" width={36} height={36} className="rounded-sm" />
           </Link>
           {!IS_MAINNET && (
-            <span className="text-xs text-m-text-tertiary bg-white/[0.04] rounded-full px-2.5 py-0.5 border border-white/[0.08]">
+            <span className="text-xs text-m-text-tertiary bg-white/[0.04] rounded-full px-2.5 py-0.5 border border-white/[0.08] flex-shrink-0">
               Devnet
             </span>
           )}
@@ -50,7 +50,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-4 py-1.5 text-sm rounded-full transition-all duration-snap ${
+                  className={`px-3 lg:px-4 py-1.5 text-sm rounded-full transition-all duration-snap ${
                     isActive
                       ? 'text-m-text-primary bg-white/[0.06] border border-white/[0.1]'
                       : 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] border border-transparent'
@@ -64,19 +64,19 @@ export function Navbar() {
               href={DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-1.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] rounded-full transition-all duration-snap border border-transparent"
+              className="px-3 lg:px-4 py-1.5 text-sm text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] rounded-full transition-all duration-snap border border-transparent"
             >
               Docs
             </a>
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <WalletButton />
 
           {/* Mobile hamburger */}
           <button
-            className="sm:hidden p-2 text-m-text-secondary hover:text-m-text-primary transition-colors"
+            className="sm:hidden p-3 text-m-text-secondary hover:text-m-text-primary transition-colors -mr-1 min-h-[44px]"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
