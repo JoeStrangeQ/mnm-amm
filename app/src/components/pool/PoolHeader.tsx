@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import type { PoolState } from '@sdk/types';
 import { Badge } from '@/components/ui/Badge';
 import { formatAddress, formatPriceNumber, getTokenSymbol } from '@/lib/format';
@@ -27,13 +29,27 @@ export function PoolHeader({
   priceChange24h,
   volume24h,
 }: PoolHeaderProps) {
-  const symbolX = getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X');
-  const symbolY = getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y');
+  const { connected } = useWallet();
+  const { setVisible } = useWalletModal();
+  
+  const mintX = pool.tokenMintX.toBase58();
+  const mintY = pool.tokenMintY.toBase58();
+  const symbolX = getTokenSymbol(mintX);
+  const symbolY = getTokenSymbol(mintY);
 
   const upperX = symbolX.toUpperCase();
   const upperY = symbolY.toUpperCase();
   const [cX1] = TOKEN_COLORS[upperX] || DEFAULT_GRADIENT;
   const [cY1] = TOKEN_COLORS[upperY] || DEFAULT_GRADIENT;
+
+  const handleManagePositions = () => {
+    if (!connected) {
+      setVisible(true);
+      return;
+    }
+    // If connected, navigate to position management
+    window.location.href = `/pool/${address}/position`;
+  };
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -51,10 +67,10 @@ export function PoolHeader({
             }}
           />
           <div className="relative z-10">
-            <TokenLogo symbol={symbolX} size="xl" />
+            <TokenLogo mint={mintX} symbol={symbolX} size="xl" />
           </div>
           <div className="relative z-20 -ml-4">
-            <TokenLogo symbol={symbolY} size="xl" />
+            <TokenLogo mint={mintY} symbol={symbolY} size="xl" />
           </div>
         </div>
         <div>
@@ -102,11 +118,9 @@ export function PoolHeader({
             </div>
           </div>
         )}
-        <Link href={`/pool/${address}/position`}>
-          <Button size="sm" variant="primary">
-            Manage Positions
-          </Button>
-        </Link>
+        <Button size="sm" variant="primary" onClick={handleManagePositions}>
+          {connected ? 'Manage Positions' : 'Connect Wallet'}
+        </Button>
       </div>
     </div>
   );

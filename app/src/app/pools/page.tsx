@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useAllPools } from '@/hooks/useAllPools';
 import type { PoolEntry } from '@/hooks/useAllPools';
-import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import { formatAddress, formatBN, formatPriceNumber, formatTvl, formatTokenAmount, getTokenSymbol } from '@/lib/format';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { getFeeTierByBinStep, formatBinStep } from '@/lib/pool-registry';
 import { Badge } from '@/components/ui/Badge';
@@ -54,8 +54,8 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
   const pool = entry.account;
   const address = entry.address.toBase58();
 
-  const symbolX = getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X');
-  const symbolY = getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y');
+  const symbolX = getTokenSymbol(pool.tokenMintX.toBase58());
+  const symbolY = getTokenSymbol(pool.tokenMintY.toBase58());
   const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
   const price = priceToDecimal(priceQ64);
   const tier = getFeeTierByBinStep(pool.binStep);
@@ -165,7 +165,7 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
             <div className="text-right hidden md:block">
               <div className="text-xs text-m-text-tertiary mb-0.5">TVL</div>
               <div className="text-sm font-mono text-m-text-primary">
-                {formatBN(pool.totalLiquidityX)} / {formatBN(pool.totalLiquidityY)}
+                {formatTokenAmount(pool.totalLiquidityX)} / {formatTokenAmount(pool.totalLiquidityY)}
               </div>
             </div>
             <div className="text-right">

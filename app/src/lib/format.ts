@@ -23,17 +23,17 @@ export function formatBN(bn: BN, decimals = 9): string {
 
 export function formatPrice(priceQ64: BN): string {
   const decimal = priceToDecimal(priceQ64);
-  if (decimal < 0.001) return decimal.toExponential(3);
-  if (decimal < 1) return decimal.toFixed(6);
-  if (decimal < 1000) return decimal.toFixed(4);
-  return decimal.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (decimal < 0.001) return '$' + decimal.toExponential(3);
+  if (decimal < 1) return '$' + decimal.toFixed(4);
+  if (decimal < 1000) return '$' + decimal.toFixed(2);
+  return '$' + decimal.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 export function formatPriceNumber(price: number): string {
-  if (price < 0.001) return price.toExponential(3);
-  if (price < 1) return price.toFixed(6);
-  if (price < 1000) return price.toFixed(4);
-  return price.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (price < 0.001) return '$' + price.toExponential(3);
+  if (price < 1) return '$' + price.toFixed(4);
+  if (price < 1000) return '$' + price.toFixed(2);
+  return '$' + price.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 export function formatUsd(n: number): string {
@@ -49,4 +49,56 @@ export function formatCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return n.toLocaleString('en-US');
+}
+
+export function formatTvl(bn: BN, decimals = 9): string {
+  const str = bn.toString();
+  if (str === '0') return '$0.00';
+  
+  let decimalValue: number;
+  if (str.length <= decimals) {
+    const padded = str.padStart(decimals + 1, '0');
+    const whole = padded.slice(0, padded.length - decimals);
+    const frac = padded.slice(padded.length - decimals);
+    decimalValue = parseFloat(`${whole}.${frac}`);
+  } else {
+    const whole = str.slice(0, str.length - decimals);
+    const frac = str.slice(str.length - decimals);
+    decimalValue = parseFloat(`${whole}.${frac}`);
+  }
+  
+  // Format as USD with appropriate precision
+  if (decimalValue >= 1_000_000) {
+    return `$${(decimalValue / 1_000_000).toFixed(1)}M`;
+  } else if (decimalValue >= 1_000) {
+    return `$${(decimalValue / 1_000).toFixed(1)}K`;
+  } else {
+    return `$${decimalValue.toFixed(2)}`;
+  }
+}
+
+export function formatTokenAmount(bn: BN, decimals = 9): string {
+  const str = bn.toString();
+  if (str === '0') return '0.00';
+  
+  let decimalValue: number;
+  if (str.length <= decimals) {
+    const padded = str.padStart(decimals + 1, '0');
+    const whole = padded.slice(0, padded.length - decimals);
+    const frac = padded.slice(padded.length - decimals);
+    decimalValue = parseFloat(`${whole}.${frac}`);
+  } else {
+    const whole = str.slice(0, str.length - decimals);
+    const frac = str.slice(str.length - decimals);
+    decimalValue = parseFloat(`${whole}.${frac}`);
+  }
+  
+  // Format token amounts to 2 decimal places
+  if (decimalValue >= 1_000_000) {
+    return `${(decimalValue / 1_000_000).toFixed(1)}M`;
+  } else if (decimalValue >= 1_000) {
+    return `${(decimalValue / 1_000).toFixed(1)}K`;
+  } else {
+    return decimalValue.toFixed(2);
+  }
 }

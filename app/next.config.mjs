@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  // output: 'standalone', // Disabled: causes copyfile errors in monorepo; Vercel handles output
   transpilePackages: ['@coral-xyz/anchor'],
   images: {
     remotePatterns: [

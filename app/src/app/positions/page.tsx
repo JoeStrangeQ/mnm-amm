@@ -84,11 +84,11 @@ function PositionCard({
   const { pool } = usePool(poolAddress);
 
   const symbolX = pool
-    ? getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')
-    : 'Token X';
+    ? getTokenSymbol(pool.tokenMintX.toBase58())
+    : 'Unknown';
   const symbolY = pool
-    ? getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')
-    : 'Token Y';
+    ? getTokenSymbol(pool.tokenMintY.toBase58())
+    : 'Unknown';
 
   const hasLiquidity = position.liquidityShares.some((s) => !s.isZero());
 

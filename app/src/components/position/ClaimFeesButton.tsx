@@ -15,6 +15,7 @@ interface ClaimFeesButtonProps {
   mintX: PublicKey;
   mintY: PublicKey;
   onSuccess: () => void;
+  onError?: (error: string) => void;
 }
 
 export function ClaimFeesButton({
@@ -23,6 +24,7 @@ export function ClaimFeesButton({
   mintX,
   mintY,
   onSuccess,
+  onError,
 }: ClaimFeesButtonProps) {
   const client = useMnm();
   const { tokenAccountX, tokenAccountY } = useTokenAccounts(mintX, mintY);
@@ -48,6 +50,7 @@ export function ClaimFeesButton({
       onSuccess();
     } catch (err: any) {
       console.error('Claim fees failed:', err);
+      onError?.(err.message || 'Failed to claim fees');
     } finally {
       setLoading(false);
     }

@@ -114,11 +114,11 @@ export default function AnalyticsDashboard() {
   }, [pool]);
 
   const symbolX = pool
-    ? getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')
-    : 'Token X';
+    ? getTokenSymbol(pool.tokenMintX.toBase58())
+    : 'Unknown';
   const symbolY = pool
-    ? getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')
-    : 'Token Y';
+    ? getTokenSymbol(pool.tokenMintY.toBase58())
+    : 'Unknown';
 
   // Compute bin distribution stats
   const binStats = useMemo(() => {

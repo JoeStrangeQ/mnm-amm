@@ -11,12 +11,13 @@ import {
   getBinArrayAddress,
   getVaultAddress,
 } from '@sdk/pda';
+import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { useMnm } from '@/hooks/useMnm';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { formatBN, getTokenSymbol } from '@/lib/format';
+import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
 
 const TOKEN_PROGRAM_ID = new PublicKey(
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
@@ -61,6 +62,15 @@ function computeWeights(lower: number, upper: number, center: number, type: Dist
   }
   const total = weights.reduce((s, w) => s + w, 0);
   return total > 0 ? weights.map(w => w / total) : weights.map(() => 1 / numBins);
+}
+
+function binIdToPrice(binId: number, binStep: number): number {
+  try {
+    const priceQ64 = getPriceFromBinId(binId, binStep);
+    return priceToDecimal(priceQ64);
+  } catch {
+    return 0;
+  }
 }
 
 function DistributionPreview({ type, bins }: { type: DistributionType; bins: number }) {
@@ -293,11 +303,29 @@ export function AddLiquidityForm({
         {(() => {
           const preset = POSITION_SIZE_OPTIONS.find(o => o.value === positionSize);
           if (!preset) return null;
+          
+          // Calculate price range for the selected preset
+          let priceRangeText = '';
+          if (preset.value !== 'custom' && preset.bins > 0) {
+            const half = Math.floor(preset.bins / 2);
+            const lowerBinId = pool.activeBinId - half;
+            const upperBinId = pool.activeBinId + half;
+            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep);
+            const upperPrice = binIdToPrice(upperBinId, pool.binStep);
+            
+            if (lowerPrice > 0 && upperPrice > 0) {
+              priceRangeText = `${formatUsd(lowerPrice)} - ${formatUsd(upperPrice)}`;
+            }
+          }
+          
           return (
             <div className="mt-3 space-y-1">
               <p className="text-xs text-m-text-secondary">{preset.desc}</p>
+              {priceRangeText && (
+                <p className="text-xs font-medium text-m-accent">Range: {priceRangeText}</p>
+              )}
               {preset.efficiency && (
-                <p className="text-xs font-medium text-m-accent">{preset.efficiency}</p>
+                <p className="text-xs font-medium text-m-text-tertiary">{preset.efficiency}</p>
               )}
             </div>
           );
@@ -338,11 +366,27 @@ export function AddLiquidityForm({
           Bin Range
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
-          <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => { setUpperBin(e.target.value); setPositionSize('custom'); }} />
+          <div>
+            <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
+            {!isNaN(parseInt(lowerBin)) && (
+              <div className="text-xs text-m-text-tertiary mt-1">
+                {formatUsd(binIdToPrice(parseInt(lowerBin), pool.binStep))}
+              </div>
+            )}
+          </div>
+          <div>
+            <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => { setUpperBin(e.target.value); setPositionSize('custom'); }} />
+            {!isNaN(parseInt(upperBin)) && (
+              <div className="text-xs text-m-text-tertiary mt-1">
+                {formatUsd(binIdToPrice(parseInt(upperBin), pool.binStep))}
+              </div>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3 mt-3">
-          <span className="text-xs text-m-text-tertiary">Active bin: {pool.activeBinId}</span>
+          <span className="text-xs text-m-text-tertiary">
+            Active bin: {pool.activeBinId} ({formatUsd(binIdToPrice(pool.activeBinId, pool.binStep))})
+          </span>
           <Button
             variant="ghost"
             size="sm"
@@ -354,15 +398,35 @@ export function AddLiquidityForm({
           </Button>
         </div>
         {(() => {
-          const numBins = parseInt(upperBin) - parseInt(lowerBin) + 1;
-          if (!isNaN(numBins) && numBins > 32 && numBins <= 64) {
-            return (
-              <p className="text-xs text-m-accent-warn mt-2">
-                Wide range ({numBins} bins) — consider narrower for better capital efficiency
-              </p>
-            );
+          const lowerBinId = parseInt(lowerBin);
+          const upperBinId = parseInt(upperBin);
+          const numBins = upperBinId - lowerBinId + 1;
+          
+          let priceRangeDisplay = null;
+          if (!isNaN(lowerBinId) && !isNaN(upperBinId) && lowerBinId <= upperBinId) {
+            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep);
+            const upperPrice = binIdToPrice(upperBinId, pool.binStep);
+            if (lowerPrice > 0 && upperPrice > 0) {
+              priceRangeDisplay = (
+                <p className="text-xs text-m-text-primary mt-2">
+                  <strong>Range: {formatUsd(lowerPrice)} - {formatUsd(upperPrice)}</strong> ({numBins} bins)
+                </p>
+              );
+            }
           }
-          return null;
+          
+          const warningDisplay = !isNaN(numBins) && numBins > 32 && numBins <= 64 ? (
+            <p className="text-xs text-m-accent-warn mt-1">
+              Wide range ({numBins} bins) — consider narrower for better capital efficiency
+            </p>
+          ) : null;
+          
+          return (
+            <>
+              {priceRangeDisplay}
+              {warningDisplay}
+            </>
+          );
         })()}
       </div>
 
@@ -404,7 +468,7 @@ export function AddLiquidityForm({
         </div>
         <div className="space-y-4">
           <div>
-            <Input label={`Amount ${getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')}`} type="text" placeholder="0"
+            <Input label={`Amount ${getTokenSymbol(pool.tokenMintX.toBase58())}`} type="text" placeholder="0"
               value={amountX} onChange={(e) => setAmountX(e.target.value.replace(/[^0-9]/g, ''))} />
             {balanceX && (
               <div className="flex items-center gap-2 mt-1.5">
@@ -421,7 +485,7 @@ export function AddLiquidityForm({
             )}
           </div>
           <div>
-            <Input label={`Amount ${getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')}`} type="text" placeholder="0"
+            <Input label={`Amount ${getTokenSymbol(pool.tokenMintY.toBase58())}`} type="text" placeholder="0"
               value={amountY} onChange={(e) => setAmountY(e.target.value.replace(/[^0-9]/g, ''))} />
             {balanceY && (
               <div className="flex items-center gap-2 mt-1.5">

@@ -64,8 +64,10 @@ export function SwapPanel({
   const balance = swapXtoY ? balanceX : balanceY;
   const mintIn = swapXtoY ? pool.tokenMintX : pool.tokenMintY;
   const mintOut = swapXtoY ? pool.tokenMintY : pool.tokenMintX;
-  const symbolIn = getTokenSymbol(mintIn.toBase58(), swapXtoY ? 'Token X' : 'Token Y');
-  const symbolOut = getTokenSymbol(mintOut.toBase58(), swapXtoY ? 'Token Y' : 'Token X');
+  const mintInStr = mintIn.toBase58();
+  const mintOutStr = mintOut.toBase58();
+  const symbolIn = getTokenSymbol(mintInStr);
+  const symbolOut = getTokenSymbol(mintOutStr);
 
   const isSwapping = swapStage !== 'idle' && swapStage !== 'error' && swapStage !== 'finalized';
 
@@ -190,7 +192,7 @@ export function SwapPanel({
         <span className={`text-sm font-semibold transition-colors duration-snap flex items-center gap-1.5 ${
           swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
-          <TokenLogo symbol={symbolIn} size="sm" />
+          <TokenLogo mint={mintInStr} symbol={symbolIn} size="sm" />
           {symbolIn}
         </span>
         <span className="text-m-accent group-hover:scale-110 transition-transform duration-snap">
@@ -202,7 +204,7 @@ export function SwapPanel({
           !swapXtoY ? 'text-m-accent' : 'text-m-text-secondary'
         }`}>
           {symbolOut}
-          <TokenLogo symbol={symbolOut} size="sm" />
+          <TokenLogo mint={mintOutStr} symbol={symbolOut} size="sm" />
         </span>
       </button>
 

@@ -195,7 +195,7 @@ export function PositionCard({
                 {formatBN(position.feesOwedX)}
               </div>
               <div className="text-[10px] text-m-text-tertiary uppercase">
-                {getTokenSymbol(pool.tokenMintX.toBase58(), 'Token X')}
+                {getTokenSymbol(pool.tokenMintX.toBase58())}
               </div>
             </div>
             <div>
@@ -203,7 +203,7 @@ export function PositionCard({
                 {formatBN(position.feesOwedY)}
               </div>
               <div className="text-[10px] text-m-text-tertiary uppercase">
-                {getTokenSymbol(pool.tokenMintY.toBase58(), 'Token Y')}
+                {getTokenSymbol(pool.tokenMintY.toBase58())}
               </div>
             </div>
           </div>

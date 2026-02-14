@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { TOKEN_SYMBOLS } from '@/lib/constants';
 
 const TOKEN_LOGOS: Record<string, { local?: string; cdn?: string }> = {
   SOL: { local: '/tokens/sol.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png' },
@@ -55,7 +56,10 @@ export function TokenLogo({ mint, symbol, size = 'md', className = '' }: TokenLo
 
   const dims = { sm: 24, md: 32, lg: 40, xl: 48 };
   const px = dims[size];
-  const upper = symbol.toUpperCase();
+  
+  // Resolve symbol from mint address if available, otherwise use provided symbol
+  const resolvedSymbol = mint ? TOKEN_SYMBOLS[mint] || symbol : symbol;
+  const upper = resolvedSymbol.toUpperCase();
   const logo = TOKEN_LOGOS[upper];
   const [c1, c2] = TOKEN_COLORS[upper] || DEFAULT_GRADIENT;
 
@@ -74,7 +78,7 @@ export function TokenLogo({ mint, symbol, size = 'md', className = '' }: TokenLo
       >
         <Image
           src={imgSrc}
-          alt={symbol}
+          alt={resolvedSymbol}
           width={px}
           height={px}
           className="rounded-full object-cover"
@@ -100,7 +104,7 @@ export function TokenLogo({ mint, symbol, size = 'md', className = '' }: TokenLo
         className="font-mono font-bold text-white/90"
         style={{ fontSize: px * 0.35 }}
       >
-        {symbol.slice(0, 2).toUpperCase()}
+        {resolvedSymbol.slice(0, 2).toUpperCase()}
       </span>
     </div>
   );

@@ -135,7 +135,7 @@ export default function PoolPage() {
         </Link>
         <span className="text-m-text-tertiary">/</span>
         <span className="text-m-text-secondary font-mono">
-          {pool ? `${getTokenSymbol(pool.tokenMintX.toBase58(), 'X')} / ${getTokenSymbol(pool.tokenMintY.toBase58(), 'Y')}` : formatAddress(address)}
+          {pool ? `${getTokenSymbol(pool.tokenMintX.toBase58())} / ${getTokenSymbol(pool.tokenMintY.toBase58())}` : formatAddress(address)}
         </span>
         <span className="text-m-text-tertiary">/</span>
         <span className="text-m-text-primary">Details</span>
