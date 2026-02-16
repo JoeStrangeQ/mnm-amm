@@ -28,24 +28,19 @@ export function BinBar({
   if (maxLiquidity === 0) return null;
 
   const totalLiq = bin.liquidityX + bin.liquidityY;
-  const yHeight = (bin.liquidityY / maxLiquidity) * maxHeight;
-  const xHeight = (bin.liquidityX / maxLiquidity) * maxHeight;
-  const totalHeight = yHeight + xHeight;
-
-  const shiftYHeight = (bin.shiftLiquidityY / maxLiquidity) * maxHeight;
-  const shiftXHeight = (bin.shiftLiquidityX / maxLiquidity) * maxHeight;
+  const totalHeight = (totalLiq / maxLiquidity) * maxHeight;
 
   const barBottom = maxHeight;
   const gap = 1;
   const barWidth = Math.max(width - gap, 1);
 
   // Determine opacity based on distance from active bin
-  let binOpacity = 0.2; // distant
+  let binOpacity = 0.2;
   if (bin.isActive) {
     binOpacity = 1;
   } else if (activeBinIndex >= 0) {
     const dist = Math.abs(index - activeBinIndex);
-    if (dist <= 2) binOpacity = 0.5; // adjacent
+    if (dist <= 2) binOpacity = 0.5;
     else if (dist <= 5) binOpacity = 0.3;
   }
 
@@ -69,13 +64,67 @@ export function BinBar({
     );
   }
 
+  // DLMM bin coloring:
+  // - Bins below active: contain only token Y → use Y gradient
+  // - Bins above active: contain only token X → use X gradient
+  // - Active bin: may contain both → show split
+  const hasOnlyX = bin.liquidityX > 0 && bin.liquidityY === 0;
+  const hasOnlyY = bin.liquidityY > 0 && bin.liquidityX === 0;
+  const hasBoth = bin.liquidityX > 0 && bin.liquidityY > 0;
+
+  // Single-asset bin: render as one solid bar
+  if (hasOnlyX || hasOnlyY) {
+    const fill = hasOnlyX ? 'url(#grad-bin-x)' : 'url(#grad-bin-y)';
+    return (
+      <g
+        onMouseEnter={() => onHover(bin, x + barWidth / 2, barBottom - totalHeight)}
+        onMouseLeave={onLeave}
+        style={{ cursor: 'pointer' }}
+      >
+        <rect
+          x={x}
+          y={barBottom - totalHeight}
+          width={barWidth}
+          height={Math.max(totalHeight, 0)}
+          fill={fill}
+          opacity={binOpacity}
+          rx={1}
+          style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow), opacity 350ms' }}
+        />
+        {/* Active bin glow outline */}
+        {bin.isActive && (
+          <rect
+            x={x - 1}
+            y={barBottom - totalHeight - 2}
+            width={barWidth + 2}
+            height={totalHeight + 2}
+            fill="none"
+            stroke="var(--m-accent)"
+            strokeWidth={1.5}
+            strokeDasharray="3 2"
+            rx={1}
+            className="active-bin-line"
+            style={{
+              transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)',
+              filter: 'drop-shadow(0 0 4px rgba(168, 102, 221, 0.4))',
+            }}
+          />
+        )}
+      </g>
+    );
+  }
+
+  // Active/mixed bin: show Y on bottom, X on top with a visible split line
+  const yHeight = (bin.liquidityY / maxLiquidity) * maxHeight;
+  const xHeight = (bin.liquidityX / maxLiquidity) * maxHeight;
+
   return (
     <g
       onMouseEnter={() => onHover(bin, x + barWidth / 2, barBottom - totalHeight)}
       onMouseLeave={onLeave}
       style={{ cursor: 'pointer' }}
     >
-      {/* Token Y (teal/hot) -- bottom */}
+      {/* Token Y (bottom half) */}
       <rect
         x={x}
         y={barBottom - yHeight}
@@ -83,24 +132,11 @@ export function BinBar({
         height={Math.max(yHeight, 0)}
         fill="url(#grad-bin-y)"
         opacity={binOpacity}
-        rx={1}
+        rx={0}
         style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow), opacity 350ms' }}
       />
-      {/* Shift Y overlay */}
-      {shiftYHeight > 0 && (
-        <rect
-          x={x}
-          y={barBottom - shiftYHeight}
-          width={barWidth}
-          height={Math.max(shiftYHeight, 0)}
-          fill="url(#grad-bin-y)"
-          opacity={binOpacity * 0.4}
-          rx={1}
-          style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)' }}
-        />
-      )}
 
-      {/* Token X (cyan/accent) -- on top of Y */}
+      {/* Token X (top half) */}
       <rect
         x={x}
         y={barBottom - yHeight - xHeight}
@@ -108,20 +144,19 @@ export function BinBar({
         height={Math.max(xHeight, 0)}
         fill="url(#grad-bin-x)"
         opacity={binOpacity}
-        rx={1}
+        rx={0}
         style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow), opacity 350ms' }}
       />
-      {/* Shift X overlay */}
-      {shiftXHeight > 0 && (
-        <rect
-          x={x}
-          y={barBottom - yHeight - shiftXHeight}
-          width={barWidth}
-          height={Math.max(shiftXHeight, 0)}
-          fill="url(#grad-bin-x)"
-          opacity={binOpacity * 0.4}
-          rx={1}
-          style={{ transition: 'y 600ms var(--m-ease-flow), height 600ms var(--m-ease-flow)' }}
+
+      {/* Split line between X and Y in mixed bins */}
+      {hasBoth && yHeight > 0 && xHeight > 0 && (
+        <line
+          x1={x}
+          y1={barBottom - yHeight}
+          x2={x + barWidth}
+          y2={barBottom - yHeight}
+          stroke="rgba(0,0,0,0.3)"
+          strokeWidth={0.5}
         />
       )}
 

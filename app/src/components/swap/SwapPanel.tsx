@@ -17,6 +17,16 @@ import { SwapPreview } from './SwapPreview';
 import { formatBN, getTokenSymbol } from '@/lib/format';
 import { TokenLogo } from '@/components/ui/TokenLogo';
 
+function parseDecimalToBN(value: string, decimals: number): BN {
+  if (!value || value === '.' || value === '') return new BN(0);
+  const parts = value.split('.');
+  const whole = parts[0] || '0';
+  let frac = parts[1] || '';
+  frac = frac.slice(0, decimals).padEnd(decimals, '0');
+  const raw = whole + frac;
+  return new BN(raw.replace(/^0+/, '') || '0');
+}
+
 interface SwapPanelProps {
   pool: PoolState;
   poolAddress: PublicKey;
@@ -47,17 +57,20 @@ export function SwapPanel({
   const [customSlippage, setCustomSlippage] = useState('');
   const [showSlippage, setShowSlippage] = useState(false);
 
-  const { balanceX, balanceY, tokenAccountX, tokenAccountY } =
+  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
+
+  const decimalsIn = swapXtoY ? decimalsX : decimalsY;
 
   const amountIn = useMemo(() => {
     if (!amountStr) return null;
     try {
-      return new BN(amountStr);
+      const bn = parseDecimalToBN(amountStr, decimalsIn);
+      return bn.isZero() ? null : bn;
     } catch {
       return null;
     }
-  }, [amountStr]);
+  }, [amountStr, decimalsIn]);
 
   const preview = useSwapPreview(amountIn, swapXtoY, binArray, pool);
 
@@ -213,10 +226,13 @@ export function SwapPanel({
         <Input
           label={`Amount In (${symbolIn})`}
           type="text"
-          placeholder="0"
+          inputMode="decimal"
+          placeholder="0.0"
           value={amountStr}
           onChange={(e) => {
-            setAmountStr(e.target.value.replace(/[^0-9]/g, ''));
+            const v = e.target.value.replace(/[^0-9.]/g, '');
+            const parts = v.split('.');
+            setAmountStr(parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v);
             setError('');
             setSuccess('');
           }}
@@ -225,11 +241,11 @@ export function SwapPanel({
         {balance && (
           <div className="flex items-center gap-2 mt-1">
             <span className="text-xs text-m-text-tertiary font-mono tabular-nums">
-              Balance: {formatBN(balance)}
+              Balance: {formatBN(balance, decimalsIn)}
             </span>
             <button
               className="text-xs text-m-accent hover:text-m-accent-hot transition-colors duration-snap"
-              onClick={() => setAmountStr(balance.toString())}
+              onClick={() => setAmountStr(formatBN(balance, decimalsIn))}
             >
               MAX
             </button>

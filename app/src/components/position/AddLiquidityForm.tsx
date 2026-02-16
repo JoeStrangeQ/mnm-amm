@@ -19,6 +19,22 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
 
+/**
+ * Parse a human-readable decimal string (e.g. "1.5") into lamports BN
+ * given the token's decimals (e.g. 9 → 1_500_000_000).
+ */
+function parseDecimalToBN(value: string, decimals: number): BN {
+  if (!value || value === '.' || value === '') return new BN(0);
+  const parts = value.split('.');
+  const whole = parts[0] || '0';
+  let frac = parts[1] || '';
+  // Truncate fractional part to max decimals
+  frac = frac.slice(0, decimals).padEnd(decimals, '0');
+  const raw = whole + frac;
+  // Strip leading zeros but keep at least "0"
+  return new BN(raw.replace(/^0+/, '') || '0');
+}
+
 const TOKEN_PROGRAM_ID = new PublicKey(
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
 );
@@ -112,7 +128,7 @@ export function AddLiquidityForm({
   onSuccess,
 }: AddLiquidityFormProps) {
   const client = useMnm();
-  const { balanceX, balanceY, tokenAccountX, tokenAccountY } =
+  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 
   const [positionSize, setPositionSize] = useState<PositionSize>('standard');
@@ -159,8 +175,8 @@ export function AddLiquidityForm({
       return;
     }
 
-    const totalX = amountX ? new BN(amountX) : new BN(0);
-    const totalY = amountY ? new BN(amountY) : new BN(0);
+    const totalX = amountX ? parseDecimalToBN(amountX, decimalsX) : new BN(0);
+    const totalY = amountY ? parseDecimalToBN(amountY, decimalsY) : new BN(0);
 
     if (totalX.isZero() && totalY.isZero()) {
       setError('Enter at least one amount');
@@ -474,16 +490,22 @@ export function AddLiquidityForm({
         </div>
         <div className="space-y-4">
           <div>
-            <Input label={`Amount ${getTokenSymbol(pool.tokenMintX.toBase58())}`} type="text" placeholder="0"
-              value={amountX} onChange={(e) => setAmountX(e.target.value.replace(/[^0-9]/g, ''))} />
+            <Input label={`Amount ${getTokenSymbol(pool.tokenMintX.toBase58())}`} type="text" placeholder="0.0"
+              inputMode="decimal"
+              value={amountX} onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9.]/g, '');
+                // Allow only one decimal point
+                const parts = v.split('.');
+                setAmountX(parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v);
+              }} />
             {balanceX && (
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-xs text-m-text-tertiary">
-                  Balance: {formatBN(balanceX)}
+                  Balance: {formatBN(balanceX, decimalsX)}
                 </span>
                 <button
                   className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
-                  onClick={() => setAmountX(balanceX.toString())}
+                  onClick={() => setAmountX(formatBN(balanceX, decimalsX))}
                 >
                   MAX
                 </button>
@@ -491,16 +513,21 @@ export function AddLiquidityForm({
             )}
           </div>
           <div>
-            <Input label={`Amount ${getTokenSymbol(pool.tokenMintY.toBase58())}`} type="text" placeholder="0"
-              value={amountY} onChange={(e) => setAmountY(e.target.value.replace(/[^0-9]/g, ''))} />
+            <Input label={`Amount ${getTokenSymbol(pool.tokenMintY.toBase58())}`} type="text" placeholder="0.0"
+              inputMode="decimal"
+              value={amountY} onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9.]/g, '');
+                const parts = v.split('.');
+                setAmountY(parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v);
+              }} />
             {balanceY && (
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-xs text-m-text-tertiary">
-                  Balance: {formatBN(balanceY)}
+                  Balance: {formatBN(balanceY, decimalsY)}
                 </span>
                 <button
                   className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
-                  onClick={() => setAmountY(balanceY.toString())}
+                  onClick={() => setAmountY(formatBN(balanceY, decimalsY))}
                 >
                   MAX
                 </button>

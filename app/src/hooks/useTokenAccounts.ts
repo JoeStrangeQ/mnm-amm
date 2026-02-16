@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { PublicKey } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID, AccountLayout } from '@solana/spl-token';
+import { TOKEN_PROGRAM_ID, AccountLayout, MintLayout } from '@solana/spl-token';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import BN from 'bn.js';
 import { useInterval } from './useInterval';
@@ -13,6 +13,8 @@ interface TokenAccountsResult {
   balanceY: BN | null;
   tokenAccountX: PublicKey | null;
   tokenAccountY: PublicKey | null;
+  decimalsX: number;
+  decimalsY: number;
   loading: boolean;
 }
 
@@ -27,6 +29,8 @@ export function useTokenAccounts(
     balanceY: null,
     tokenAccountX: null,
     tokenAccountY: null,
+    decimalsX: 9,
+    decimalsY: 9,
     loading: true,
   });
 
@@ -37,6 +41,8 @@ export function useTokenAccounts(
         balanceY: null,
         tokenAccountX: null,
         tokenAccountY: null,
+        decimalsX: 9,
+        decimalsY: 9,
         loading: false,
       });
       return;
@@ -66,7 +72,21 @@ export function useTokenAccounts(
         }
       }
 
-      setResult({ balanceX, balanceY, tokenAccountX, tokenAccountY, loading: false });
+      // Fetch mint decimals
+      let decimalsX = 9;
+      let decimalsY = 9;
+      try {
+        const [mintXInfo, mintYInfo] = await Promise.all([
+          connection.getAccountInfo(mintX),
+          connection.getAccountInfo(mintY),
+        ]);
+        if (mintXInfo) decimalsX = MintLayout.decode(mintXInfo.data).decimals;
+        if (mintYInfo) decimalsY = MintLayout.decode(mintYInfo.data).decimals;
+      } catch {
+        // keep defaults
+      }
+
+      setResult({ balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, loading: false });
     } catch {
       setResult((r) => ({ ...r, loading: false }));
     }
