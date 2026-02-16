@@ -2,9 +2,12 @@
 members = [
     "programs/*",
     "verify",
+    "crates/amm-core",
+    "crates/amm-cpi",
 ]
 exclude = [
     "verify/fuzz",
+    "crates/amm-api",
 ]
 resolver = "2"
 
@@ -17,4 +20,3 @@ codegen-units = 1
 opt-level = 3
 incremental = false
 codegen-units = 1
-

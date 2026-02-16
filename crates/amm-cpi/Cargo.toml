@@ -1,0 +1,9 @@
+[package]
+name = "mnm-amm-cpi"
+version = "0.1.0"
+edition = "2021"
+description = "MnM DLMM CPI interface — instruction builders for on-chain integrations"
+
+[dependencies]
+solana-program = "2.3"
+borsh = "0.10"

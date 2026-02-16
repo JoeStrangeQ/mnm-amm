@@ -1,0 +1,20 @@
+[package]
+name = "mnm-amm-api"
+version = "0.1.0"
+edition = "2021"
+description = "MnM DLMM REST quote API — universal aggregator integration endpoint"
+
+[dependencies]
+mnm-amm-core = { path = "../amm-core" }
+mnm-amm-cpi = { path = "../amm-cpi" }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+solana-client = "2.3"
+solana-sdk = "2.3"
+anyhow = "1"
+base64 = "0.22"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+tower-http = { version = "0.6", features = ["cors"] }

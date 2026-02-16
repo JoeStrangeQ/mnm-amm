@@ -934,6 +934,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mnm-amm-core"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+]
+
+[[package]]
+name = "mnm-amm-cpi"
+version = "0.1.0"
+dependencies = [
+ "borsh 0.10.4",
+ "solana-program",
+]
+
+[[package]]
 name = "mnm-amm-verify"
 version = "0.1.0"
 
