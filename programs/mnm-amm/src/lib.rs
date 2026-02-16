@@ -9,7 +9,7 @@ pub mod token_utils;
 
 use instructions::*;
 
-declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
+declare_id!("MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5");
 
 #[program]
 pub mod mnm_amm {
