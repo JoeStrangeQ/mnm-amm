@@ -291,7 +291,7 @@ export function AddLiquidityForm({
 
       // Send as a single transaction — one wallet signature
       const sig = await client.provider.sendAndConfirm(tx);
-      console.log('Add liquidity tx:', sig);
+      if (process.env.NODE_ENV === 'development') console.log('Add liquidity tx:', sig);
 
       setSuccess('Liquidity added successfully');
       setAmountX('');

@@ -2,6 +2,32 @@
 const nextConfig = {
   // output: 'standalone', // Disabled: causes copyfile errors in monorepo; Vercel handles output
   transpilePackages: ['@coral-xyz/anchor'],
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-DNS-Prefetch-Control', value: 'on' },
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: https://raw.githubusercontent.com",
+              "connect-src 'self' https://*.rpcpool.com https://*.helius-rpc.com wss://*.rpcpool.com wss://*.helius-rpc.com",
+              "frame-src 'none'",
+              "object-src 'none'",
+              "base-uri 'self'",
+            ].join('; '),
+          },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

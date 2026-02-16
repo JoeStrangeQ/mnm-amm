@@ -216,7 +216,7 @@ export default function PoolExplorer() {
           </Button>
         </div>
         <p className="text-m-text-secondary">
-          Browse active MnM AMM pools on Devnet
+          Browse active MnM AMM pools
         </p>
       </div>
 
