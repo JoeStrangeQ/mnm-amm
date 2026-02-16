@@ -1,128 +1,151 @@
 # MnM AMM — Mainnet Preflight Checklist
 
-**Created:** 2026-02-16
+**Updated:** 2026-02-16
 **Program:** MnM AMM (DLMM with Bin Shifting)
 **Devnet Program ID:** AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo
-**Status:** 🔴 NOT READY — See blockers below
+**Status:** 🟡 IN PROGRESS
+
+---
+
+## ✅ DONE
+
+### 1. Toolchain Alignment
+- [x] Anchor CLI 0.31.1, Solana CLI 3.0.15, anchor-lang 0.31.1
+- [x] `anchor build` passes (with correct PATH)
+- [x] `cargo test -p mnm-amm` — 30/30 pass
+- [x] `next build` (frontend) — clean
+- **Note:** PATH must include `~/.local/share/solana/install/active_release/bin`
+
+### 2. Security Finding M-01 — Output Token Ownership
+- [x] `remove_liquidity.rs` — `user_token_x/y.owner == owner.key()` ✅
+- [x] `claim_fees.rs` — `user_token_x/y.owner == owner.key()` ✅
+- [x] `swap.rs` — `user_token_out.owner == user.key()` ✅
+- All constraints verified in code.
+
+### 3. Frontend Fixes (from this session)
+- [x] Decimal input in AddLiquidityForm — `parseDecimalToBN()` helper
+- [x] Decimal input in SwapPanel — same fix
+- [x] `useTokenAccounts` hook exposes `decimalsX`/`decimalsY`
+- [x] BinBar chart — single-asset bins render as solid color
+
+### 4. Aggregator Integration Layer (commit 91e0b13)
+- [x] `amm-core` — Pure quote engine, 12 tests ✅
+- [x] `amm-cpi` — CPI instruction builders, 2 tests ✅
+- [x] `amm-api` — REST quote service, compiles ✅
 
 ---
 
 ## 🔴 BLOCKERS (Must fix before deploy)
 
-### 1. Toolchain Mismatch
-- **Issue:** Anchor CLI is 0.30.1 but program uses anchor-lang 0.31.1
-- **Impact:** Cannot build locally (`cargo build-sbf` not found with current solana-cli 1.18.20)
-- **Fix:** Either upgrade Anchor CLI to 0.31.1 OR downgrade program deps to 0.30.1
-- **Also:** Need solana-cli 2.x for `cargo build-sbf` or use `cargo build-bpf` with 1.18.x
-- [ ] Resolve toolchain versions
-- [ ] Verify clean build from scratch
-- [ ] Verify `anchor test` passes all 48 tests
+### 5. Aggregator Integration — Tighten Up
+The crates compile but have real issues:
+- [ ] **Wrong program ID bytes in amm-core** — were hardcoded wrong, patched but need verification against devnet
+- [ ] **amm-core quote stops at array boundary** — doesn't handle cross-BinArray swaps. Will underquote larger trades.
+- [ ] **CPI swap discriminator untested** — using `solana_program::hash::hash("global:swap")` but Anchor may use different namespace format
+- [ ] **amm-api warnings** — unused variables, unused imports. Needs cleanup pass.
+- [ ] **amm-api /swap returns placeholder pubkeys** — user_token_in/out/user are Pubkey::default(). API response should clearly mark these as "caller must fill" or use a different pattern.
+- [ ] **No integration test** — nothing verifies the off-chain quote matches an on-chain swap
 
-### 2. Security Findings (M-01) — Output Token Ownership
-- **Issue:** `remove_liquidity`, `claim_fees`, and `swap` output accounts lack ownership constraints
-- **Impact:** Compromised frontend could redirect user withdrawals to attacker accounts
-- **Fix:** Add `constraint = user_token_x.owner == owner.key()` on all output accounts
-- [ ] Fix remove_liquidity.rs (lines 43-44)
-- [ ] Fix claim_fees.rs (lines 38-39)
-- [ ] Fix swap.rs (line 43 — user_token_out)
-- [ ] Re-run tests
+### 6. External Security Audit
+- [ ] Get quotes from 2-3 firms (OtterSec, Neodyme, Sec3)
+- [ ] Budget approval from Joe
+- [ ] Schedule (after code freeze)
+- **Skipping for now** per Joe's direction — focus on code readiness first
 
-### 3. External Security Audit
-- **Issue:** Only automated audits (SENTINEL + Claude review). No human auditor.
-- **Impact:** Mandatory for credibility; automated tools miss logic bugs
-- **Cost estimate:** $15K-$50K, 2-6 week lead time
-- **Options:**
-  - OtterSec, Neodyme, Halborn, Trail of Bits, Sec3 (Solana-native)
-  - Consider Immunefi bug bounty as complement
-- [ ] Get quotes from 2-3 firms
-- [ ] Budget approval
-- [ ] Schedule audit (after all code fixes are finalized)
-
-### 4. Program Deploy Authority
-- **Decision (Feb 14):** Single signer first, migrate to Squads multisig later
+### 7. Program Deploy Authority
 - [ ] Generate fresh mainnet deploy keypair (NOT the devnet one)
-- [ ] Secure the deploy authority key (hardware wallet or multisig)
-- [ ] Test upgrade authority transfer on devnet first
+- [ ] Secure deploy authority key (hardware wallet recommended)
+- [ ] Test upgrade authority transfer on devnet
+- **Decision (Feb 14):** Single signer first, Squads multisig later
 
-### 5. Jupiter AMM Interface
-- **Issue:** #1 priority for volume. Without Jupiter integration, no swap routing.
-- **Spec:** https://github.com/jup-ag/rust-amm-implementation
-- [ ] Implement Jupiter AMM trait for MnM pools
-- [ ] Test with Jupiter simulator
-- [ ] Submit to Jupiter for review/listing
+### 8. Jupiter Submission
+Even with the universal API, Jupiter still needs:
+- [ ] Either a PR to their repo with Amm trait adapter, OR
+- [ ] Contact Jupiter team to use our REST quote API
+- [ ] This is post-deploy but critical for volume
 
 ---
 
 ## 🟡 IMPORTANT (Should fix before deploy)
 
-### 6. Shift Cooldown Bypass (L-02)
-- **Issue:** `move_liquidity` doesn't update `pool.last_shift_slot`
-- **Impact:** Manual moves bypass cooldown; MEV-style rapid rebalancing possible
-- [ ] Decide: fix or document as intentional
-- [ ] If fixing: load pool mutably in move_liquidity, update last_shift_slot
+### 9. Shift Cooldown Bypass (L-02)
+- **Issue:** `move_liquidity` checks cooldown but does NOT update `pool.last_shift_slot` after moving
+- **Impact:** Rapid manual repositioning bypasses cooldown. MEV-style rebalancing possible.
+- **Fix:** Load pool mutably, set `pool.last_shift_slot = Clock::get()?.slot` after moves
+- [ ] Fix move_liquidity.rs
+- [ ] Add test for cooldown update
 
-### 7. Extreme Bin Math Verification (L-04)
-- **Issue:** `q64_mul` could overflow at extreme bin_id + bin_step combos
-- [ ] Add Kani harness for `pow_q64(bin_step=500, bin_id=100000)`
-- [ ] Verify no overflow at parameter extremes
+### 10. Dependency Audits
+- **cargo audit:** 2 warnings (bincode unmaintained, keccak yanked) — both transitive from solana/spl deps, not fixable by us
+- **npm audit:** 33 vulnerabilities (27 low, 3 moderate, 3 high) — mostly from @solana/wallet-adapter transitive deps (lodash prototype pollution)
+- [ ] Run `npm audit fix` for non-breaking fixes
+- [ ] Document accepted risks for transitive vulns
 
-### 8. Dependency Audits
-- [ ] Run `cargo audit` on program deps
-- [ ] Run `npm audit` in app/ and sdk/
-- [ ] Update any critical CVEs
-
-### 9. Frontend Mainnet Switch
-- [ ] Add mainnet RPC URL config (paid RPC: Helius, Triton, or QuickNode)
+### 11. Frontend Mainnet Switch
+- [ ] Mainnet RPC URL config (Helius/Triton/QuickNode)
 - [ ] Update program ID to mainnet address
 - [ ] Remove/hide devnet test tokens (MNX, MNY)
-- [ ] Add mainnet token registry integration
-- [ ] Concentrated presets UI (Sniper/Standard/Wide) — verify working
+- [ ] Mainnet token registry integration (Jupiter token list)
+- [ ] Concentrated presets UI — verify working
 - [ ] Error handling for mainnet tx failures
-- [ ] Rate limiting / CORS on RPC
+- [ ] Rate limiting / CORS
 
-### 10. Seed Liquidity
-- [ ] Determine initial pool pairs (SOL-USDC? Other?)
-- [ ] Budget for seed liquidity ($1K-$10K+)
-- [ ] Plan fee tier selection
-- [ ] Active bin ID / initial price calculation
+### 12. Seed Liquidity
+- [ ] Determine initial pool pairs (SOL-USDC most likely)
+- [ ] Budget ($1K-$10K+)
+- [ ] Fee tier + bin_step selection
+- [ ] Initial active_bin_id calculation from oracle price
 
 ---
 
-## 🟢 NICE TO HAVE (Post-launch or parallel)
+## 🟢 NICE TO HAVE (Post-launch)
 
-### 11. TickMap Deprecation (I-01)
-- TickMap is partially redundant after H-03 fix
+### 13. TickMap Deprecation (I-01)
+- TickMap partially redundant after H-03 BinArray.active_bins fix
 - Consider removing in v2 to save rent
 
-### 12. SDK dist/ in Git (I-02)
+### 14. SDK dist/ in Git (I-02)
 - [ ] Add sdk/dist to .gitignore
-- [ ] Set up npm publish workflow
+- [ ] npm publish workflow
 
-### 13. Monitoring & Alerting
-- [ ] Transaction monitoring (Helius webhooks or similar)
-- [ ] Pool health dashboards
-- [ ] TVL tracking
+### 15. Monitoring & Alerting
+- [ ] Helius webhooks for tx monitoring
+- [ ] TVL tracking dashboard
 - [ ] Anomaly detection
 
-### 14. Documentation
-- [ ] Integration guide for other protocols
-- [ ] API docs for SDK
-- [ ] User-facing docs for LP strategies
+### 16. Documentation
+- [ ] Integration guide for protocols
+- [ ] SDK API docs
+- [ ] LP strategy guide
 
 ---
 
-## Deploy Sequence (when all blockers resolved)
+## Immediate TODO (Priority Order)
 
-1. Final code freeze → tag release
-2. Build verifiable binary (`anchor build --verifiable`)
-3. External audit sign-off
-4. Deploy program to mainnet (`anchor deploy --provider.cluster mainnet`)
+1. **Fix L-02:** `move_liquidity` cooldown bypass (quick, high-value)
+2. **Tighten aggregator crates:**
+   - Verify swap discriminator matches Anchor
+   - Add cross-array quote support
+   - Clean up warnings
+   - Add integration test (off-chain quote vs on-chain swap)
+3. **npm audit fix** on frontend
+4. **Generate mainnet keypair** + test upgrade authority
+5. **Contact auditors** for quotes
+
+---
+
+## Deploy Sequence (when blockers resolved)
+
+1. Code freeze → tag release
+2. `anchor build --verifiable`
+3. Audit sign-off (or accept risk for soft launch)
+4. `anchor deploy --provider.cluster mainnet`
 5. Initialize first pool(s)
-6. Seed initial liquidity
-7. Submit to Jupiter for aggregator integration
+6. Seed liquidity
+7. Submit to Jupiter
 8. Open frontend to mainnet
-9. Monitor first 48hrs closely
-10. Transfer upgrade authority to multisig (post-stabilization)
+9. Monitor 48hrs
+10. Transfer upgrade authority to multisig
 
 ---
 
@@ -130,7 +153,7 @@
 
 | Item | Estimate |
 |------|----------|
-| Program rent | ~3.73 SOL (~$328) |
+| Program rent | ~3.73 SOL |
 | Security audit | $15K-$50K |
 | Seed liquidity | $1K-$10K+ |
 | RPC (monthly) | $50-$200 |

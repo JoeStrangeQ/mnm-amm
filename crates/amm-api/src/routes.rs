@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Router,
 };
-use mnm_amm_core::quote::{QuoteInput, QuoteOutput, SwapDirection, simulate_swap};
+use mnm_amm_core::quote::{QuoteInput, SwapDirection, simulate_swap};
 use mnm_amm_core::state::PoolState;
 use mnm_amm_cpi::{self, SwapAccounts, SwapArgs};
 use serde::{Deserialize, Serialize};
@@ -63,7 +63,12 @@ pub struct QuoteResponse {
 #[serde(rename_all = "camelCase")]
 pub struct SwapResponse {
     pub quote: QuoteResponse,
+    /// The swap instruction with all pool-side accounts resolved.
+    /// Caller MUST replace accounts at indices 7 (user_token_in),
+    /// 8 (user_token_out), and 9 (user/signer) with their own.
     pub swap_instruction: InstructionResponse,
+    /// Indices into swap_instruction.accounts that the caller must fill.
+    pub caller_fill_indices: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -226,6 +231,7 @@ async fn handle_swap(
     };
 
     Ok(Json(SwapResponse {
+        caller_fill_indices: vec![7, 8, 9], // user_token_in, user_token_out, user
         quote: QuoteResponse {
             input_mint: q.input_mint,
             output_mint: q.output_mint,

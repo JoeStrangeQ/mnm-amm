@@ -1,11 +1,9 @@
 //! RPC client for fetching on-chain MnM pool state.
 
 use mnm_amm_core::state::{self, BinArray, PoolState, BINS_PER_ARRAY};
-use mnm_amm_cpi::{find_bin_array, find_pool, find_tick_map, find_vault_x, find_vault_y};
+use mnm_amm_cpi::{find_bin_array, find_tick_map, find_vault_x, find_vault_y};
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
-use std::str::FromStr;
-use std::sync::Arc;
 
 pub struct PoolInfo {
     pub address: Pubkey,
@@ -23,8 +21,6 @@ pub async fn fetch_pool(rpc: &RpcClient, pool_address: &Pubkey) -> anyhow::Resul
         .ok_or_else(|| anyhow::anyhow!("Failed to deserialize pool"))?;
 
     let arr_idx = pool.active_bin_id.div_euclid(BINS_PER_ARRAY as i32);
-    let program_id = Pubkey::from(state::PROGRAM_ID);
-
     // Derive PDAs using CPI crate
     let (tick_map_address, _) = find_tick_map(pool_address);
     let (bin_array_address, _) = find_bin_array(pool_address, arr_idx);
@@ -48,9 +44,8 @@ pub async fn fetch_pool(rpc: &RpcClient, pool_address: &Pubkey) -> anyhow::Resul
 
 /// Fetch all MnM pools via getProgramAccounts.
 pub async fn fetch_all_pools(rpc: &RpcClient) -> anyhow::Result<Vec<(Pubkey, PoolState)>> {
-    use solana_client::rpc_filter::{Memcmp, RpcFilterType};
+    use solana_client::rpc_filter::RpcFilterType;
     use solana_client::rpc_config::RpcProgramAccountsConfig;
-    use solana_sdk::account::Account;
 
     let program_id = Pubkey::from(state::PROGRAM_ID);
 

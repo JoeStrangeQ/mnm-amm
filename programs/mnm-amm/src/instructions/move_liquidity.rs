@@ -43,14 +43,15 @@ pub fn handler(
     require!(source_bins.len() <= 10, MnmError::MaxBinsExceeded);
 
     let pool_key = ctx.accounts.pool.key();
-    let pool = ctx.accounts.pool.load()?;
+    let mut pool = ctx.accounts.pool.load_mut()?;
     require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     // Enforce shift cooldown — reject if cooldown is active
-    if pool.shift_cooldown_slots > 0 {
+    let shift_cooldown = pool.shift_cooldown_slots;
+    if shift_cooldown > 0 {
         let clock = Clock::get()?;
         require!(
-            clock.slot >= pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots),
+            clock.slot >= pool.last_shift_slot.saturating_add(shift_cooldown),
             MnmError::ShiftCooldownActive
         );
     }
@@ -214,6 +215,12 @@ pub fn handler(
         position.fee_checkpoint_y[src_pos_idx] = bin_array.bins[src_inner].fee_growth_y;
         position.fee_checkpoint_x[dst_pos_idx] = bin_array.bins[dst_inner].fee_growth_x;
         position.fee_checkpoint_y[dst_pos_idx] = bin_array.bins[dst_inner].fee_growth_y;
+    }
+
+    // L-02 fix: Update last_shift_slot to enforce cooldown on manual moves
+    if shift_cooldown > 0 {
+        let mut pool = ctx.accounts.pool.load_mut()?;
+        pool.last_shift_slot = Clock::get()?.slot;
     }
 
     emit!(LiquidityMoved {
