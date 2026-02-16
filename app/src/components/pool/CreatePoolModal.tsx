@@ -386,27 +386,51 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                 </p>
               </div>
 
-              {/* Active Bin ID */}
+              {/* Active Bin ID — with price converter */}
               <div>
                 <label className="block text-xs text-m-text-tertiary uppercase tracking-wider mb-2">
-                  Active Bin ID
+                  Starting Price
                 </label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={activeBinIdInput}
-                  onChange={(e) => setActiveBinIdInput(e.target.value)}
-                  disabled={isCreating}
-                  className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
-                />
-                <p className="text-xs text-m-text-tertiary mt-1.5">
-                  Determines the starting price of the pool.
-                  {startingPrice !== null && (
-                    <span className="text-m-accent ml-1">
-                      Starting price: {formatPriceNumber(startingPrice)}
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="e.g. 85.00"
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        if (!isNaN(val) && val > 0 && selectedTier) {
+                          const binStep = selectedTier.binStep;
+                          const binId = Math.round(Math.log(val) / Math.log(1 + binStep / 10000));
+                          setActiveBinIdInput(String(binId));
+                        }
+                      }}
+                      disabled={isCreating}
+                      className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
+                    />
+                    <p className="text-xs text-m-text-tertiary mt-1">
+                      Price of token X in terms of token Y
+                    </p>
+                  </div>
+                  <div className="w-28">
+                    <input
+                      type="number"
+                      placeholder="Bin ID"
+                      value={activeBinIdInput}
+                      onChange={(e) => setActiveBinIdInput(e.target.value)}
+                      disabled={isCreating}
+                      className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-secondary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
+                    />
+                    <p className="text-xs text-m-text-tertiary mt-1">Bin ID</p>
+                  </div>
+                </div>
+                {startingPrice !== null && (
+                  <p className="text-xs mt-1.5">
+                    <span className="text-m-accent">
+                      Exact price: {formatPriceNumber(startingPrice)}
                     </span>
-                  )}
-                </p>
+                  </p>
+                )}
               </div>
 
               {/* Error message */}
