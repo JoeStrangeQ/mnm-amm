@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Router,
 };
-use mnm_amm_core::quote::{QuoteInput, SwapDirection, simulate_swap};
+use mnm_amm_core::quote::{QuoteInput, SwapDirection, simulate_swap_multi};
 use mnm_amm_core::state::PoolState;
 use mnm_amm_cpi::{self, SwapAccounts, SwapArgs};
 use serde::{Deserialize, Serialize};
@@ -144,7 +144,8 @@ async fn handle_quote(
     };
 
     let input = QuoteInput { amount_in: q.amount, direction };
-    let output = simulate_swap(&info.state, &info.bin_array, &input)
+    let arrays = info.all_bin_arrays();
+    let output = simulate_swap_multi(&info.state, &arrays, &input)
         .ok_or_else(|| (StatusCode::BAD_REQUEST, "Bin array mismatch".into()))?;
 
     Ok(Json(QuoteResponse {
@@ -180,7 +181,8 @@ async fn handle_swap(
     let direction = if swap_x_to_y { SwapDirection::XtoY } else { SwapDirection::YtoX };
 
     let input = QuoteInput { amount_in: q.amount, direction };
-    let output = simulate_swap(&info.state, &info.bin_array, &input)
+    let arrays = info.all_bin_arrays();
+    let output = simulate_swap_multi(&info.state, &arrays, &input)
         .ok_or_else(|| (StatusCode::BAD_REQUEST, "Bin array mismatch".into()))?;
 
     let slippage_bps = q.slippage_bps.unwrap_or(50);

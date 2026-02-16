@@ -2,8 +2,8 @@
 
 **Updated:** 2026-02-16
 **Program:** MnM AMM (DLMM with Bin Shifting)
-**Devnet Program ID:** AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo
-**Status:** 🟡 IN PROGRESS
+**Mainnet Program ID:** MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5
+**Status:** 🟡 IN PROGRESS (Mainnet-only)
 
 ---
 
@@ -39,7 +39,7 @@
 
 ### 5. Aggregator Integration — Tighten Up
 The crates compile but have real issues:
-- [ ] **Wrong program ID bytes in amm-core** — were hardcoded wrong, patched but need verification against devnet
+- [ ] **Wrong program ID bytes in amm-core** — were hardcoded wrong, patched but need verification against mainnet program
 - [ ] **amm-core quote stops at array boundary** — doesn't handle cross-BinArray swaps. Will underquote larger trades.
 - [ ] **CPI swap discriminator untested** — using `solana_program::hash::hash("global:swap")` but Anchor may use different namespace format
 - [ ] **amm-api warnings** — unused variables, unused imports. Needs cleanup pass.
@@ -53,9 +53,9 @@ The crates compile but have real issues:
 - **Skipping for now** per Joe's direction — focus on code readiness first
 
 ### 7. Program Deploy Authority
-- [ ] Generate fresh mainnet deploy keypair (NOT the devnet one)
+- [x] Generate mainnet deploy keypair (5NQ9HN6VeWTsrwa3EcXQAoX2ZjWgJ9RfRrjT15La5K36)
 - [ ] Secure deploy authority key (hardware wallet recommended)
-- [ ] Test upgrade authority transfer on devnet
+- [ ] Test upgrade authority transfer on localnet before mainnet
 - **Decision (Feb 14):** Single signer first, Squads multisig later
 
 ### 8. Jupiter Submission
@@ -84,7 +84,7 @@ Even with the universal API, Jupiter still needs:
 ### 11. Frontend Mainnet Switch
 - [ ] Mainnet RPC URL config (Helius/Triton/QuickNode)
 - [ ] Update program ID to mainnet address
-- [ ] Remove/hide devnet test tokens (MNX, MNY)
+- [ ] Remove/hide test tokens (MNX, MNY) from UI
 - [ ] Mainnet token registry integration (Jupiter token list)
 - [ ] Concentrated presets UI — verify working
 - [ ] Error handling for mainnet tx failures

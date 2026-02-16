@@ -14,3 +14,12 @@ app/.env.local
 app/.env.mainnet
 .vercel
 .env*.local
+
+# Secrets & keys
+mainnet/.env
+*.keypair
+*-keypair.json
+deploy-authority.json
+program-keypair.json
+.env
+.env.production

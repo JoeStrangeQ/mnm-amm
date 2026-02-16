@@ -8,9 +8,6 @@ skip-lint = false
 [programs.localnet]
 mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
 
-[programs.devnet]
-mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
-
 [programs.mainnet]
 mnm_amm = "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
 

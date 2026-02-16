@@ -138,7 +138,7 @@ Options:
   --mode <MODE>         Shift mode: right|left|both|static (default: both)
   --poll-interval <MS>  Poll interval in ms (default: 2000)
   --dry-run             Log shifts without executing
-  --rpc <URL>           RPC endpoint (default: devnet)
+  --rpc <URL>           RPC endpoint (default: mainnet)
   --help                Show this help
 
 Env vars: POOL, POSITION_LOWER_BIN, MODE, POLL_INTERVAL_MS, DRY_RUN, RPC_URL
@@ -380,7 +380,7 @@ async function main() {
               shiftCount++;
               console.log(`  TX: ${txSig}`);
               console.log(
-                `  Explorer: https://explorer.solana.com/tx/${txSig}?cluster=devnet`
+                `  Explorer: https://explorer.solana.com/tx/${txSig}?cluster=mainnet`
               );
 
               // Refresh position shares after successful shift
