@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { PublicKey, Transaction, SystemProgram } from '@solana/web3.js';
+import { PublicKey, Transaction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
 import BN from 'bn.js';
 import type { PoolState, LiquidityParam } from '@sdk/types';
 import {
@@ -128,7 +128,7 @@ export function AddLiquidityForm({
   onSuccess,
 }: AddLiquidityFormProps) {
   const client = useMnm();
-  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY } =
+  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, isNativeSolX, isNativeSolY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 
   const [positionSize, setPositionSize] = useState<PositionSize>('standard');
@@ -216,6 +216,25 @@ export function AddLiquidityForm({
       // Build a single transaction with all instructions
       const tx = new Transaction();
 
+      // Priority fees for mainnet
+      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
+      tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 }));
+
+      // Wrap SOL if needed
+      let needsUnwrap = false;
+      if (isNativeSolX && !totalX.isZero()) {
+        const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
+        const { pre } = buildWrapSolInstructions(owner, totalX.toNumber());
+        pre.forEach((ix) => tx.add(ix));
+        needsUnwrap = true;
+      }
+      if (isNativeSolY && !totalY.isZero()) {
+        const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
+        const { pre } = buildWrapSolInstructions(owner, totalY.toNumber());
+        pre.forEach((ix) => tx.add(ix));
+        needsUnwrap = true;
+      }
+
       // Add initializePosition ix if the account doesn't exist yet
       const positionAccount = await client.provider.connection.getAccountInfo(positionKey);
       if (!positionAccount) {
@@ -260,6 +279,13 @@ export function AddLiquidityForm({
           })
           .instruction();
         tx.add(addIx);
+      }
+
+      // Close WSOL account if we wrapped SOL (returns unused SOL to wallet)
+      if (needsUnwrap) {
+        const { buildUnwrapSolInstructions } = await import('@/lib/sol-wrap');
+        const closeIxs = buildUnwrapSolInstructions(owner);
+        closeIxs.forEach((ix) => tx.add(ix));
       }
 
       // Send as a single transaction — one wallet signature

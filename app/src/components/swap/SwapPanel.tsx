@@ -10,6 +10,7 @@ import { binIdToBinArrayIndex } from '@sdk/pda';
 import { useMnm } from '@/hooks/useMnm';
 import { useSwapPreview } from '@/hooks/useSwapPreview';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
+import { buildWrapSolInstructions, buildUnwrapSolInstructions } from '@/lib/sol-wrap';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -57,7 +58,7 @@ export function SwapPanel({
   const [customSlippage, setCustomSlippage] = useState('');
   const [showSlippage, setShowSlippage] = useState(false);
 
-  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY } =
+  const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, isNativeSolX, isNativeSolY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 
   const decimalsIn = swapXtoY ? decimalsX : decimalsY;
@@ -105,19 +106,87 @@ export function SwapPanel({
       const minAmountOut = preview.amountOut.mul(new BN(10000 - slippageBps)).div(new BN(10000));
       const binArrayIndex = binIdToBinArrayIndex(pool.activeBinId);
 
+      const isInputNativeSol = swapXtoY ? isNativeSolX : isNativeSolY;
+      const isOutputNativeSol = swapXtoY ? isNativeSolY : isNativeSolX;
+
       setSwapStage('signing');
 
-      const sig = await client.swap(
-        poolAddress,
-        binArrayIndex,
-        amountIn,
-        minAmountOut,
-        swapXtoY,
-        swapXtoY ? tokenAccountX : tokenAccountY,
-        swapXtoY ? tokenAccountY : tokenAccountX,
-        pool.tokenMintX,
-        pool.tokenMintY
-      );
+      let sig: string;
+
+      if (isInputNativeSol || isOutputNativeSol) {
+        // Manual transaction with WSOL wrap/unwrap
+        const { Transaction, ComputeBudgetProgram } = await import('@solana/web3.js');
+        const tx = new Transaction();
+
+        // Priority fee
+        tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }));
+        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 }));
+
+        // Wrap SOL if input is native
+        if (isInputNativeSol) {
+          const { pre, post: wrapPost } = buildWrapSolInstructions(publicKey, amountIn.toNumber());
+          pre.forEach((ix) => tx.add(ix));
+        }
+
+        // Create output WSOL ATA if output is native SOL
+        if (isOutputNativeSol) {
+          const { createAssociatedTokenAccountIdempotentInstruction, NATIVE_MINT, getAssociatedTokenAddressSync } = await import('@solana/spl-token');
+          const outAta = getAssociatedTokenAddressSync(NATIVE_MINT, publicKey);
+          tx.add(createAssociatedTokenAccountIdempotentInstruction(publicKey, outAta, publicKey, NATIVE_MINT));
+        }
+
+        // Build swap instruction via SDK (get the transaction, extract instruction)
+        const swapTx = await client.program.methods
+          .swap(amountIn, minAmountOut, swapXtoY)
+          .accounts({
+            pool: poolAddress,
+            tickMap: (await import('@sdk/pda')).getTickMapAddress(poolAddress, client.programId)[0],
+            binArray: (await import('@sdk/pda')).getBinArrayAddress(poolAddress, binArrayIndex, client.programId)[0],
+            tokenMintX: pool.tokenMintX,
+            tokenMintY: pool.tokenMintY,
+            tokenVaultX: (await import('@sdk/pda')).getVaultAddress(poolAddress, true, client.programId)[0],
+            tokenVaultY: (await import('@sdk/pda')).getVaultAddress(poolAddress, false, client.programId)[0],
+            userTokenIn: swapXtoY ? tokenAccountX : tokenAccountY,
+            userTokenOut: swapXtoY ? tokenAccountY : tokenAccountX,
+            user: publicKey,
+            tokenProgramIn: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),
+            tokenProgramOut: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),
+          })
+          .transaction();
+
+        swapTx.instructions.forEach((ix) => tx.add(ix));
+
+        // Unwrap: close WSOL accounts to recover SOL
+        if (isInputNativeSol) {
+          // Close input WSOL ATA after swap (leftover SOL returns to wallet)
+          const closeIxs = buildUnwrapSolInstructions(publicKey);
+          closeIxs.forEach((ix) => tx.add(ix));
+        } else if (isOutputNativeSol) {
+          // Close output WSOL ATA to unwrap received WSOL back to SOL
+          const closeIxs = buildUnwrapSolInstructions(publicKey);
+          closeIxs.forEach((ix) => tx.add(ix));
+        }
+
+        const connection = client.provider.connection;
+        const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = publicKey;
+
+        sig = await client.provider.sendAndConfirm(tx, [], { commitment: 'confirmed' });
+      } else {
+        // Normal SPL token swap (no wrapping needed)
+        sig = await client.swap(
+          poolAddress,
+          binArrayIndex,
+          amountIn,
+          minAmountOut,
+          swapXtoY,
+          swapXtoY ? tokenAccountX : tokenAccountY,
+          swapXtoY ? tokenAccountY : tokenAccountX,
+          pool.tokenMintX,
+          pool.tokenMintY
+        );
+      }
 
       setSwapStage('submitted');
 

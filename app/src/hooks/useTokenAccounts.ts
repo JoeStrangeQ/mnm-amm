@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { PublicKey } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID, AccountLayout, MintLayout } from '@solana/spl-token';
+import { PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID, NATIVE_MINT, AccountLayout, MintLayout, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import BN from 'bn.js';
 import { useInterval } from './useInterval';
 import { TOKEN_POLL_MS } from '@/lib/constants';
+
+/** Reserve 0.01 SOL for rent/fees when showing SOL balance */
+const SOL_FEE_RESERVE = 0.01 * LAMPORTS_PER_SOL;
 
 interface TokenAccountsResult {
   balanceX: BN | null;
@@ -15,6 +18,9 @@ interface TokenAccountsResult {
   tokenAccountY: PublicKey | null;
   decimalsX: number;
   decimalsY: number;
+  /** True when either token is native SOL (needs wrap/unwrap handling) */
+  isNativeSolX: boolean;
+  isNativeSolY: boolean;
   loading: boolean;
 }
 
@@ -31,6 +37,8 @@ export function useTokenAccounts(
     tokenAccountY: null,
     decimalsX: 9,
     decimalsY: 9,
+    isNativeSolX: false,
+    isNativeSolY: false,
     loading: true,
   });
 
@@ -43,12 +51,18 @@ export function useTokenAccounts(
         tokenAccountY: null,
         decimalsX: 9,
         decimalsY: 9,
+        isNativeSolX: false,
+        isNativeSolY: false,
         loading: false,
       });
       return;
     }
 
+    const isNativeSolX = mintX.equals(NATIVE_MINT);
+    const isNativeSolY = mintY.equals(NATIVE_MINT);
+
     try {
+      // Fetch SPL token accounts
       const accounts = await connection.getTokenAccountsByOwner(publicKey, {
         programId: TOKEN_PROGRAM_ID,
       });
@@ -72,13 +86,34 @@ export function useTokenAccounts(
         }
       }
 
+      // Handle native SOL: show native balance and derive the ATA for WSOL
+      if (isNativeSolX) {
+        const nativeLamports = await connection.getBalance(publicKey);
+        const usable = Math.max(0, nativeLamports - SOL_FEE_RESERVE);
+        balanceX = new BN(usable);
+        // Use the associated token address for WSOL (will be created at tx time)
+        tokenAccountX = getAssociatedTokenAddressSync(NATIVE_MINT, publicKey);
+      }
+      if (isNativeSolY) {
+        const nativeLamports = await connection.getBalance(publicKey);
+        const usable = Math.max(0, nativeLamports - SOL_FEE_RESERVE);
+        balanceY = new BN(usable);
+        tokenAccountY = getAssociatedTokenAddressSync(NATIVE_MINT, publicKey);
+      }
+
       // Fetch mint decimals
       let decimalsX = 9;
       let decimalsY = 9;
+      if (isNativeSolX) {
+        decimalsX = 9;
+      }
+      if (isNativeSolY) {
+        decimalsY = 9;
+      }
       try {
         const [mintXInfo, mintYInfo] = await Promise.all([
-          connection.getAccountInfo(mintX),
-          connection.getAccountInfo(mintY),
+          isNativeSolX ? Promise.resolve(null) : connection.getAccountInfo(mintX),
+          isNativeSolY ? Promise.resolve(null) : connection.getAccountInfo(mintY),
         ]);
         if (mintXInfo) decimalsX = MintLayout.decode(mintXInfo.data).decimals;
         if (mintYInfo) decimalsY = MintLayout.decode(mintYInfo.data).decimals;
@@ -86,7 +121,7 @@ export function useTokenAccounts(
         // keep defaults
       }
 
-      setResult({ balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, loading: false });
+      setResult({ balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, isNativeSolX, isNativeSolY, loading: false });
     } catch {
       setResult((r) => ({ ...r, loading: false }));
     }
