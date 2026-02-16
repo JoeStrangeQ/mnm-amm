@@ -1,8 +1,14 @@
 import { PublicKey } from "@solana/web3.js";
 
 /** MnM AMM on-chain program ID. */
-export const PROGRAM_ID = new PublicKey(
+/** Devnet program ID — used for local testing with bankrun. */
+export const DEVNET_PROGRAM_ID = new PublicKey(
   "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
+);
+
+/** Mainnet program ID. */
+export const PROGRAM_ID = new PublicKey(
+  "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
 );
 
 /** Number of bins stored in each BinArray account. */

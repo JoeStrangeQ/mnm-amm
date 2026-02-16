@@ -3,7 +3,7 @@ import { PublicKey } from '@solana/web3.js';
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL || 'https://mnm-solanam-f41a.mainnet.rpcpool.com/b2c7e0db-0000-472e-9b1d-87261a99acea';
 
-/** @deprecated Use RPC_URL instead */
+/** @deprecated Use RPC_URL. This alias exists only for backward compatibility. */
 export const DEVNET_RPC_URL = RPC_URL;
 
 export const NETWORK: 'mainnet-beta' | 'devnet' = RPC_URL.includes('mainnet')

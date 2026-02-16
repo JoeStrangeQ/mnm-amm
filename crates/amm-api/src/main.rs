@@ -2,7 +2,6 @@
 //!
 //! Usage:
 //!   MNM_RPC_URL=https://api.mainnet-beta.solana.com cargo run -p mnm-amm-api
-//!   MNM_RPC_URL=https://api.devnet.solana.com MNM_PORT=3000 cargo run -p mnm-amm-api
 
 use mnm_amm_api::routes;
 use solana_client::nonblocking::rpc_client::RpcClient;
@@ -15,7 +14,7 @@ async fn main() {
     tracing_subscriber::fmt::init();
 
     let rpc_url = std::env::var("MNM_RPC_URL")
-        .unwrap_or_else(|_| "https://api.devnet.solana.com".into());
+        .unwrap_or_else(|_| "https://api.mainnet-beta.solana.com".into());
     let port: u16 = std::env::var("MNM_PORT")
         .ok()
         .and_then(|p| p.parse().ok())

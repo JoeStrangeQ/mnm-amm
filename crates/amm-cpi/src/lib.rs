@@ -10,8 +10,7 @@ use solana_program::{
     pubkey,
 };
 
-/// MnM AMM Program ID.
-/// Mainnet program ID. For devnet use AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo.
+/// MnM AMM Program ID (mainnet).
 pub const PROGRAM_ID: Pubkey = pubkey!("MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5");
 
 // ─── PDA derivation ─────────────────────────────────────────────────────────

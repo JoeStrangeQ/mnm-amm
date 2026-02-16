@@ -12,7 +12,7 @@ mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
 mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
 
 [programs.mainnet]
-mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
+mnm_amm = "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
 
 [registry]
 url = "https://api.apr.dev"

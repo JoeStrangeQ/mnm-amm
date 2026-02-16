@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Outfit } from 'next/font/google';
 import './globals.css';
-import { WalletProvider } from '@/providers/WalletProvider';
-import { MnmProvider } from '@/providers/MnmProvider';
-import { Navbar } from '@/components/layout/Navbar';
+import ClientProviders from '@/providers/ClientProviders';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -44,12 +42,9 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} ${outfit.variable} font-sans bg-m-void text-m-text-primary min-h-screen`}
       >
-        <WalletProvider>
-          <MnmProvider>
-            <Navbar />
-            <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
-          </MnmProvider>
-        </WalletProvider>
+        <ClientProviders>
+          <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
+        </ClientProviders>
       </body>
     </html>
   );

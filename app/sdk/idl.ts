@@ -1,7 +1,7 @@
 import type { Idl } from "@coral-xyz/anchor";
 
 export const MNM_IDL: Idl = {
-  "address": "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo",
+  "address": "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5",
   "metadata": {
     "name": "mnm_amm",
     "version": "0.1.0",
