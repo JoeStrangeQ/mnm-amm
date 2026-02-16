@@ -14,6 +14,10 @@ export function usePool(address: string) {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (!address || address === 'skip') {
+      setLoading(false);
+      return;
+    }
     try {
       const poolKey = new PublicKey(address);
       const data = await client.fetchPool(poolKey);
