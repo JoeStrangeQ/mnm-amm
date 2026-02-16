@@ -2,8 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 
 /** MnM AMM on-chain program ID. */
 export const PROGRAM_ID = new PublicKey(
-  process.env.NEXT_PUBLIC_PROGRAM_ID ||
-    "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
+  "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
 );
 
 /** Number of bins stored in each BinArray account. */
