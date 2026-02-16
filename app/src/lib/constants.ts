@@ -1,10 +1,15 @@
-import { PublicKey } from '@solana/web3.js';
+/**
+ * Application constants — SSG-safe (no @solana/web3.js imports at module scope).
+ *
+ * All PublicKey construction is deferred to runtime via getProgramId().
+ */
 
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL || 'https://mnm-solanam-f41a.mainnet.rpcpool.com/b2c7e0db-0000-472e-9b1d-87261a99acea';
 
-/** @deprecated Use RPC_URL. This alias exists only for backward compatibility. */
-export const DEVNET_RPC_URL = RPC_URL;
+export const PROGRAM_ID_STR =
+  process.env.NEXT_PUBLIC_PROGRAM_ID ||
+  'MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5';
 
 export const NETWORK: 'mainnet-beta' | 'devnet' = RPC_URL.includes('mainnet')
   ? 'mainnet-beta'
@@ -12,28 +17,17 @@ export const NETWORK: 'mainnet-beta' | 'devnet' = RPC_URL.includes('mainnet')
 
 export const IS_MAINNET = NETWORK === 'mainnet-beta';
 
-export const PROGRAM_ID = new PublicKey(
-  process.env.NEXT_PUBLIC_PROGRAM_ID ||
-    'MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5'
-);
-
 export const DEMO_POOL_ADDRESS =
   process.env.NEXT_PUBLIC_DEMO_POOL_ADDRESS || '';
 
 /**
  * Seed pool addresses for pool discovery fallback.
- * When getProgramAccounts is unavailable (e.g. public RPC limits),
- * the app fetches these addresses directly.
- *
- * Populated from NEXT_PUBLIC_SEED_POOLS (comma-separated base58 addresses)
- * and NEXT_PUBLIC_DEMO_POOL_ADDRESS (for backward compatibility).
  */
 export const SEED_POOL_ADDRESSES: string[] = (() => {
   const seeds = (process.env.NEXT_PUBLIC_SEED_POOLS || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  // Include DEMO_POOL_ADDRESS for backward compatibility if not already listed
   const demo = process.env.NEXT_PUBLIC_DEMO_POOL_ADDRESS || '';
   if (demo && !seeds.includes(demo)) {
     seeds.unshift(demo);
@@ -45,12 +39,13 @@ export const POOL_POLL_MS = IS_MAINNET ? 15_000 : 5_000;
 export const POSITION_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
 export const TOKEN_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
 
+/** Standard priority fee in microlamports — used across all transactions. */
+export const PRIORITY_FEE_MICROLAMPORTS = 50_000;
+
 /**
  * Token symbol registry. Maps mint address -> display symbol.
- * Well-known tokens + custom labels from NEXT_PUBLIC_TOKEN_SYMBOLS env var.
  */
 export const TOKEN_SYMBOLS: Record<string, string> = {
-  // Well-known mainnet tokens
   So11111111111111111111111111111111111111112: 'SOL',
   EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'USDC',
   Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'USDT',
@@ -67,7 +62,6 @@ export const TOKEN_SYMBOLS: Record<string, string> = {
   MNDEFzGvMt87ueuHvVU9VcTqsAP5b3fTGPsHuuPA5ey: 'MNDE',
   mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So: 'MSOL',
   J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn: 'JITOSOL',
-  // Custom labels from env
   ...JSON.parse(process.env.NEXT_PUBLIC_TOKEN_SYMBOLS || '{}'),
 };
 

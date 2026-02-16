@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { useMnm } from './useMnm';
-import { PROGRAM_ID, DEMO_POOL_ADDRESS, IS_MAINNET, NETWORK } from '@/lib/constants';
+import { PROGRAM_ID_STR, DEMO_POOL_ADDRESS, IS_MAINNET, NETWORK } from '@/lib/constants';
 import {
   buildSDKCoveragePanel,
   buildSecurityAuditPanel,
@@ -25,13 +25,14 @@ async function buildProgramHealthPanel(
 
   // 1. Program deployed?
   try {
-    const info = await connection.getAccountInfo(PROGRAM_ID);
+    const programId = new PublicKey(PROGRAM_ID_STR);
+    const info = await connection.getAccountInfo(programId);
     checks.push({
       id: 'prog-deployed',
       label: 'Program Deployed',
       status: info && info.executable ? 'pass' : 'fail',
       detail: info?.executable
-        ? `${PROGRAM_ID.toBase58().slice(0, 8)}... (executable)`
+        ? `${PROGRAM_ID_STR.slice(0, 8)}... (executable)`
         : 'Program account not found',
     });
   } catch {

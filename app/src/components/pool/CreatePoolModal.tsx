@@ -26,14 +26,11 @@ const WELL_KNOWN_TOKENS = Object.entries(TOKEN_SYMBOLS)
 /*  Creation step tracking                                            */
 /* ------------------------------------------------------------------ */
 
-type CreationStep = 'idle' | 'pool' | 'tickmap' | 'vaults' | 'binarray' | 'done' | 'error';
+type CreationStep = 'idle' | 'creating' | 'done' | 'error';
 
 const STEP_LABELS: Record<CreationStep, string> = {
   idle: '',
-  pool: 'Creating pool account...',
-  tickmap: 'Initializing tick map...',
-  vaults: 'Creating token vaults...',
-  binarray: 'Initializing bin array...',
+  creating: 'Creating pool (1 transaction)...',
   done: 'Pool created successfully!',
   error: 'Creation failed',
 };
@@ -150,7 +147,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
   const handleCreate = useCallback(async () => {
     if (!mintX || !mintY || activeBinId === null || !selectedTier) return;
 
-    setCreationStep('pool');
+    setCreationStep('creating');
     setErrorMessage('');
 
     try {

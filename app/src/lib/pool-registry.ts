@@ -1,6 +1,6 @@
 import { PublicKey } from '@solana/web3.js';
 import { getPoolAddress } from '@sdk/pda';
-import { PROGRAM_ID } from './constants';
+import { PROGRAM_ID_STR } from './constants';
 
 /**
  * Fee tier preset for pool creation and discovery.
@@ -67,7 +67,7 @@ export function getPoolAddressForTier(
   mintY: PublicKey,
   binStep: number
 ): PublicKey {
-  const [pool] = getPoolAddress(mintX, mintY, binStep, PROGRAM_ID);
+  const [pool] = getPoolAddress(mintX, mintY, binStep, new PublicKey(PROGRAM_ID_STR));
   return pool;
 }
 

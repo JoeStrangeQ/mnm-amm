@@ -8,8 +8,9 @@ import {
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { Keypair, Transaction, VersionedTransaction } from '@solana/web3.js';
 import { AnchorProvider } from '@coral-xyz/anchor';
+import { PublicKey } from '@solana/web3.js';
 import { MnmClient } from '@sdk/client';
-import { PROGRAM_ID } from '@/lib/constants';
+import { PROGRAM_ID_STR } from '@/lib/constants';
 
 export const MnmContext = createContext<MnmClient | null>(null);
 
@@ -54,7 +55,7 @@ export function MnmProvider({ children }: { children: ReactNode }) {
       commitment: 'confirmed',
     });
 
-    return new MnmClient(provider, PROGRAM_ID);
+    return new MnmClient(provider, new PublicKey(PROGRAM_ID_STR));
   }, [connection, wallet.publicKey, wallet.signTransaction, wallet.signAllTransactions]);
 
   return (

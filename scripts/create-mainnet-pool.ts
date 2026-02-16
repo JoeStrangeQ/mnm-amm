@@ -56,7 +56,7 @@ const SHIFT_COOLDOWN_SLOTS = new BN(0);
 
 // Priority fee for mainnet
 const TX_OPTIONS = {
-  computeUnitLimit: 400_000,
+  computeUnitLimit: 600_000,
   computeUnitPrice: 50_000, // 50k microlamports
 };
 

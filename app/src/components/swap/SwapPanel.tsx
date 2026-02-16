@@ -11,6 +11,7 @@ import { useMnm } from '@/hooks/useMnm';
 import { useSwapPreview } from '@/hooks/useSwapPreview';
 import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { buildWrapSolInstructions, buildUnwrapSolInstructions } from '@/lib/sol-wrap';
+import { PRIORITY_FEE_MICROLAMPORTS } from '@/lib/constants';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -120,7 +121,7 @@ export function SwapPanel({
 
         // Priority fee
         tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }));
-        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 }));
+        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
 
         // Wrap SOL if input is native
         if (isInputNativeSol) {
@@ -149,8 +150,8 @@ export function SwapPanel({
             userTokenIn: swapXtoY ? tokenAccountX : tokenAccountY,
             userTokenOut: swapXtoY ? tokenAccountY : tokenAccountX,
             user: publicKey,
-            tokenProgramIn: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),
-            tokenProgramOut: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),
+            tokenProgramIn: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),  // SPL Token program
+            tokenProgramOut: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),  // SPL Token program
           })
           .transaction();
 

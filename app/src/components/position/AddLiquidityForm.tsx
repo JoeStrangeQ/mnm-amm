@@ -17,6 +17,7 @@ import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PRIORITY_FEE_MICROLAMPORTS } from '@/lib/constants';
 import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
 
 /**
@@ -218,7 +219,7 @@ export function AddLiquidityForm({
 
       // Priority fees for mainnet
       tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
-      tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 }));
+      tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
 
       // Wrap SOL if needed
       let needsUnwrap = false;

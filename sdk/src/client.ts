@@ -331,20 +331,100 @@ export class MnmClient {
   }
 
   /**
-   * Convenience method: initialize a pool with vaults and a bin array.
+   * Build a single Transaction that initializes a pool with tick map,
+   * vaults, and a bin array — all in one wallet approval.
    *
-   * Executes initializePool, initializeTickMap, initializeVaults, and
-   * initializeBinArray sequentially. Returns the pool address after all
-   * four succeed. Call {@link initializePosition} separately before
-   * adding liquidity.
+   * @returns { transaction, pool } — the built Transaction and the derived pool address
+   */
+  async buildCreatePoolTransaction(
+    mintX: PublicKey,
+    mintY: PublicKey,
+    binStep: number,
+    activeBinId: number,
+    protocolFeeBps: number,
+    lpFeeBps: number,
+    binArrayIndex: number = 0,
+    txOptions?: TxOptions
+  ): Promise<{ transaction: any; pool: PublicKey }> {
+    const { Transaction } = await import("@solana/web3.js");
+
+    const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
+    const [tickMap] = getTickMapAddress(pool, this.programId);
+    const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
+    const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
+    const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
+
+    const tx = new Transaction();
+
+    // Compute budget — 4 instructions need more CU
+    tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }));
+    if (txOptions?.computeUnitPrice !== undefined) {
+      tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: txOptions.computeUnitPrice }));
+    }
+
+    // 1. initializePool
+    const initPoolIx = await this.program.methods
+      .initializePool(binStep, activeBinId, protocolFeeBps, lpFeeBps)
+      .accounts({
+        pool,
+        tokenMintX: mintX,
+        tokenMintY: mintY,
+        tokenProgramX: TOKEN_PROGRAM_ID,
+        tokenProgramY: TOKEN_PROGRAM_ID,
+        authority: this.provider.wallet.publicKey,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+    tx.add(initPoolIx);
+
+    // 2. initializeTickMap
+    const initTickMapIx = await this.program.methods
+      .initializeTickMap()
+      .accounts({
+        pool,
+        tickMap,
+        authority: this.provider.wallet.publicKey,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+    tx.add(initTickMapIx);
+
+    // 3. initializeVaults
+    const initVaultsIx = await this.program.methods
+      .initializeVaults()
+      .accounts({
+        pool,
+        tokenMintX: mintX,
+        tokenMintY: mintY,
+        tokenVaultX,
+        tokenVaultY,
+        authority: this.provider.wallet.publicKey,
+        tokenProgramX: TOKEN_PROGRAM_ID,
+        tokenProgramY: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+    tx.add(initVaultsIx);
+
+    // 4. initializeBinArray
+    const initBinArrayIx = await this.program.methods
+      .initializeBinArray(binArrayIndex)
+      .accounts({
+        pool,
+        binArray,
+        authority: this.provider.wallet.publicKey,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+    tx.add(initBinArrayIx);
+
+    return { transaction: tx, pool };
+  }
+
+  /**
+   * Convenience method: initialize a pool with vaults and a bin array
+   * in a single transaction (one wallet approval).
    *
-   * @param mintX - Token X mint address
-   * @param mintY - Token Y mint address
-   * @param binStep - Bin step in basis points
-   * @param activeBinId - Initial active bin ID
-   * @param protocolFeeBps - Protocol fee in basis points
-   * @param lpFeeBps - LP fee in basis points
-   * @param binArrayIndex - Bin array index to initialize (defaults to 0)
    * @returns Pool public key
    */
   async createPool(
@@ -357,21 +437,12 @@ export class MnmClient {
     binArrayIndex: number = 0,
     txOptions?: TxOptions
   ): Promise<PublicKey> {
-    const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
-
-    await this.initializePool(
-      mintX,
-      mintY,
-      binStep,
-      activeBinId,
-      protocolFeeBps,
-      lpFeeBps,
-      txOptions
+    const { transaction, pool } = await this.buildCreatePoolTransaction(
+      mintX, mintY, binStep, activeBinId, protocolFeeBps, lpFeeBps,
+      binArrayIndex, txOptions
     );
-    await this.initializeTickMap(pool, txOptions);
-    await this.initializeVaults(pool, mintX, mintY, txOptions);
-    await this.initializeBinArray(pool, binArrayIndex, txOptions);
 
+    await this.provider.sendAndConfirm(transaction);
     return pool;
   }
 
