@@ -5,7 +5,7 @@
  */
 
 export const RPC_URL =
-  process.env.NEXT_PUBLIC_RPC_URL || 'https://mnm-solanam-f41a.mainnet.rpcpool.com/b2c7e0db-0000-472e-9b1d-87261a99acea';
+  process.env.NEXT_PUBLIC_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export const PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PROGRAM_ID ||
