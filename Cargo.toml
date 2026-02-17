@@ -8,6 +8,7 @@ members = [
 exclude = [
     "verify/fuzz",
     "crates/amm-api",
+    "crates/jupiter-adapter",
 ]
 resolver = "2"
 

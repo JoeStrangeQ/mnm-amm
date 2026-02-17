@@ -1,0 +1,29 @@
+[package]
+name = "mnm-jupiter-adapter"
+version = "0.1.0"
+edition = "2021"
+description = "Jupiter AMM interface adapter for MnM DLMM protocol"
+license = "Apache-2.0"
+repository = "https://github.com/JoeStrangeQ/mnm-amm"
+
+[dependencies]
+# Jupiter AMM interface — use git main which has consistent dependency versions
+jupiter-amm-interface = { git = "https://github.com/jup-ag/jupiter-amm-interface.git", branch = "main" }
+
+# MnM core quote engine (no Solana deps, pure math)
+mnm-amm-core = { path = "../amm-core" }
+
+# Serialization
+bytemuck = { version = "1.14", features = ["derive"] }
+borsh = "0.10"
+
+# Solana crates — matching jupiter-amm-interface versions
+# curve25519 feature needed for find_program_address on non-BPF targets
+solana-pubkey = { version = "4.0", features = ["curve25519"] }
+solana-instruction = "3.1"
+# Note: jupiter-amm-interface brings solana-account 3.4.0 for the Account type in KeyedAccount
+# We re-export it for tests; no direct dep needed.
+
+# Other
+anyhow = "1"
+rust_decimal = "1.36"
