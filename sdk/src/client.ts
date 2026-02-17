@@ -343,9 +343,13 @@ export class MnmClient {
     activeBinId: number,
     protocolFeeBps: number,
     lpFeeBps: number,
-    binArrayIndex: number = 0,
+    binArrayIndex?: number,
     txOptions?: TxOptions
   ): Promise<{ transaction: any; pool: PublicKey }> {
+    // Default to the BinArray containing the active bin
+    if (binArrayIndex === undefined) {
+      binArrayIndex = binIdToBinArrayIndex(activeBinId);
+    }
     const { Transaction } = await import("@solana/web3.js");
 
     const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
@@ -434,7 +438,7 @@ export class MnmClient {
     activeBinId: number,
     protocolFeeBps: number,
     lpFeeBps: number,
-    binArrayIndex: number = 0,
+    binArrayIndex?: number,
     txOptions?: TxOptions
   ): Promise<PublicKey> {
     const { transaction, pool } = await this.buildCreatePoolTransaction(

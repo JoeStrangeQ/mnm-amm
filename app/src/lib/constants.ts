@@ -35,6 +35,20 @@ export const SEED_POOL_ADDRESSES: string[] = (() => {
   return seeds;
 })();
 
+/** Native SOL mint (Wrapped SOL). */
+export const NATIVE_SOL_MINT = 'So11111111111111111111111111111111111111112';
+
+/** Well-known token decimals for display price calculation without RPC. */
+export const KNOWN_DECIMALS: Record<string, number> = {
+  'So11111111111111111111111111111111111111112': 9,   // SOL
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 6, // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': 6, // USDT
+  'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN': 6,  // JUP
+  'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263': 5, // BONK
+  'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So': 9,  // MSOL
+  'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn': 9, // JITOSOL
+};
+
 export const POOL_POLL_MS = IS_MAINNET ? 15_000 : 5_000;
 export const POSITION_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
 export const TOKEN_POLL_MS = IS_MAINNET ? 30_000 : 10_000;

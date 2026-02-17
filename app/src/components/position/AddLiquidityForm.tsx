@@ -17,7 +17,7 @@ import { useTokenAccounts } from '@/hooks/useTokenAccounts';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { PRIORITY_FEE_MICROLAMPORTS } from '@/lib/constants';
+import { PRIORITY_FEE_MICROLAMPORTS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
 
 /**
@@ -81,10 +81,12 @@ function computeWeights(lower: number, upper: number, center: number, type: Dist
   return total > 0 ? weights.map(w => w / total) : weights.map(() => 1 / numBins);
 }
 
-function binIdToPrice(binId: number, binStep: number): number {
+function binIdToPrice(binId: number, binStep: number, decimalsX: number = 9, decimalsY: number = 6): number {
   try {
     const priceQ64 = getPriceFromBinId(binId, binStep);
-    return priceToDecimal(priceQ64);
+    const rawPrice = priceToDecimal(priceQ64);
+    // Adjust for decimal difference: human_price = raw_price × 10^(decX - decY)
+    return rawPrice * Math.pow(10, decimalsX - decimalsY);
   } catch {
     return 0;
   }
@@ -131,6 +133,10 @@ export function AddLiquidityForm({
   const client = useMnm();
   const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, isNativeSolX, isNativeSolY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
+
+  // Token decimals for price display (use known map as fallback when wallet not connected)
+  const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? decimalsX;
+  const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? decimalsY;
 
   const [positionSize, setPositionSize] = useState<PositionSize>('standard');
   const [autoShift, setAutoShift] = useState(true);
@@ -204,13 +210,18 @@ export function AddLiquidityForm({
         });
       }
 
-      const binArrayIndex = binIdToBinArrayIndex(lower);
       const owner = client.provider.wallet.publicKey;
       const programId = client.programId;
 
+      // Calculate all unique BinArray indices needed for the position range
+      const uniqueBinArrayIndices = new Set<number>();
+      for (let binId = lower; binId <= upper; binId++) {
+        uniqueBinArrayIndices.add(binIdToBinArrayIndex(binId));
+      }
+      const binArrayIndices = Array.from(uniqueBinArrayIndices);
+
       const [positionKey] = getPositionAddress(poolAddress, owner, lower, programId);
       const [tickMap] = getTickMapAddress(poolAddress, programId);
-      const [binArray] = getBinArrayAddress(poolAddress, binArrayIndex, programId);
       const [tokenVaultX] = getVaultAddress(poolAddress, true, programId);
       const [tokenVaultY] = getVaultAddress(poolAddress, false, programId);
 
@@ -236,6 +247,25 @@ export function AddLiquidityForm({
         needsUnwrap = true;
       }
 
+      // Check and initialize BinArrays if they don't exist
+      for (const arrayIndex of binArrayIndices) {
+        const [binArrayPDA] = getBinArrayAddress(poolAddress, arrayIndex, programId);
+        const binArrayAccount = await client.provider.connection.getAccountInfo(binArrayPDA);
+        
+        if (!binArrayAccount) {
+          const initBinArrayIx = await client.program.methods
+            .initializeBinArray(arrayIndex)
+            .accounts({
+              pool: poolAddress,
+              binArray: binArrayPDA,
+              authority: owner,
+              systemProgram: SystemProgram.programId,
+            })
+            .instruction();
+          tx.add(initBinArrayIx);
+        }
+      }
+
       // Add initializePosition ix if the account doesn't exist yet
       const positionAccount = await client.provider.connection.getAccountInfo(positionKey);
       if (!positionAccount) {
@@ -251,35 +281,50 @@ export function AddLiquidityForm({
         tx.add(initIx);
       }
 
-      // Batch addLiquidity instructions (10 bins per ix, on-chain limit)
-      const BATCH_SIZE = 10;
-      for (let i = 0; i < liquidityParams.length; i += BATCH_SIZE) {
-        const batch = liquidityParams.slice(i, i + BATCH_SIZE);
-        const params = batch.map((p) => ({
-          binId: p.binId,
-          amountX: p.amountX,
-          amountY: p.amountY,
-        }));
+      // Group liquidity parameters by BinArray index
+      const paramsByBinArray = new Map<number, LiquidityParam[]>();
+      for (const param of liquidityParams) {
+        const arrayIndex = binIdToBinArrayIndex(param.binId);
+        if (!paramsByBinArray.has(arrayIndex)) {
+          paramsByBinArray.set(arrayIndex, []);
+        }
+        paramsByBinArray.get(arrayIndex)!.push(param);
+      }
 
-        const addIx = await client.program.methods
-          .addLiquidity(params)
-          .accounts({
-            pool: poolAddress,
-            tickMap,
-            binArray,
-            position: positionKey,
-            tokenMintX: pool.tokenMintX,
-            tokenMintY: pool.tokenMintY,
-            tokenVaultX,
-            tokenVaultY,
-            userTokenX: tokenAccountX,
-            userTokenY: tokenAccountY,
-            owner,
-            tokenProgramX: TOKEN_PROGRAM_ID,
-            tokenProgramY: TOKEN_PROGRAM_ID,
-          })
-          .instruction();
-        tx.add(addIx);
+      // Add liquidity instructions grouped by BinArray and batched
+      const BATCH_SIZE = 10;
+      for (const [arrayIndex, params] of paramsByBinArray) {
+        const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);
+        
+        // Batch params for this BinArray (10 bins per instruction, on-chain limit)
+        for (let i = 0; i < params.length; i += BATCH_SIZE) {
+          const batch = params.slice(i, i + BATCH_SIZE);
+          const batchParams = batch.map((p) => ({
+            binId: p.binId,
+            amountX: p.amountX,
+            amountY: p.amountY,
+          }));
+
+          const addIx = await client.program.methods
+            .addLiquidity(batchParams)
+            .accounts({
+              pool: poolAddress,
+              tickMap,
+              binArray,
+              position: positionKey,
+              tokenMintX: pool.tokenMintX,
+              tokenMintY: pool.tokenMintY,
+              tokenVaultX,
+              tokenVaultY,
+              userTokenX: tokenAccountX,
+              userTokenY: tokenAccountY,
+              owner,
+              tokenProgramX: TOKEN_PROGRAM_ID,
+              tokenProgramY: TOKEN_PROGRAM_ID,
+            })
+            .instruction();
+          tx.add(addIx);
+        }
       }
 
       // Close WSOL account if we wrapped SOL (returns unused SOL to wallet)
@@ -353,8 +398,8 @@ export function AddLiquidityForm({
             const half = Math.floor(preset.bins / 2);
             const lowerBinId = pool.activeBinId - half;
             const upperBinId = pool.activeBinId + half;
-            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep);
-            const upperPrice = binIdToPrice(upperBinId, pool.binStep);
+            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep, decX, decY);
+            const upperPrice = binIdToPrice(upperBinId, pool.binStep, decX, decY);
             
             if (lowerPrice > 0 && upperPrice > 0) {
               priceRangeText = `${formatUsd(lowerPrice)} - ${formatUsd(upperPrice)}`;
@@ -419,7 +464,7 @@ export function AddLiquidityForm({
             <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
             {!isNaN(parseInt(lowerBin)) && (
               <div className="text-xs text-m-text-tertiary mt-1">
-                {formatUsd(binIdToPrice(parseInt(lowerBin), pool.binStep))}
+                {formatUsd(binIdToPrice(parseInt(lowerBin), pool.binStep, decX, decY))}
               </div>
             )}
           </div>
@@ -427,14 +472,14 @@ export function AddLiquidityForm({
             <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => { setUpperBin(e.target.value); setPositionSize('custom'); }} />
             {!isNaN(parseInt(upperBin)) && (
               <div className="text-xs text-m-text-tertiary mt-1">
-                {formatUsd(binIdToPrice(parseInt(upperBin), pool.binStep))}
+                {formatUsd(binIdToPrice(parseInt(upperBin), pool.binStep, decX, decY))}
               </div>
             )}
           </div>
         </div>
         <div className="flex items-center gap-3 mt-3">
           <span className="text-xs text-m-text-tertiary">
-            Active bin: {pool.activeBinId} ({formatUsd(binIdToPrice(pool.activeBinId, pool.binStep))})
+            Active bin: {pool.activeBinId} ({formatUsd(binIdToPrice(pool.activeBinId, pool.binStep, decX, decY))})
           </span>
           <Button
             variant="ghost"
@@ -453,8 +498,8 @@ export function AddLiquidityForm({
           
           let priceRangeDisplay = null;
           if (!isNaN(lowerBinId) && !isNaN(upperBinId) && lowerBinId <= upperBinId) {
-            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep);
-            const upperPrice = binIdToPrice(upperBinId, pool.binStep);
+            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep, decX, decY);
+            const upperPrice = binIdToPrice(upperBinId, pool.binStep, decX, decY);
             if (lowerPrice > 0 && upperPrice > 0) {
               priceRangeDisplay = (
                 <p className="text-xs text-m-text-primary mt-2">

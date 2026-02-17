@@ -2,11 +2,12 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { PublicKey } from '@solana/web3.js';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { MintLayout } from '@solana/spl-token';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { useMnm } from '@/hooks/useMnm';
 import { FEE_TIERS, type FeeTier } from '@/lib/pool-registry';
-import { TOKEN_SYMBOLS } from '@/lib/constants';
+import { TOKEN_SYMBOLS, NATIVE_SOL_MINT } from '@/lib/constants';
 import { formatAddress, formatPriceNumber } from '@/lib/format';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { Button } from '@/components/ui/Button';
@@ -49,8 +50,16 @@ interface CreatePoolModalProps {
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Well-known token decimals to avoid RPC calls for common mints. */
+const KNOWN_DECIMALS: Record<string, number> = {
+  'So11111111111111111111111111111111111111112': 9,  // SOL
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 6,  // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': 6,  // USDT
+};
+
 export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalProps) {
   const client = useMnm();
+  const { connection } = useConnection();
   const { publicKey, connected } = useWallet();
   const { setVisible } = useWalletModal();
 
@@ -58,7 +67,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
   const [mintXInput, setMintXInput] = useState('');
   const [mintYInput, setMintYInput] = useState('');
   const [selectedTierIndex, setSelectedTierIndex] = useState(2); // Default to Standard
-  const [activeBinIdInput, setActiveBinIdInput] = useState('0');
+  const [activeBinIdInput, setActiveBinIdInput] = useState('');
 
   // Creation state
   const [creationStep, setCreationStep] = useState<CreationStep>('idle');
@@ -99,6 +108,28 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
       return null;
     }
   }, [mintYInput]);
+
+  // Fetch token decimals for the selected mints
+  const [decimalsX, setDecimalsX] = useState<number | null>(null);
+  const [decimalsY, setDecimalsY] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!mintX) { setDecimalsX(null); return; }
+    const addr = mintX.toBase58();
+    if (KNOWN_DECIMALS[addr] !== undefined) { setDecimalsX(KNOWN_DECIMALS[addr]); return; }
+    connection.getAccountInfo(mintX).then((info) => {
+      if (info) setDecimalsX(MintLayout.decode(info.data).decimals);
+    }).catch(() => setDecimalsX(null));
+  }, [mintX?.toBase58(), connection]);
+
+  useEffect(() => {
+    if (!mintY) { setDecimalsY(null); return; }
+    const addr = mintY.toBase58();
+    if (KNOWN_DECIMALS[addr] !== undefined) { setDecimalsY(KNOWN_DECIMALS[addr]); return; }
+    connection.getAccountInfo(mintY).then((info) => {
+      if (info) setDecimalsY(MintLayout.decode(info.data).decimals);
+    }).catch(() => setDecimalsY(null));
+  }, [mintY?.toBase58(), connection]);
 
   const activeBinId = useMemo(() => {
     const n = parseInt(activeBinIdInput, 10);
@@ -398,7 +429,12 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                         const val = parseFloat(e.target.value);
                         if (!isNaN(val) && val > 0 && selectedTier) {
                           const binStep = selectedTier.binStep;
-                          const binId = Math.round(Math.log(val) / Math.log(1 + binStep / 10000));
+                          // Convert human price to raw price accounting for decimal difference
+                          // raw_price = human_price × 10^(decimalsY - decimalsX)
+                          const decX = decimalsX ?? 9;
+                          const decY = decimalsY ?? 6;
+                          const rawPrice = val * Math.pow(10, decY - decX);
+                          const binId = Math.round(Math.log(rawPrice) / Math.log(1 + binStep / 10000));
                           setActiveBinIdInput(String(binId));
                         }
                       }}
@@ -406,7 +442,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                       className="w-full glass-input rounded-xl px-3 py-2.5 text-sm font-mono text-m-text-primary placeholder:text-m-text-tertiary focus:outline-none disabled:opacity-40"
                     />
                     <p className="text-xs text-m-text-tertiary mt-1">
-                      Price of token X in terms of token Y
+                      Price of 1 {mintXInput ? (TOKEN_SYMBOLS[mintXInput] || 'Token X') : 'Token X'} in {mintYInput ? (TOKEN_SYMBOLS[mintYInput] || 'Token Y') : 'Token Y'}
                     </p>
                   </div>
                   <div className="w-28">
@@ -424,7 +460,14 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                 {startingPrice !== null && (
                   <p className="text-xs mt-1.5">
                     <span className="text-m-accent">
-                      Exact price: {formatPriceNumber(startingPrice)}
+                      {(() => {
+                        // Convert raw bin price to human-readable price
+                        // human_price = raw_price × 10^(decimalsX - decimalsY)
+                        const decX = decimalsX ?? 9;
+                        const decY = decimalsY ?? 6;
+                        const humanPrice = startingPrice * Math.pow(10, decX - decY);
+                        return `Exact price: ${formatPriceNumber(humanPrice)} ${mintYInput ? (TOKEN_SYMBOLS[mintYInput] || 'Y') : 'Y'} per ${mintXInput ? (TOKEN_SYMBOLS[mintXInput] || 'X') : 'X'}`;
+                      })()}
                     </span>
                   </p>
                 )}

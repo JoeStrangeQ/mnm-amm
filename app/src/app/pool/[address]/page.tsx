@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
 import { binArrayToChartData } from '@/lib/bin-utils';
-import { DEMO_POOL_ADDRESS } from '@/lib/constants';
+import { DEMO_POOL_ADDRESS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatAddress, getTokenSymbol } from '@/lib/format';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -94,7 +94,12 @@ export default function PoolPage() {
   const activeBinPrice = useMemo(() => {
     if (!pool) return 0;
     const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
-    return priceToDecimal(priceQ64);
+    const rawPrice = priceToDecimal(priceQ64);
+    // Adjust for token decimal difference to show human-readable price
+    // human_price = raw_price × 10^(decimalsX - decimalsY)
+    const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+    const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+    return rawPrice * Math.pow(10, decX - decY);
   }, [pool]);
 
   /* ── Loading skeleton ─────────────────────────────────────── */
@@ -267,19 +272,6 @@ export default function PoolPage() {
                   onRefresh={refreshPositions}
                   onRemove={handleRemove}
                 />
-                {removingPosition && (
-                  <RemoveLiquidityForm
-                    pool={pool}
-                    poolAddress={poolKey}
-                    position={removingPosition.position}
-                    positionAddress={removingPosition.address}
-                    onSuccess={() => {
-                      setRemovingPosition(null);
-                      refreshPositions();
-                    }}
-                    onCancel={() => setRemovingPosition(null)}
-                  />
-                )}
               </div>
             ) : (
               <Card className="py-8 text-center">
@@ -288,6 +280,21 @@ export default function PoolPage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Remove Liquidity Modal — rendered as portal-style overlay */}
+      {removingPosition && (
+        <RemoveLiquidityForm
+          pool={pool!}
+          poolAddress={poolKey}
+          position={removingPosition.position}
+          positionAddress={removingPosition.address}
+          onSuccess={() => {
+            setRemovingPosition(null);
+            refreshPositions();
+          }}
+          onCancel={() => setRemovingPosition(null)}
+        />
       )}
     </div>
   );
