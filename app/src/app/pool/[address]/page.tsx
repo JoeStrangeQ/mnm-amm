@@ -283,7 +283,7 @@ export default function PoolPage() {
       )}
 
       {/* Remove Liquidity Modal — rendered as portal-style overlay */}
-      {removingPosition && (
+      {removingPosition && poolKey && (
         <RemoveLiquidityForm
           pool={pool!}
           poolAddress={poolKey}
