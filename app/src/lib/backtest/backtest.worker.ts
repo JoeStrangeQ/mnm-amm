@@ -33,7 +33,7 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
 
   try {
     // Stage 1: Fetch candles
-    post({ type: 'progress', stage: 'Fetching price data from Binance...', percent: 0 });
+    post({ type: 'progress', stage: 'Fetching price data from CoinGecko...', percent: 0 });
 
     const candles = await fetchAllCandles(
       config.symbol,
@@ -43,10 +43,11 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         post({ type: 'progress', stage: `Fetching candles... ${fetched}/${total}`, percent: pct });
       },
       abortController.signal,
+      config.quoteCurrency || 'usd',
     );
 
     if (candles.length < 7 * 24) {
-      post({ type: 'error', message: `Not enough data: got ${candles.length} candles (need at least 168 for 1 week). Check that "${config.symbol}" is a valid Binance symbol.` });
+      post({ type: 'error', message: `Not enough data: got ${candles.length} candles (need at least 168 for 1 week). Check that "${config.symbol}" is a valid CoinGecko coin ID.` });
       return;
     }
 

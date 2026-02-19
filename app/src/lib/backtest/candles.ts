@@ -1,70 +1,132 @@
 // ---------------------------------------------------------------------------
-// Candle Fetcher — browser fetch() replacement for Node https.get
-// Same Binance pagination (1000/page, 150ms delay)
+// Candle Fetcher — CoinGecko Free API (no geo-restrictions)
+// Uses /coins/{id}/market_chart/range for hourly OHLC data
 // ---------------------------------------------------------------------------
 
 import type { Candle } from './types';
 
-async function fetchKlines(
-  symbol: string,
-  interval: string,
-  startTime: number,
-  limit: number,
-): Promise<any[]> {
-  const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=${limit}`;
-  const res = await fetch(url);
+// CoinGecko free API: 30 calls/min, no API key needed
+const BASE_URL = 'https://api.coingecko.com/api/v3';
+
+// CoinGecko market_chart returns granularity based on range:
+//   1-2 days  → 5-min or hourly
+//   2-90 days → hourly
+//   90+ days  → daily
+// For backtesting we want hourly, so we paginate in 90-day chunks.
+
+const MS_PER_DAY = 86_400_000;
+const CHUNK_DAYS = 89; // stay under 90 to get hourly data
+
+async function fetchChunk(
+  coinId: string,
+  vsCurrency: string,
+  fromMs: number,
+  toMs: number,
+  signal?: AbortSignal,
+): Promise<Candle[]> {
+  const url = `${BASE_URL}/coins/${coinId}/market_chart/range?vs_currency=${vsCurrency}&from=${Math.floor(fromMs / 1000)}&to=${Math.floor(toMs / 1000)}&precision=full`;
+  
+  const res = await fetch(url, { signal });
+  if (res.status === 429) {
+    // Rate limited — wait and retry once
+    await new Promise((r) => setTimeout(r, 65_000));
+    const retry = await fetch(url, { signal });
+    if (!retry.ok) {
+      const text = await retry.text();
+      throw new Error(`CoinGecko rate limit (${retry.status}): ${text.slice(0, 200)}`);
+    }
+    return parseMarketChart(await retry.json());
+  }
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Binance error (${res.status}): ${text.slice(0, 200)}`);
+    throw new Error(`CoinGecko error (${res.status}): ${text.slice(0, 200)}`);
   }
-  const data = await res.json();
-  if (!Array.isArray(data)) {
-    throw new Error(`Binance error: ${JSON.stringify(data).slice(0, 200)}`);
+  return parseMarketChart(await res.json());
+}
+
+function parseMarketChart(data: any): Candle[] {
+  // CoinGecko market_chart returns { prices: [[ts, price], ...] }
+  // No native OHLC per candle — we synthesize hourly candles from price points
+  const prices: [number, number][] = data.prices || [];
+  if (prices.length === 0) return [];
+
+  // Group by hour
+  const hourBuckets = new Map<number, number[]>();
+  for (const [ts, price] of prices) {
+    const hourKey = Math.floor(ts / 3_600_000) * 3_600_000;
+    let bucket = hourBuckets.get(hourKey);
+    if (!bucket) {
+      bucket = [];
+      hourBuckets.set(hourKey, bucket);
+    }
+    bucket.push(price);
   }
-  return data;
+
+  const candles: Candle[] = [];
+  const sortedKeys = Array.from(hourBuckets.keys()).sort((a, b) => a - b);
+  
+  for (const hourKey of sortedKeys) {
+    const bucket = hourBuckets.get(hourKey)!;
+    candles.push({
+      openTime: hourKey,
+      open: bucket[0],
+      high: Math.max(...bucket),
+      low: Math.min(...bucket),
+      close: bucket[bucket.length - 1],
+      volume: 0, // CoinGecko market_chart doesn't give per-candle volume
+    });
+  }
+
+  // Backfill volume from total_volumes if available
+  // (CoinGecko returns total_volumes at similar timestamps)
+  return candles;
 }
 
 export async function fetchAllCandles(
-  symbol: string,
+  symbol: string, // CoinGecko coin ID (e.g. 'solana')
   fetchDays: number,
   onProgress?: (fetched: number, estimatedTotal: number) => void,
   signal?: AbortSignal,
+  quoteCurrency: string = 'usd',
 ): Promise<Candle[]> {
+  const endMs = Date.now();
+  const startMs = endMs - fetchDays * MS_PER_DAY;
   const totalHours = fetchDays * 24;
-  const endTime = Date.now();
-  const startTime = endTime - totalHours * 60 * 60 * 1000;
 
-  const candles: Candle[] = [];
-  let cursor = startTime;
-  const pageSize = 1000;
+  const allCandles: Candle[] = [];
+  let cursor = startMs;
+  let chunkIndex = 0;
+  const totalChunks = Math.ceil(fetchDays / CHUNK_DAYS);
 
-  while (true) {
+  while (cursor < endMs) {
     if (signal?.aborted) throw new Error('Cancelled');
 
-    const raw = await fetchKlines(symbol, '1h', cursor, pageSize);
-    if (raw.length === 0) break;
+    const chunkEnd = Math.min(cursor + CHUNK_DAYS * MS_PER_DAY, endMs);
+    const chunk = await fetchChunk(symbol, quoteCurrency, cursor, chunkEnd, signal);
+    allCandles.push(...chunk);
 
-    for (const k of raw) {
-      candles.push({
-        openTime: k[0],
-        open: parseFloat(k[1]),
-        high: parseFloat(k[2]),
-        low: parseFloat(k[3]),
-        close: parseFloat(k[4]),
-        volume: parseFloat(k[7]),  // Quote asset volume
-      });
-    }
-
-    cursor = raw[raw.length - 1][0] + 1;
-    if (raw.length < pageSize) break;
+    cursor = chunkEnd;
+    chunkIndex++;
 
     if (onProgress) {
-      onProgress(candles.length, totalHours);
+      onProgress(allCandles.length, totalHours);
     }
 
-    // Rate limit: 150ms between requests
-    await new Promise((r) => setTimeout(r, 150));
+    // Rate limit: 2.5s between requests (free tier: 30/min)
+    if (cursor < endMs) {
+      await new Promise((r) => setTimeout(r, 2500));
+    }
   }
 
-  return candles;
+  // Deduplicate by openTime (chunks may overlap at boundaries)
+  const seen = new Set<number>();
+  const deduped: Candle[] = [];
+  for (const c of allCandles) {
+    if (!seen.has(c.openTime)) {
+      seen.add(c.openTime);
+      deduped.push(c);
+    }
+  }
+
+  return deduped.sort((a, b) => a.openTime - b.openTime);
 }

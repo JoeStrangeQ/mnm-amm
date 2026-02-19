@@ -26,11 +26,13 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
   const [rebalanceCost, setRebalanceCost] = useState(0);
 
   const handleRun = () => {
-    const symbol = useCustom ? customSymbol.toUpperCase().trim() : selectedPair.symbol;
+    const symbol = useCustom ? customSymbol.toLowerCase().trim() : selectedPair.symbol;
+    const quoteCurrency = useCustom ? 'usd' : selectedPair.quoteCurrency;
     if (!symbol) return;
 
     onRun({
       symbol,
+      quoteCurrency,
       fetchDays: 730,
       initialDeposit: deposit,
       binStep: 100,
@@ -92,7 +94,7 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
               className="glass-input rounded-lg px-3 py-2 text-sm text-m-text-primary w-48 placeholder:text-m-text-tertiary outline-none disabled:opacity-50"
             />
             <p className="text-[11px] text-m-text-tertiary mt-1">
-              Enter any Binance spot symbol (uppercase, no slash)
+              Enter any CoinGecko coin ID (e.g. solana, bitcoin, jupiter-exchange-solana)
             </p>
           </div>
         )}

@@ -108,7 +108,8 @@ export interface SensitivityResult {
 }
 
 export interface BacktestConfig {
-  symbol: string;
+  symbol: string;         // CoinGecko coin ID (e.g. 'solana')
+  quoteCurrency: string;  // CoinGecko vs_currency (e.g. 'usd')
   fetchDays: number;
   initialDeposit: number;
   binStep: number;
