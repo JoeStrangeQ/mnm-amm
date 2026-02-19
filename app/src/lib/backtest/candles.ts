@@ -89,9 +89,11 @@ export async function fetchAllCandles(
   signal?: AbortSignal,
   quoteCurrency: string = 'usd',
 ): Promise<Candle[]> {
+  // CoinGecko free tier: max 365 days of historical data
+  const cappedDays = Math.min(fetchDays, 365);
   const endMs = Date.now();
-  const startMs = endMs - fetchDays * MS_PER_DAY;
-  const totalHours = fetchDays * 24;
+  const startMs = endMs - cappedDays * MS_PER_DAY;
+  const totalHours = cappedDays * 24;
 
   const allCandles: Candle[] = [];
   let cursor = startMs;

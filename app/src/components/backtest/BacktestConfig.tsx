@@ -33,7 +33,7 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
     onRun({
       symbol,
       quoteCurrency,
-      fetchDays: 730,
+      fetchDays: 365,
       initialDeposit: deposit,
       binStep: 100,
       numBins: 64,

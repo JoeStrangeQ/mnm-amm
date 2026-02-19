@@ -31,7 +31,7 @@ import { execSync } from "child_process";
 // ---------------------------------------------------------------------------
 
 const CONFIG = {
-  symbol: "SOLUSDC",
+  symbol: "SOLUSD",
   fetchDays: 730,              // ~2 years of data
   initialDeposit: 100_000,
   binStep: 100,                // 1% per bin
@@ -229,7 +229,7 @@ function classifyRegime(candles: Candle[]): MarketRegime {
 
 function fetchKlines(symbol: string, interval: string, startTime: number, limit: number): Promise<any[]> {
   return new Promise((resolve, reject) => {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=${limit}`;
+    const url = `https://api.binance.us/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=${limit}`;
     https.get(url, (res) => {
       let data = "";
       res.on("data", (chunk: string) => (data += chunk));

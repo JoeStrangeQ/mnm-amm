@@ -22,7 +22,7 @@ import * as path from "path";
 // ---------------------------------------------------------------------------
 
 const CONFIG = {
-  symbol: "SOLUSDC",
+  symbol: "SOLUSD",
   days: 90,
   initialDeposit: 10_000,     // $10K USD
   binStep: 100,               // 1% per bin (basis points)
@@ -103,7 +103,7 @@ function binIdToPrice(binId: number, binStep: number, referencePrice: number, re
 /** Fetch a single page of Binance klines */
 function fetchKlines(symbol: string, interval: string, startTime: number, limit: number): Promise<any[]> {
   return new Promise((resolve, reject) => {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=${limit}`;
+    const url = `https://api.binance.us/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=${limit}`;
     https.get(url, (res) => {
       let data = "";
       res.on("data", (chunk) => (data += chunk));
