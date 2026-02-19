@@ -5,9 +5,7 @@
 
 import type { Candle } from './types';
 
-// CoinGecko free API: 30 calls/min, no API key needed
-const BASE_URL = 'https://api.coingecko.com/api/v3';
-
+// Proxied through /api/candles to avoid CORS/geo issues in browser
 // CoinGecko market_chart returns granularity based on range:
 //   1-2 days  → 5-min or hourly
 //   2-90 days → hourly
@@ -24,7 +22,10 @@ async function fetchChunk(
   toMs: number,
   signal?: AbortSignal,
 ): Promise<Candle[]> {
-  const url = `${BASE_URL}/coins/${coinId}/market_chart/range?vs_currency=${vsCurrency}&from=${Math.floor(fromMs / 1000)}&to=${Math.floor(toMs / 1000)}&precision=full`;
+  const fromSec = Math.floor(fromMs / 1000);
+  const toSec = Math.floor(toMs / 1000);
+  const origin = typeof self !== 'undefined' && self.location ? self.location.origin : '';
+  const url = `${origin}/api/candles?coinId=${coinId}&vsCurrency=${vsCurrency}&from=${fromSec}&to=${toSec}`;
   
   const res = await fetch(url, { signal });
   if (res.status === 429) {
@@ -33,15 +34,19 @@ async function fetchChunk(
     const retry = await fetch(url, { signal });
     if (!retry.ok) {
       const text = await retry.text();
-      throw new Error(`CoinGecko rate limit (${retry.status}): ${text.slice(0, 200)}`);
+      throw new Error(`Rate limited (${retry.status}): ${text.slice(0, 200)}`);
     }
     return parseMarketChart(await retry.json());
   }
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`CoinGecko error (${res.status}): ${text.slice(0, 200)}`);
+    throw new Error(`Candle fetch error (${res.status}): ${text.slice(0, 200)}`);
   }
-  return parseMarketChart(await res.json());
+  const data = await res.json();
+  if (data.error) {
+    throw new Error(data.error);
+  }
+  return parseMarketChart(data);
 }
 
 function parseMarketChart(data: any): Candle[] {
