@@ -39,7 +39,7 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
       numBins: 64,
       feeBps: 30,
       poolShare,
-      dexVolumeDiscount: 30,
+      dexVolumeDiscount: 150,
       sigma,
       shiftIntervalHours: shiftInterval,
       shiftThresholdBins: shiftThreshold,
