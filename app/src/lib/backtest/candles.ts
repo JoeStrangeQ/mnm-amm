@@ -50,12 +50,25 @@ async function fetchChunk(
 }
 
 function parseMarketChart(data: any): Candle[] {
-  // CoinGecko market_chart returns { prices: [[ts, price], ...] }
-  // No native OHLC per candle — we synthesize hourly candles from price points
+  // CoinGecko market_chart returns:
+  //   { prices: [[ts, price], ...], total_volumes: [[ts, vol], ...] }
   const prices: [number, number][] = data.prices || [];
+  const totalVolumes: [number, number][] = data.total_volumes || [];
   if (prices.length === 0) return [];
 
-  // Group by hour
+  // Build volume lookup by hour
+  const volumeByHour = new Map<number, number[]>();
+  for (const [ts, vol] of totalVolumes) {
+    const hourKey = Math.floor(ts / 3_600_000) * 3_600_000;
+    let bucket = volumeByHour.get(hourKey);
+    if (!bucket) {
+      bucket = [];
+      volumeByHour.set(hourKey, bucket);
+    }
+    bucket.push(vol);
+  }
+
+  // Group prices by hour
   const hourBuckets = new Map<number, number[]>();
   for (const [ts, price] of prices) {
     const hourKey = Math.floor(ts / 3_600_000) * 3_600_000;
@@ -71,19 +84,24 @@ function parseMarketChart(data: any): Candle[] {
   const sortedKeys = Array.from(hourBuckets.keys()).sort((a, b) => a - b);
   
   for (const hourKey of sortedKeys) {
-    const bucket = hourBuckets.get(hourKey)!;
+    const priceBucket = hourBuckets.get(hourKey)!;
+    const volBucket = volumeByHour.get(hourKey);
+    // CoinGecko total_volumes are 24h rolling totals, not per-candle.
+    // Divide by 24 to approximate hourly volume.
+    const avgVol = volBucket && volBucket.length > 0
+      ? (volBucket.reduce((a, b) => a + b, 0) / volBucket.length) / 24
+      : 0;
+
     candles.push({
       openTime: hourKey,
-      open: bucket[0],
-      high: Math.max(...bucket),
-      low: Math.min(...bucket),
-      close: bucket[bucket.length - 1],
-      volume: 0, // CoinGecko market_chart doesn't give per-candle volume
+      open: priceBucket[0],
+      high: Math.max(...priceBucket),
+      low: Math.min(...priceBucket),
+      close: priceBucket[priceBucket.length - 1],
+      volume: avgVol,
     });
   }
 
-  // Backfill volume from total_volumes if available
-  // (CoinGecko returns total_volumes at similar timestamps)
   return candles;
 }
 
