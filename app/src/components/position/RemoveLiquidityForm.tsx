@@ -158,7 +158,7 @@ export function RemoveLiquidityForm({
         // No fees to claim — non-critical
       }
 
-      const MAX_BINS_PER_IX = 10; // On-chain limit
+      const MAX_BINS_PER_IX = 64; // On-chain MAX_BINS_PER_POSITION
 
       for (const [arrayIndex, params] of paramsByArray) {
         const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);

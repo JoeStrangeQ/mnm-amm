@@ -346,7 +346,7 @@ export function AddLiquidityForm({
       }
 
       // Add liquidity instructions grouped by BinArray and batched
-      const BATCH_SIZE = 10;
+      const BATCH_SIZE = 64; // On-chain MAX_BINS_PER_POSITION
       for (const [arrayIndex, params] of paramsByBinArray) {
         const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);
         
