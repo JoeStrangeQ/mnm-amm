@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { PublicKey, Transaction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
+import { PublicKey, Transaction, TransactionInstruction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
 import BN from 'bn.js';
 import type { PoolState, LiquidityParam } from '@sdk/types';
 import {
@@ -18,6 +18,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PRIORITY_FEE_MICROLAMPORTS, KNOWN_DECIMALS } from '@/lib/constants';
+
+/** Max bins per addLiquidity instruction to fit within Solana's 1232-byte tx limit */
+const BINS_PER_IX = 23;
 import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
 import { shiftModeLabel, shiftModeDescription } from '@/lib/shift-mode';
 
@@ -279,63 +282,59 @@ export function AddLiquidityForm({
       const [tokenVaultX] = getVaultAddress(poolAddress, true, programId);
       const [tokenVaultY] = getVaultAddress(poolAddress, false, programId);
 
-      // Build a single transaction with all instructions
-      const tx = new Transaction();
+      // ── Setup: WSOL, BinArrays, Position init ──
+      const needsWrap = isNativeSolX || isNativeSolY;
 
-      // Priority fees for mainnet
-      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
-      tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
+      // Pre-flight: initialize BinArrays and Position if needed (separate tx)
+      const setupTx = new Transaction();
+      setupTx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }));
+      setupTx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
+      let needsSetup = false;
 
-      // Wrap SOL if needed (also create empty WSOL ATA for single-sided deposits)
-      let needsUnwrap = false;
-      if (isNativeSolX) {
-        const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
-        const { pre } = buildWrapSolInstructions(owner, totalX.isZero() ? 0 : totalX.toNumber());
-        pre.forEach((ix) => tx.add(ix));
-        needsUnwrap = true;
-      }
-      if (isNativeSolY) {
-        const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
-        const { pre } = buildWrapSolInstructions(owner, totalY.isZero() ? 0 : totalY.toNumber());
-        pre.forEach((ix) => tx.add(ix));
-        needsUnwrap = true;
-      }
-
-      // Check and initialize BinArrays if they don't exist
       for (const arrayIndex of binArrayIndices) {
         const [binArrayPDA] = getBinArrayAddress(poolAddress, arrayIndex, programId);
         const binArrayAccount = await client.provider.connection.getAccountInfo(binArrayPDA);
-        
         if (!binArrayAccount) {
-          const initBinArrayIx = await client.program.methods
-            .initializeBinArray(arrayIndex)
-            .accounts({
-              pool: poolAddress,
-              binArray: binArrayPDA,
-              authority: owner,
-              systemProgram: SystemProgram.programId,
-            })
-            .instruction();
-          tx.add(initBinArrayIx);
+          setupTx.add(
+            await client.program.methods
+              .initializeBinArray(arrayIndex)
+              .accounts({
+                pool: poolAddress,
+                binArray: binArrayPDA,
+                authority: owner,
+                systemProgram: SystemProgram.programId,
+              })
+              .instruction()
+          );
+          needsSetup = true;
         }
       }
 
-      // Add initializePosition ix if the account doesn't exist yet
       const positionAccount = await client.provider.connection.getAccountInfo(positionKey);
       if (!positionAccount) {
-        const initIx = await client.program.methods
-          .initializePosition(lower)
-          .accounts({
-            pool: poolAddress,
-            position: positionKey,
-            owner,
-            systemProgram: SystemProgram.programId,
-          })
-          .instruction();
-        tx.add(initIx);
+        setupTx.add(
+          await client.program.methods
+            .initializePosition(lower)
+            .accounts({
+              pool: poolAddress,
+              position: positionKey,
+              owner,
+              systemProgram: SystemProgram.programId,
+            })
+            .instruction()
+        );
+        needsSetup = true;
       }
 
-      // Group liquidity parameters by BinArray index
+      if (needsSetup) {
+        setSuccess('Initializing position... (1/2)');
+        const setupSig = await client.provider.sendAndConfirm(setupTx);
+        if (process.env.NODE_ENV === 'development') console.log('Setup tx:', setupSig);
+        // Wait for confirmation before proceeding
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+
+      // ── Group liquidity params by BinArray ──
       const paramsByBinArray = new Map<number, LiquidityParam[]>();
       for (const param of liquidityParams) {
         const arrayIndex = binIdToBinArrayIndex(param.binId);
@@ -345,52 +344,102 @@ export function AddLiquidityForm({
         paramsByBinArray.get(arrayIndex)!.push(param);
       }
 
-      // Add liquidity instructions grouped by BinArray and batched
-      const BATCH_SIZE = 64; // On-chain MAX_BINS_PER_POSITION
+      // ── Build addLiquidity instructions ──
+      const addLiqIxs: TransactionInstruction[] = [];
       for (const [arrayIndex, params] of paramsByBinArray) {
         const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);
-        
-        // Batch params for this BinArray (10 bins per instruction, on-chain limit)
-        for (let i = 0; i < params.length; i += BATCH_SIZE) {
-          const batch = params.slice(i, i + BATCH_SIZE);
+        // Max ~23 bins per instruction to stay under tx size limit
+        for (let i = 0; i < params.length; i += BINS_PER_IX) {
+          const batch = params.slice(i, i + BINS_PER_IX);
           const batchParams = batch.map((p) => ({
             binId: p.binId,
             amountX: p.amountX,
             amountY: p.amountY,
           }));
 
-          const addIx = await client.program.methods
-            .addLiquidity(batchParams)
-            .accounts({
-              pool: poolAddress,
-              tickMap,
-              binArray,
-              position: positionKey,
-              tokenMintX: pool.tokenMintX,
-              tokenMintY: pool.tokenMintY,
-              tokenVaultX,
-              tokenVaultY,
-              userTokenX: tokenAccountX,
-              userTokenY: tokenAccountY,
-              owner,
-              tokenProgramX: TOKEN_PROGRAM_ID,
-              tokenProgramY: TOKEN_PROGRAM_ID,
-            })
-            .instruction();
-          tx.add(addIx);
+          addLiqIxs.push(
+            await client.program.methods
+              .addLiquidity(batchParams)
+              .accounts({
+                pool: poolAddress,
+                tickMap,
+                binArray,
+                position: positionKey,
+                tokenMintX: pool.tokenMintX,
+                tokenMintY: pool.tokenMintY,
+                tokenVaultX,
+                tokenVaultY,
+                userTokenX: tokenAccountX,
+                userTokenY: tokenAccountY,
+                owner,
+                tokenProgramX: TOKEN_PROGRAM_ID,
+                tokenProgramY: TOKEN_PROGRAM_ID,
+              })
+              .instruction()
+          );
         }
       }
 
-      // Close WSOL account if we wrapped SOL (returns unused SOL to wallet)
-      if (needsUnwrap) {
-        const { buildUnwrapSolInstructions } = await import('@/lib/sol-wrap');
-        const closeIxs = buildUnwrapSolInstructions(owner);
-        closeIxs.forEach((ix) => tx.add(ix));
-      }
+      // ── Send transactions: one addLiquidity ix per tx (with WSOL wrap/unwrap) ──
+      const totalTxs = addLiqIxs.length;
+      for (let i = 0; i < addLiqIxs.length; i++) {
+        if (totalTxs > 1) {
+          setSuccess(`Adding liquidity... (${i + 1}/${totalTxs})`);
+        }
 
-      // Send as a single transaction — one wallet signature
-      const sig = await client.provider.sendAndConfirm(tx);
-      if (process.env.NODE_ENV === 'development') console.log('Add liquidity tx:', sig);
+        const tx = new Transaction();
+        tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
+        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
+
+        // Wrap SOL — compute amount needed for THIS tx's bins
+        if (needsWrap) {
+          const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
+          // Sum amounts for bins in this instruction
+          const ixParams = addLiqIxs[i].data; // can't easily parse, use original params
+          // Find which params belong to this instruction index
+          let ixBinCount = 0;
+          let solForThisTx = new BN(0);
+          let usdcForThisTx = new BN(0);
+          let paramIdx = 0;
+          for (const [, params] of paramsByBinArray) {
+            for (let j = 0; j < params.length; j += BINS_PER_IX) {
+              if (paramIdx === i) {
+                const batch = params.slice(j, j + BINS_PER_IX);
+                for (const p of batch) {
+                  solForThisTx = solForThisTx.add(p.amountX);
+                  usdcForThisTx = usdcForThisTx.add(p.amountY);
+                }
+              }
+              paramIdx++;
+            }
+          }
+          if (isNativeSolX) {
+            const { pre } = buildWrapSolInstructions(owner, solForThisTx.toNumber());
+            pre.forEach((ix) => tx.add(ix));
+          }
+          if (isNativeSolY) {
+            const { pre } = buildWrapSolInstructions(owner, usdcForThisTx.toNumber());
+            pre.forEach((ix) => tx.add(ix));
+          }
+        }
+
+        tx.add(addLiqIxs[i]);
+
+        // Unwrap WSOL after each tx to return unused SOL
+        if (needsWrap) {
+          const { buildUnwrapSolInstructions } = await import('@/lib/sol-wrap');
+          const closeIxs = buildUnwrapSolInstructions(owner);
+          closeIxs.forEach((ix) => tx.add(ix));
+        }
+
+        const sig = await client.provider.sendAndConfirm(tx);
+        if (process.env.NODE_ENV === 'development') console.log(`Add liquidity tx ${i + 1}/${totalTxs}:`, sig);
+
+        // Wait between txs for state to settle
+        if (i < addLiqIxs.length - 1) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
 
       setSuccess('Liquidity added successfully');
       setAmountX('');
