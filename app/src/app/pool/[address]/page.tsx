@@ -182,7 +182,8 @@ export default function PoolPage() {
       >
         <Card className="min-h-0">
           <h2 className="text-base font-heading font-semibold text-m-text-primary mb-3">
-            Liquidity Distribution
+            Pool Liquidity
+            <span className="text-[10px] text-m-text-tertiary font-normal ml-2">All LPs</span>
           </h2>
           {binLoading && !binArray ? (
             <div className="h-64 animate-shimmer rounded-lg" />

@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
+import { PositionBinChart } from './PositionBinChart';
 import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
 import { KNOWN_DECIMALS } from '@/lib/constants';
 import {
@@ -203,50 +204,14 @@ export function PositionCard({
         </div>
       </button>
 
-      {/* ── Expanded: per-bin detail ────────── */}
+      {/* ── Expanded: position bin distribution ────────── */}
       {expanded && (
-        <div className="mb-4 rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-          {/* Table header */}
-          <div className="grid grid-cols-[60px_1fr_1fr_1fr] gap-2 px-3 py-2 border-b border-white/[0.06] text-[10px] text-m-text-tertiary uppercase tracking-wider">
-            <div>Bin</div>
-            <div>Price</div>
-            <div>Shares</div>
-            <div>Distribution</div>
-          </div>
-          {/* Bin rows */}
-          <div className="max-h-64 overflow-y-auto">
-            {binDetails.map((d) => (
-              <div
-                key={d.binId}
-                className={`grid grid-cols-[60px_1fr_1fr_1fr] gap-2 px-3 py-1.5 text-xs items-center ${
-                  d.isActive
-                    ? 'bg-m-accent/10 border-l-2 border-m-accent'
-                    : 'border-l-2 border-transparent'
-                } ${d.shares.isZero() ? 'opacity-40' : ''}`}
-              >
-                <div className="font-mono text-m-text-secondary">
-                  {d.binId}
-                  {d.isActive && (
-                    <span className="ml-1 text-[9px] text-m-accent font-semibold">*</span>
-                  )}
-                </div>
-                <div className="font-mono text-m-text-primary">
-                  {formatPriceNumber(d.price)}
-                </div>
-                <div className="font-mono text-m-text-primary tabular-nums">
-                  {d.shares.isZero() ? '—' : formatBN(d.shares, 0)}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${d.isActive ? 'bg-m-accent' : 'bg-m-accent/50'}`}
-                      style={{ width: `${sharePercent(d.shares)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="mb-4 rounded-xl bg-white/[0.02] border border-white/[0.06] p-3">
+          <PositionBinChart
+            position={position}
+            pool={pool}
+            binArray={binArray}
+          />
         </div>
       )}
 
