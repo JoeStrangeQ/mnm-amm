@@ -132,28 +132,36 @@ export function RemoveLiquidityForm({
 
       const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 
+      const MAX_BINS_PER_IX = 10; // On-chain limit
+
       for (const [arrayIndex, params] of paramsByArray) {
         const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);
 
-        const removeIx = await client.program.methods
-          .removeLiquidity(params.binIds, params.amounts)
-          .accounts({
-            pool: poolAddress,
-            tickMap,
-            binArray,
-            position: positionKey,
-            tokenMintX: pool.tokenMintX,
-            tokenMintY: pool.tokenMintY,
-            tokenVaultX,
-            tokenVaultY,
-            userTokenX: userTokenXAddr,
-            userTokenY: userTokenYAddr,
-            owner,
-            tokenProgramX: TOKEN_PROGRAM_ID,
-            tokenProgramY: TOKEN_PROGRAM_ID,
-          })
-          .instruction();
-        tx.add(removeIx);
+        // Chunk into batches of MAX_BINS_PER_IX
+        for (let i = 0; i < params.binIds.length; i += MAX_BINS_PER_IX) {
+          const chunkBinIds = params.binIds.slice(i, i + MAX_BINS_PER_IX);
+          const chunkAmounts = params.amounts.slice(i, i + MAX_BINS_PER_IX);
+
+          const removeIx = await client.program.methods
+            .removeLiquidity(chunkBinIds, chunkAmounts)
+            .accounts({
+              pool: poolAddress,
+              tickMap,
+              binArray,
+              position: positionKey,
+              tokenMintX: pool.tokenMintX,
+              tokenMintY: pool.tokenMintY,
+              tokenVaultX,
+              tokenVaultY,
+              userTokenX: userTokenXAddr,
+              userTokenY: userTokenYAddr,
+              owner,
+              tokenProgramX: TOKEN_PROGRAM_ID,
+              tokenProgramY: TOKEN_PROGRAM_ID,
+            })
+            .instruction();
+          tx.add(removeIx);
+        }
       }
 
       if (percent === 100) {
