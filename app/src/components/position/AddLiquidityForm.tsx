@@ -648,6 +648,25 @@ export function AddLiquidityForm({
         </div>
       </div>
 
+      {/* Rent cost estimate */}
+      <div className="px-3 py-2 rounded-lg bg-white/[0.02] border border-white/[0.06] text-[11px] text-m-text-tertiary space-y-1">
+        <div className="flex justify-between">
+          <span>Position rent (refundable)</span>
+          <span className="font-mono">~0.019 SOL</span>
+        </div>
+        <div className="flex justify-between">
+          <span>BinArray rent (shared, one-time)</span>
+          <span className="font-mono">~0.030 SOL</span>
+        </div>
+        <div className="flex justify-between text-m-text-secondary font-medium pt-1 border-t border-white/[0.04]">
+          <span>Est. account costs</span>
+          <span className="font-mono">~0.05 SOL</span>
+        </div>
+        <p className="text-[10px] text-m-text-tertiary leading-tight">
+          Position rent is returned when you close. BinArray rent is a one-time cost shared by all LPs in this price range.
+        </p>
+      </div>
+
       <Button variant="primary" size="lg" className="w-full" loading={loading}
         disabled={!tokenAccountX || !tokenAccountY} onClick={handleSubmit}>
         Add Liquidity
