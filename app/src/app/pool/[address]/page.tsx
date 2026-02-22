@@ -213,7 +213,7 @@ export default function PoolPage() {
 
         {/* Right column: Stats (order-3 on all) */}
         <div className="order-3">
-          <StatsCards pool={pool} poolAddress={poolKey!} activeBinPrice={activeBinPrice} />
+          <StatsCards pool={pool} activeBinPrice={activeBinPrice} />
         </div>
       </div>
 
