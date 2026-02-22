@@ -6,10 +6,15 @@ export function binArrayToChartData(
   binArray: BinArray,
   binStep: number,
   activeBinId: number,
-  decimalMultiplier: number = 1
+  decimalMultiplier: number = 1,
+  decimalsX: number = 9,
+  decimalsY: number = 6
 ): ChartData {
   const bins: ChartBin[] = [];
   let maxLiquidity = 0;
+
+  const divX = Math.pow(10, decimalsX);
+  const divY = Math.pow(10, decimalsY);
 
   for (let i = 0; i < 64; i++) {
     const bin = binArray.bins[i];
@@ -19,10 +24,10 @@ export function binArrayToChartData(
     const priceQ64 = getPriceFromBinId(binId, binStep);
     const price = priceToDecimal(priceQ64) * decimalMultiplier;
 
-    const liquidityX = safeToNumber(bin.liquidityX);
-    const liquidityY = safeToNumber(bin.liquidityY);
-    const shiftLiquidityX = safeToNumber(bin.shiftLiquidityX);
-    const shiftLiquidityY = safeToNumber(bin.shiftLiquidityY);
+    const liquidityX = safeToNumber(bin.liquidityX) / divX;
+    const liquidityY = safeToNumber(bin.liquidityY) / divY;
+    const shiftLiquidityX = safeToNumber(bin.shiftLiquidityX) / divX;
+    const shiftLiquidityY = safeToNumber(bin.shiftLiquidityY) / divY;
     const isActive = binId === activeBinId;
 
     const total = liquidityX + liquidityY;

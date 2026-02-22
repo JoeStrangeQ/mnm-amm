@@ -95,7 +95,9 @@ export default function PoolPage() {
 
   const chartData = useMemo(() => {
     if (!binArray || !pool) return null;
-    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, decimalMultiplier);
+    const dX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+    const dY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, decimalMultiplier, dX, dY);
   }, [binArray, pool, decimalMultiplier]);
 
   const activeBinPrice = useMemo(() => {

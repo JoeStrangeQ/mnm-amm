@@ -67,7 +67,7 @@ export default function PositionPage() {
     const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
     const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
     const multiplier = Math.pow(10, decX - decY);
-    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, multiplier);
+    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, multiplier, decX, decY);
   }, [binArray, pool]);
 
   const [removingPosition, setRemovingPosition] = useState<{
