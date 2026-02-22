@@ -110,18 +110,10 @@ export function PositionCard({
         className="w-full text-left"
         onClick={() => setExpanded(!expanded)}
       >
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Bin Range</div>
-            <div className="font-mono font-medium text-m-text-primary">
-              {position.lowerBinId} — {position.upperBinId}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Price Range</div>
-            <div className="font-mono font-medium text-m-text-primary text-sm">
-              {formatPriceNumber(lowerPrice)} — {formatPriceNumber(upperPrice)}
-            </div>
+        <div className="mb-4">
+          <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Price Range</div>
+          <div className="font-mono font-medium text-m-text-primary">
+            {formatPriceNumber(lowerPrice)} — {formatPriceNumber(upperPrice)}
           </div>
         </div>
         <div className="flex items-center gap-1.5 mb-4 text-xs text-m-accent">

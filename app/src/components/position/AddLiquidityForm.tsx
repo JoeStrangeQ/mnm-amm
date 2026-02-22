@@ -49,11 +49,25 @@ const DISTRIBUTION_OPTIONS: { value: DistributionType; label: string; desc: stri
   { value: 'concentrated', label: 'Concentrated', desc: 'Triangular — peaked at active bin' },
 ];
 
-const POSITION_SIZE_OPTIONS: { value: PositionSize; label: string; emoji: string; bins: number; desc: string; efficiency: string }[] = [
-  { value: 'sniper', label: 'Sniper', emoji: '🎯', bins: 3, desc: 'Max capital efficiency. Best with auto-shift.', efficiency: '~20x vs full range' },
-  { value: 'standard', label: 'Standard', emoji: '⚖️', bins: 10, desc: 'Balanced range. Good with auto-shift.', efficiency: '~6x vs full range' },
-  { value: 'wide', label: 'Wide', emoji: '🌊', bins: 30, desc: 'Set and forget. Works without shifting.', efficiency: '~2x vs full range' },
-  { value: 'custom', label: 'Custom', emoji: '✏️', bins: 0, desc: 'Set your own bin range.', efficiency: '' },
+function PositionIcon({ type, className }: { type: PositionSize; className?: string }) {
+  const props = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, className };
+  switch (type) {
+    case 'sniper':
+      return <svg {...props}><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2" /><line x1="8" y1="1" x2="8" y2="4" /><line x1="8" y1="12" x2="8" y2="15" /><line x1="1" y1="8" x2="4" y2="8" /><line x1="12" y1="8" x2="15" y2="8" /></svg>;
+    case 'standard':
+      return <svg {...props}><line x1="3" y1="4" x2="13" y2="4" /><line x1="4.5" y1="8" x2="11.5" y2="8" /><line x1="3" y1="12" x2="13" y2="12" /></svg>;
+    case 'wide':
+      return <svg {...props}><polyline points="1,8 4,8" /><polyline points="12,8 15,8" /><polyline points="4,4 1,8 4,12" /><polyline points="12,4 15,8 12,12" /><line x1="6" y1="5" x2="6" y2="11" /><line x1="10" y1="5" x2="10" y2="11" /></svg>;
+    case 'custom':
+      return <svg {...props}><path d="M11.5 1.5l3 3-8.5 8.5H3v-3L11.5 1.5z" /><line x1="9.5" y1="3.5" x2="12.5" y2="6.5" /></svg>;
+  }
+}
+
+const POSITION_SIZE_OPTIONS: { value: PositionSize; label: string; bins: number; desc: string; efficiency: string }[] = [
+  { value: 'sniper', label: 'Sniper', bins: 3, desc: 'Max capital efficiency. Best with auto-shift.', efficiency: '~20x vs full range' },
+  { value: 'standard', label: 'Balanced', bins: 10, desc: 'Balanced range. Good with auto-shift.', efficiency: '~6x vs full range' },
+  { value: 'wide', label: 'Wide', bins: 30, desc: 'Set and forget. Works without shifting.', efficiency: '~2x vs full range' },
+  { value: 'custom', label: 'Custom', bins: 0, desc: 'Set your own bin range.', efficiency: '' },
 ];
 
 function computeWeights(lower: number, upper: number, center: number, type: DistributionType): number[] {
@@ -161,8 +175,8 @@ export function AddLiquidityForm({
       setLowerBin(String(pool.activeBinId - half));
       setUpperBin(String(pool.activeBinId + half));
     }
-    // Auto-enable shift for tight positions
-    if (size === 'sniper' || size === 'standard') setAutoShift(true);
+    // Auto-shift on by default, off for wide positions
+    setAutoShift(size !== 'wide');
   }, [pool.activeBinId]);
 
   const handleSubmit = useCallback(async () => {
@@ -382,7 +396,7 @@ export function AddLiquidityForm({
                   : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
               }`}
             >
-              <div className="text-base leading-none mb-1">{opt.emoji}</div>
+              <div className="flex justify-center mb-1"><PositionIcon type={opt.value} /></div>
               <div className="text-xs font-medium">{opt.label}</div>
               {opt.bins > 0 && <div className="text-[10px] text-m-text-tertiary mt-0.5">{opt.bins} bins</div>}
             </button>
@@ -420,36 +434,44 @@ export function AddLiquidityForm({
         })()}
       </div>
 
-      {/* ── Auto-Shift Toggle ─────────────────── */}
-      <div className="pb-6 mb-6 border-b border-white/[0.06]">
-        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-4 flex items-center gap-2">
-          <span className="w-1 h-4 bg-m-accent rounded-full" />
-          Auto-Shift Settings
+      {/* ── Auto-Shift ─────────────────────────── */}
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
+        <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-m-accent/5 border border-m-accent/10">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-m-accent flex-shrink-0">
+            <circle cx="8" cy="8" r="6.5" /><path d="M8 5v3.5l2.5 1.5" />
+          </svg>
+          <p className="text-xs text-m-text-secondary leading-relaxed">
+            {positionSize === 'wide'
+              ? 'Auto-shift is off for wide positions — the broad range covers price movement naturally.'
+              : 'Auto-shift is enabled. Your liquidity will follow the price automatically.'}
+          </p>
         </div>
-        <label className="flex items-start gap-4 cursor-pointer group">
-          <button
-            role="switch"
-            aria-checked={autoShift}
-            onClick={() => setAutoShift(!autoShift)}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border transition-colors duration-150 mt-0.5 ${
-              autoShift ? 'bg-m-accent border-m-accent/40' : 'bg-white/[0.08] border-white/[0.12]'
-            }`}
-          >
-            <span className={`block h-5 w-5 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-5' : 'translate-x-0.5'} mt-[1px]`} />
-          </button>
-          <div className="flex-1">
-            <span className="text-sm text-m-text-primary font-medium">Enable Auto-Shift</span>
-            <p className="text-xs text-m-text-tertiary mt-1 leading-relaxed">
-              Liquidity automatically follows price. Recommended for Sniper and Standard positions.
-            </p>
-          </div>
-        </label>
-        {!autoShift && positionSize === 'sniper' && (
-          <div className="mt-4 p-3 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
-            <p className="text-xs text-m-accent-warn">
-              ⚠️ Sniper positions without auto-shift may go out of range quickly.
-            </p>
-          </div>
+        {positionSize !== 'wide' && (
+          <details className="mt-2">
+            <summary className="text-[10px] text-m-text-tertiary cursor-pointer hover:text-m-text-secondary transition-colors">
+              Advanced: disable auto-shift
+            </summary>
+            <label className="flex items-center gap-3 mt-2 cursor-pointer">
+              <button
+                role="switch"
+                aria-checked={autoShift}
+                onClick={() => setAutoShift(!autoShift)}
+                className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border transition-colors duration-150 ${
+                  autoShift ? 'bg-m-accent border-m-accent/40' : 'bg-white/[0.08] border-white/[0.12]'
+                }`}
+              >
+                <span className={`block h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-4' : 'translate-x-0.5'} mt-[1px]`} />
+              </button>
+              <span className="text-xs text-m-text-tertiary">Auto-shift {autoShift ? 'on' : 'off'}</span>
+            </label>
+            {!autoShift && positionSize === 'sniper' && (
+              <div className="mt-2 p-2 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
+                <p className="text-[11px] text-m-accent-warn">
+                  ⚠️ Sniper positions without auto-shift may go out of range quickly.
+                </p>
+              </div>
+            )}
+          </details>
         )}
       </div>
 

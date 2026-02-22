@@ -164,9 +164,9 @@ export function BinChart({
             </>
           )}
 
-          {/* X-axis bin labels */}
+          {/* X-axis price labels */}
           {bins
-            .filter((_, i) => i % Math.max(1, Math.floor(bins.length / 8)) === 0)
+            .filter((_, i) => i % Math.max(1, Math.floor(bins.length / 5)) === 0)
             .map((bin) => {
               const idx = bins.indexOf(bin);
               return (
@@ -179,7 +179,7 @@ export function BinChart({
                   fontSize={10}
                   fontFamily="'JetBrains Mono', monospace"
                 >
-                  {bin.binId}
+                  {formatPriceNumber(bin.price)}
                 </text>
               );
             })}

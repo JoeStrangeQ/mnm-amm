@@ -91,6 +91,6 @@ export function getFeeTierByBinStep(binStep: number): FeeTier | null {
  */
 export function formatBinStep(binStep: number): string {
   const tier = getFeeTierByBinStep(binStep);
-  if (tier) return `${tier.label} (${(tier.lpFeeBps / 100).toFixed(2)}%)`;
+  if (tier) return `${tier.label} (${(tier.binStep / 100).toFixed(2)}%)`;
   return `${binStep} bps (${(binStep / 100).toFixed(2)}%)`;
 }

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { PublicKey } from '@solana/web3.js';
+import BN from 'bn.js';
 import { MintLayout } from '@solana/spl-token';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
@@ -31,7 +32,7 @@ type CreationStep = 'idle' | 'creating' | 'done' | 'error';
 
 const STEP_LABELS: Record<CreationStep, string> = {
   idle: '',
-  creating: 'Creating pool (1 transaction)...',
+  creating: 'Creating pool & enabling auto-shift (2 transactions)...',
   done: 'Pool created successfully!',
   error: 'Creation failed',
 };
@@ -190,6 +191,20 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
         selectedTier.protocolFeeBps,
         selectedTier.lpFeeBps,
       );
+
+      // Enable auto-shift (mode 3 = both directions) by default
+      try {
+        await client.configureShift(
+          poolAddress,
+          1,              // shiftEnabled = 1 (on)
+          3,              // shiftDefaultMode = 3 (both directions)
+          1,              // maxShiftBins = 1
+          new BN(0),      // shiftCooldownSlots = 0 (no cooldown)
+        );
+      } catch (shiftErr: any) {
+        // Non-fatal: pool is created but shift config failed
+        console.warn('Pool created but configureShift failed:', shiftErr);
+      }
 
       setCreationStep('done');
       setCreatedPoolAddress(poolAddress);
