@@ -514,12 +514,16 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                   <span className="font-mono">~0.043 SOL</span>
                 </div>
                 <div className="flex justify-between">
+                  <span>BinArray initialization (one-time, shared)</span>
+                  <span className="font-mono">~0.030 SOL</span>
+                </div>
+                <div className="flex justify-between">
                   <span>Auto-shift config tx</span>
                   <span className="font-mono">~0.000005 SOL</span>
                 </div>
                 <div className="flex justify-between text-m-text-secondary font-medium pt-1 border-t border-white/[0.04]">
                   <span>Est. creation cost</span>
-                  <span className="font-mono">~0.043 SOL</span>
+                  <span className="font-mono">~0.073 SOL</span>
                 </div>
               </div>
 
