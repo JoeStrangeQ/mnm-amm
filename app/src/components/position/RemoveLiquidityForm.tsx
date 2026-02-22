@@ -90,7 +90,7 @@ export function RemoveLiquidityForm({
       let userTokenYAddr = tokenAccountY;
 
       const tx = new Transaction();
-      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
+      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 800_000 }));
       tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
 
       if (isNativeSolX) {
@@ -131,6 +131,32 @@ export function RemoveLiquidityForm({
       const [tokenVaultY] = getVaultAddress(poolAddress, false, programId);
 
       const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+
+      // Claim accrued fees before withdrawal
+      const posArrayIndex = binIdToBinArrayIndex(position.lowerBinId);
+      const [claimBinArray] = getBinArrayAddress(poolAddress, posArrayIndex, programId);
+      try {
+        const claimFeesIx = await client.program.methods
+          .claimFees()
+          .accounts({
+            pool: poolAddress,
+            position: positionKey,
+            binArray: claimBinArray,
+            tokenMintX: pool.tokenMintX,
+            tokenMintY: pool.tokenMintY,
+            tokenVaultX,
+            tokenVaultY,
+            userTokenX: userTokenXAddr,
+            userTokenY: userTokenYAddr,
+            owner,
+            tokenProgramX: TOKEN_PROGRAM_ID,
+            tokenProgramY: TOKEN_PROGRAM_ID,
+          })
+          .instruction();
+        tx.add(claimFeesIx);
+      } catch {
+        // No fees to claim — non-critical
+      }
 
       const MAX_BINS_PER_IX = 10; // On-chain limit
 
