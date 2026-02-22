@@ -10,6 +10,8 @@ interface BinChartProps {
   bins: ChartBin[];
   maxLiquidity: number;
   activeBinId: number;
+  tokenXSymbol?: string;
+  tokenYSymbol?: string;
   className?: string;
 }
 
@@ -23,6 +25,8 @@ export function BinChart({
   bins,
   maxLiquidity,
   activeBinId,
+  tokenXSymbol = 'X',
+  tokenYSymbol = 'Y',
   className = '',
 }: BinChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -217,6 +221,8 @@ export function BinChart({
         bin={tooltip?.bin ?? null}
         x={tooltip?.x ?? 0}
         y={tooltip?.y ?? 0}
+        tokenXSymbol={tokenXSymbol}
+        tokenYSymbol={tokenYSymbol}
       />
     </div>
   );

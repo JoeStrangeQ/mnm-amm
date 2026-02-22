@@ -20,7 +20,7 @@ import { BinChart } from '@/components/pool/BinChart';
 import { PositionList } from '@/components/position/PositionList';
 import { AddLiquidityForm } from '@/components/position/AddLiquidityForm';
 import { RemoveLiquidityForm } from '@/components/position/RemoveLiquidityForm';
-import { formatAddress } from '@/lib/format';
+import { formatAddress, getTokenSymbol } from '@/lib/format';
 
 export default function PositionPage() {
   const params = useParams();
@@ -129,6 +129,8 @@ export default function PositionPage() {
               bins={chartData.bins}
               maxLiquidity={chartData.maxLiquidity}
               activeBinId={pool.activeBinId}
+              tokenXSymbol={getTokenSymbol(pool.tokenMintX.toBase58())}
+              tokenYSymbol={getTokenSymbol(pool.tokenMintY.toBase58())}
             />
           </Card>
         </div>

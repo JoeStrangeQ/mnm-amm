@@ -7,9 +7,19 @@ interface BinTooltipProps {
   bin: ChartBin | null;
   x: number;
   y: number;
+  tokenXSymbol?: string;
+  tokenYSymbol?: string;
 }
 
-export function BinTooltip({ bin, x, y }: BinTooltipProps) {
+function formatAmount(value: number): string {
+  if (value === 0) return '0';
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(2)}K`;
+  if (value >= 1) return value.toFixed(4);
+  return value.toFixed(6);
+}
+
+export function BinTooltip({ bin, x, y, tokenXSymbol = 'X', tokenYSymbol = 'Y' }: BinTooltipProps) {
   return (
     <div
       className="absolute pointer-events-none z-50
@@ -36,23 +46,23 @@ export function BinTooltip({ bin, x, y }: BinTooltipProps) {
             Price: {formatPriceNumber(bin.price)}
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-            <span className="text-m-accent">Liq X:</span>
+            <span className="text-m-accent">{tokenXSymbol}:</span>
             <span className="text-right font-mono tabular-nums text-m-text-primary">
-              {bin.liquidityX.toLocaleString()}
+              {formatAmount(bin.liquidityX)}
             </span>
-            <span className="text-m-accent-hot">Liq Y:</span>
+            <span className="text-m-accent-hot">{tokenYSymbol}:</span>
             <span className="text-right font-mono tabular-nums text-m-text-primary">
-              {bin.liquidityY.toLocaleString()}
+              {formatAmount(bin.liquidityY)}
             </span>
             {(bin.shiftLiquidityX > 0 || bin.shiftLiquidityY > 0) && (
               <>
-                <span className="text-m-accent/60">Shift X:</span>
+                <span className="text-m-accent/60">{tokenXSymbol} (shift):</span>
                 <span className="text-right font-mono text-m-text-secondary tabular-nums">
-                  {bin.shiftLiquidityX.toLocaleString()}
+                  {formatAmount(bin.shiftLiquidityX)}
                 </span>
-                <span className="text-m-accent-hot/60">Shift Y:</span>
+                <span className="text-m-accent-hot/60">{tokenYSymbol} (shift):</span>
                 <span className="text-right font-mono text-m-text-secondary tabular-nums">
-                  {bin.shiftLiquidityY.toLocaleString()}
+                  {formatAmount(bin.shiftLiquidityY)}
                 </span>
               </>
             )}

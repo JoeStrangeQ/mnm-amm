@@ -189,6 +189,8 @@ export default function PoolPage() {
               bins={chartData.bins}
               maxLiquidity={chartData.maxLiquidity}
               activeBinId={pool.activeBinId}
+              tokenXSymbol={getTokenSymbol(pool.tokenMintX.toBase58())}
+              tokenYSymbol={getTokenSymbol(pool.tokenMintY.toBase58())}
             />
           ) : (
             <div className="flex items-center justify-center h-64 text-m-text-tertiary">
