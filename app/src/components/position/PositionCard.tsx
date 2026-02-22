@@ -73,34 +73,45 @@ export function PositionCard({
   }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
   // Estimate position value using shares as token amounts
-  // shares = amountX + amountY per bin; bins below active are all Y, above all X
-  const { totalX, totalY, valueUsd } = useMemo(() => {
+  // On-chain: shares = amountX + amountY per bin (raw lamports)
+  // Below active: all Y (shares = raw Y amount)
+  // Above active: all X (shares = raw X amount)
+  // Active bin: mixed — shares = rawX + rawY (different decimals, can't separate)
+  const { totalX, totalY, valueQuote } = useMemo(() => {
     let tX = 0;
     let tY = 0;
-    const activeBinPrice = priceToDecimal(
-      getPriceFromBinId(pool.activeBinId, pool.binStep)
-    ) * decimalMultiplier;
 
     for (const d of binDetails) {
       const rawShares = d.shares.isZero() ? 0 : Number(d.shares.toString());
       if (rawShares === 0) continue;
 
       if (d.binId > pool.activeBinId) {
-        // All X
+        // All X (SOL)
         tX += rawShares / Math.pow(10, decX);
       } else if (d.binId < pool.activeBinId) {
-        // All Y
+        // All Y (USDC)
         tY += rawShares / Math.pow(10, decY);
       } else {
-        // Active bin: approximate 50/50 split
-        tX += (rawShares / 2) / Math.pow(10, decX);
-        tY += (rawShares / 2) / Math.pow(10, decY);
+        // Active bin: can't cleanly separate X and Y from shares alone.
+        // Use bin price to estimate: if price is P (Y per X), and shares = rawX + rawY,
+        // then value_in_Y = rawX/10^decX * P + rawY/10^decY.
+        // We approximate by noting that for a balanced bin, roughly half the value is each side.
+        // Better approximation: rawX ≈ shares * (P * 10^decY) / (P * 10^decY + 10^decX)
+        const P = d.price; // already in human units (Y per X)
+        const ratioX = P / (P + Math.pow(10, decX - decY));
+        const estimatedRawX = rawShares * ratioX;
+        const estimatedRawY = rawShares - estimatedRawX;
+        tX += estimatedRawX / Math.pow(10, decX);
+        tY += estimatedRawY / Math.pow(10, decY);
       }
     }
 
-    // Value: X tokens valued at active price (in Y terms), plus Y tokens
+    // Value in quote token (Y) terms: X valued at active price + Y
+    const activeBinPrice = priceToDecimal(
+      getPriceFromBinId(pool.activeBinId, pool.binStep)
+    ) * decimalMultiplier;
     const val = tX * activeBinPrice + tY;
-    return { totalX: tX, totalY: tY, valueUsd: val };
+    return { totalX: tX, totalY: tY, valueQuote: val };
   }, [binDetails, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
 
   const maxShares = useMemo(() => {
@@ -137,12 +148,12 @@ export function PositionCard({
       </div>
 
       {/* Position value */}
-      {valueUsd > 0 && (
+      {valueQuote > 0 && (
         <div className="mb-4 flex items-baseline gap-3">
           <div>
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
             <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
-              ${valueUsd < 0.01 ? valueUsd.toFixed(6) : valueUsd.toFixed(2)}
+              {valueQuote < 0.01 ? valueQuote.toFixed(6) : valueQuote.toFixed(2)} {getTokenSymbol(pool.tokenMintY.toBase58())}
             </div>
           </div>
           <div className="flex gap-4 text-xs text-m-text-secondary font-mono">
