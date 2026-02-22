@@ -507,6 +507,22 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
                 </div>
               )}
 
+              {/* Cost estimate */}
+              <div className="px-3 py-2 rounded-lg bg-white/[0.02] border border-white/[0.06] text-[11px] text-m-text-tertiary space-y-1">
+                <div className="flex justify-between">
+                  <span>Pool account rent (refundable)</span>
+                  <span className="font-mono">~0.043 SOL</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Auto-shift config tx</span>
+                  <span className="font-mono">~0.000005 SOL</span>
+                </div>
+                <div className="flex justify-between text-m-text-secondary font-medium pt-1 border-t border-white/[0.04]">
+                  <span>Est. creation cost</span>
+                  <span className="font-mono">~0.043 SOL</span>
+                </div>
+              </div>
+
               {/* Create button */}
               <Button
                 className="w-full"

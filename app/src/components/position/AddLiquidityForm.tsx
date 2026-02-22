@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PRIORITY_FEE_MICROLAMPORTS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatBN, getTokenSymbol, formatPriceNumber, formatUsd } from '@/lib/format';
+import { shiftModeLabel, shiftModeDescription } from '@/lib/shift-mode';
 
 /**
  * Parse a human-readable decimal string (e.g. "1.5") into lamports BN
@@ -106,6 +107,18 @@ function binIdToPrice(binId: number, binStep: number, decimalsX: number = 9, dec
   }
 }
 
+function priceToBinId(humanPrice: number, binStep: number, decimalsX: number, decimalsY: number): number {
+  const rawPrice = humanPrice * Math.pow(10, decimalsY - decimalsX);
+  return Math.round(Math.log(rawPrice) / Math.log(1 + binStep / 10000));
+}
+
+const SHIFT_MODE_OPTIONS = [
+  { value: 3, label: '↔ Both', desc: 'Follows price both directions' },
+  { value: 1, label: 'Right →', desc: 'Follows price increases' },
+  { value: 2, label: '← Left', desc: 'Follows price decreases' },
+  { value: 0, label: 'Static', desc: 'Liquidity stays in place' },
+];
+
 function DistributionPreview({ type, bins }: { type: DistributionType; bins: number }) {
   const n = Math.max(Math.min(bins, 40), 1);
   const barWidth = Math.max(2, Math.min(6, 120 / n));
@@ -153,12 +166,21 @@ export function AddLiquidityForm({
   const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? decimalsY;
 
   const [positionSize, setPositionSize] = useState<PositionSize>('standard');
-  const [autoShift, setAutoShift] = useState(true);
-  const [lowerBin, setLowerBin] = useState(
-    String(pool.activeBinId - 5)
+  const [shiftMode, setShiftMode] = useState(3);
+
+  // Price-based range (primary inputs)
+  const activePrice = binIdToPrice(pool.activeBinId, pool.binStep, decX, decY);
+  const defaultLower = pool.activeBinId - 5;
+  const defaultUpper = pool.activeBinId + 5;
+  const [minPrice, setMinPrice] = useState(() => binIdToPrice(defaultLower, pool.binStep, decX, decY).toFixed(2));
+  const [maxPrice, setMaxPrice] = useState(() => binIdToPrice(defaultUpper, pool.binStep, decX, decY).toFixed(2));
+
+  // Derive bin IDs from prices
+  const lowerBin = String(
+    minPrice && !isNaN(parseFloat(minPrice)) ? priceToBinId(parseFloat(minPrice), pool.binStep, decX, decY) : defaultLower
   );
-  const [upperBin, setUpperBin] = useState(
-    String(pool.activeBinId + 5)
+  const upperBin = String(
+    maxPrice && !isNaN(parseFloat(maxPrice)) ? priceToBinId(parseFloat(maxPrice), pool.binStep, decX, decY) : defaultUpper
   );
   const [distributionType, setDistributionType] = useState<DistributionType>('bell-curve');
   const [amountX, setAmountX] = useState('');
@@ -172,12 +194,13 @@ export function AddLiquidityForm({
     if (size !== 'custom') {
       const preset = POSITION_SIZE_OPTIONS.find(o => o.value === size)!;
       const half = Math.floor(preset.bins / 2);
-      setLowerBin(String(pool.activeBinId - half));
-      setUpperBin(String(pool.activeBinId + half));
+      const lo = pool.activeBinId - half;
+      const hi = pool.activeBinId + half;
+      setMinPrice(binIdToPrice(lo, pool.binStep, decX, decY).toFixed(2));
+      setMaxPrice(binIdToPrice(hi, pool.binStep, decX, decY).toFixed(2));
     }
-    // Auto-shift on by default, off for wide positions
-    setAutoShift(size !== 'wide');
-  }, [pool.activeBinId]);
+    setShiftMode(size === 'wide' ? 0 : 3);
+  }, [pool.activeBinId, pool.binStep, decX, decY]);
 
   const handleSubmit = useCallback(async () => {
     if (!tokenAccountX || !tokenAccountY) return;
@@ -451,74 +474,84 @@ export function AddLiquidityForm({
         })()}
       </div>
 
-      {/* ── Auto-Shift ─────────────────────────── */}
-      <div className="pb-5 mb-5 border-b border-white/[0.06]">
-        <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-m-accent/5 border border-m-accent/10">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-m-accent flex-shrink-0">
-            <circle cx="8" cy="8" r="6.5" /><path d="M8 5v3.5l2.5 1.5" />
-          </svg>
-          <p className="text-xs text-m-text-secondary leading-relaxed">
-            {positionSize === 'wide'
-              ? 'Auto-shift is off for wide positions — the broad range covers price movement naturally.'
-              : 'Auto-shift is enabled. Your liquidity will follow the price automatically.'}
-          </p>
-        </div>
-        {positionSize !== 'wide' && (
-          <details className="mt-2">
-            <summary className="text-[10px] text-m-text-tertiary cursor-pointer hover:text-m-text-secondary transition-colors">
-              Advanced: disable auto-shift
-            </summary>
-            <label className="flex items-center gap-3 mt-2 cursor-pointer">
-              <button
-                role="switch"
-                aria-checked={autoShift}
-                onClick={() => setAutoShift(!autoShift)}
-                className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border transition-colors duration-150 ${
-                  autoShift ? 'bg-m-accent border-m-accent/40' : 'bg-white/[0.08] border-white/[0.12]'
-                }`}
-              >
-                <span className={`block h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${autoShift ? 'translate-x-4' : 'translate-x-0.5'} mt-[1px]`} />
-              </button>
-              <span className="text-xs text-m-text-tertiary">Auto-shift {autoShift ? 'on' : 'off'}</span>
-            </label>
-            {!autoShift && positionSize === 'sniper' && (
-              <div className="mt-2 p-2 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
-                <p className="text-[11px] text-m-accent-warn">
-                  ⚠️ Sniper positions without auto-shift may go out of range quickly.
-                </p>
-              </div>
-            )}
-          </details>
-        )}
-      </div>
-
-      {/* ── Bin Range Section ──────────────────── */}
+      {/* ── Shift Mode ─────────────────────────── */}
       <div className="pb-5 mb-5 border-b border-white/[0.06]">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
           <span className="w-1 h-4 bg-m-accent rounded-full" />
-          Bin Range
+          Shift Mode
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {SHIFT_MODE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setShiftMode(opt.value)}
+              className={`rounded-lg px-2 py-2.5 text-center transition-all duration-150 border ${
+                shiftMode === opt.value
+                  ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
+                  : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
+              }`}
+            >
+              <div className="text-xs font-medium">{opt.label}</div>
+              <div className="text-[10px] text-m-text-tertiary mt-0.5 leading-tight">{opt.desc}</div>
+            </button>
+          ))}
+        </div>
+        {shiftMode === 0 && positionSize === 'sniper' && (
+          <div className="mt-2 px-3 py-2 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
+            <p className="text-[11px] text-m-accent-warn">
+              Sniper positions without shifting may go out of range quickly.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* ── Price Range Section ──────────────────── */}
+      <div className="pb-5 mb-5 border-b border-white/[0.06]">
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="w-1 h-4 bg-m-accent rounded-full" />
+          Price Range
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <Input label="Lower Bin ID" type="number" value={lowerBin} onChange={(e) => { setLowerBin(e.target.value); setPositionSize('custom'); }} />
-            {!isNaN(parseInt(lowerBin)) && (
-              <div className="text-xs text-m-text-tertiary mt-1">
-                {formatUsd(binIdToPrice(parseInt(lowerBin), pool.binStep, decX, decY))}
-              </div>
-            )}
+            <Input
+              label="Min Price"
+              type="text"
+              inputMode="decimal"
+              placeholder={formatUsd(activePrice * 0.95)}
+              value={minPrice}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9.]/g, '');
+                const parts = v.split('.');
+                setMinPrice(parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v);
+                setPositionSize('custom');
+              }}
+            />
+            <div className="text-[10px] text-m-text-tertiary mt-1 font-mono">
+              Bin {lowerBin}
+            </div>
           </div>
           <div>
-            <Input label="Upper Bin ID" type="number" value={upperBin} onChange={(e) => { setUpperBin(e.target.value); setPositionSize('custom'); }} />
-            {!isNaN(parseInt(upperBin)) && (
-              <div className="text-xs text-m-text-tertiary mt-1">
-                {formatUsd(binIdToPrice(parseInt(upperBin), pool.binStep, decX, decY))}
-              </div>
-            )}
+            <Input
+              label="Max Price"
+              type="text"
+              inputMode="decimal"
+              placeholder={formatUsd(activePrice * 1.05)}
+              value={maxPrice}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9.]/g, '');
+                const parts = v.split('.');
+                setMaxPrice(parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v);
+                setPositionSize('custom');
+              }}
+            />
+            <div className="text-[10px] text-m-text-tertiary mt-1 font-mono">
+              Bin {upperBin}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-3 mt-3">
-          <span className="text-xs text-m-text-tertiary">
-            Active bin: {pool.activeBinId} ({formatUsd(binIdToPrice(pool.activeBinId, pool.binStep, decX, decY))})
+          <span className="text-xs text-m-text-secondary font-medium">
+            Current: {formatUsd(activePrice)}
           </span>
           <Button
             variant="ghost"
@@ -535,31 +568,13 @@ export function AddLiquidityForm({
           const upperBinId = parseInt(upperBin);
           const numBins = upperBinId - lowerBinId + 1;
           
-          let priceRangeDisplay = null;
-          if (!isNaN(lowerBinId) && !isNaN(upperBinId) && lowerBinId <= upperBinId) {
-            const lowerPrice = binIdToPrice(lowerBinId, pool.binStep, decX, decY);
-            const upperPrice = binIdToPrice(upperBinId, pool.binStep, decX, decY);
-            if (lowerPrice > 0 && upperPrice > 0) {
-              priceRangeDisplay = (
-                <p className="text-xs text-m-text-primary mt-2">
-                  <strong>Range: {formatUsd(lowerPrice)} - {formatUsd(upperPrice)}</strong> ({numBins} bins)
-                </p>
-              );
-            }
-          }
-          
           const warningDisplay = !isNaN(numBins) && numBins > 32 && numBins <= 64 ? (
-            <p className="text-xs text-m-accent-warn mt-1">
+            <p className="text-xs text-m-accent-warn mt-2">
               Wide range ({numBins} bins) — consider narrower for better capital efficiency
             </p>
           ) : null;
           
-          return (
-            <>
-              {priceRangeDisplay}
-              {warningDisplay}
-            </>
-          );
+          return warningDisplay;
         })()}
       </div>
 
