@@ -43,27 +43,33 @@ export function PositionBinChart({ position, pool, binArray }: PositionBinChartP
       let amountX = 0;
       let amountY = 0;
 
-      if (rawShares > 0 && binArray) {
-        const innerIndex = ((binId % 64) + 64) % 64;
-        const expectedArrayIndex = binId >= 0
-          ? Math.floor(binId / 64)
-          : -Math.floor((-binId + 63) / 64);
-
-        if (expectedArrayIndex === binArray.index && binArray.bins[innerIndex]) {
-          const bin = binArray.bins[innerIndex];
-          const binLiqX = bin.liquidityX.isZero() ? 0 : Number(bin.liquidityX.toString());
-          const binLiqY = bin.liquidityY.isZero() ? 0 : Number(bin.liquidityY.toString());
-          const binTotal = binLiqX + binLiqY;
-          if (binTotal > 0) {
-            const fraction = rawShares / binTotal;
-            amountX = (binLiqX * fraction) / Math.pow(10, decX);
-            amountY = (binLiqY * fraction) / Math.pow(10, decY);
+      if (rawShares > 0) {
+        if (binId > pool.activeBinId) {
+          // Above active: only X
+          amountX = rawShares / Math.pow(10, decX);
+        } else if (binId < pool.activeBinId) {
+          // Below active: only Y
+          amountY = rawShares / Math.pow(10, decY);
+        } else {
+          // Active bin: determine deposit direction from position's other bins
+          let xBins = 0, yBins = 0;
+          for (let j = 0; j <= position.upperBinId - position.lowerBinId; j++) {
+            const bId = position.lowerBinId + j;
+            const s = position.liquidityShares[j] || new BN(0);
+            if (s.isZero()) continue;
+            if (bId > pool.activeBinId) xBins++;
+            else if (bId < pool.activeBinId) yBins++;
+          }
+          if (xBins > 0 && yBins === 0) {
+            amountX = rawShares / Math.pow(10, decX);
+          } else if (yBins > 0 && xBins === 0) {
+            amountY = rawShares / Math.pow(10, decY);
+          } else if (xBins >= yBins) {
+            amountX = rawShares / Math.pow(10, decX);
+          } else {
+            amountY = rawShares / Math.pow(10, decY);
           }
         }
-      } else if (rawShares > 0) {
-        // Fallback without bin data
-        if (binId > pool.activeBinId) amountX = rawShares / Math.pow(10, decX);
-        else if (binId < pool.activeBinId) amountY = rawShares / Math.pow(10, decY);
       }
 
       const valueY = amountX * price + amountY;
