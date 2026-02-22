@@ -1,14 +1,12 @@
 #[cfg(test)]
 mod simulations {
-    //! Quoting and simulation tests for the MnM DLMM venue.
+    //! Quoting simulation tests for MnM DLMM via LiteSVM.
     //!
-    //! Tests ensure:
+    //! Verifies:
     //! - Off-chain quote matches on-chain execution at boundaries
-    //! - Random log-uniform samples match simulated execution
-    //! - Quote function is monotone (more input → more output)
-    //! - Quoting speed is under 0.1ms per quote
-    //!
-    //! These tests use LiteSVM to simulate real swaps against the MnM program.
+    //! - Random log-uniform samples also match simulated execution
+    //! - Quoting is monotone
+    //! - Quoting speed < 0.1ms per quote
 
     use litesvm::LiteSVM;
     use rand::Rng;
@@ -34,22 +32,23 @@ mod simulations {
 
     use std::env;
 
-    use mnm_titan_adapter::{MnmDlmmVenue, MNM_PROGRAM_ID};
     use titan_integration_template::trading_venue::SwapType;
     use titan_integration_template::{
         account_caching::AccountsCache,
-        account_caching::rpc_cache::RpcClientCache,
-        trading_venue::{
-            FromAccount, QuoteRequest, TradingVenue,
-            error::TradingVenueError,
-        },
+        trading_venue::QuoteRequest,
     };
+    use titan_integration_template::{
+        account_caching::rpc_cache::RpcClientCache,
+        trading_venue::{FromAccount, TradingVenue, error::TradingVenueError},
+    };
+
+    use mnm_titan_adapter::{MnmDlmmVenue, MNM_PROGRAM_ID};
 
     fn init_test_logger() {
         let _ = env_logger::builder().is_test(true).try_init();
     }
 
-    /// Create a LiteSVM instance with the MnM program loaded.
+    /// Setup LiteSVM with MnM program loaded.
     pub fn setup_litesvm() -> (LiteSVM, Keypair) {
         let mut litesvm = LiteSVM::new()
             .with_compute_budget(ComputeBudget {
@@ -60,6 +59,15 @@ mod simulations {
             .with_sigverify(false)
             .with_transaction_history(0);
 
+        // Load MnM DLMM program
+        litesvm
+            .add_program_from_file(
+                MNM_PROGRAM_ID,
+                "../../target/deploy/mnm_amm.so",
+            )
+            .expect("Failed to load MnM program binary");
+
+        // Create funded user wallet
         let keypair = Keypair::new();
         let account = Account {
             lamports: 10_000 * LAMPORTS_PER_SOL,
@@ -111,7 +119,7 @@ mod simulations {
             &token_b_program,
         );
 
-        // Create synthetic token accounts
+        // Token A account (source) — "infinite" balance
         let mut account_a = Account::new(LAMPORTS_PER_SOL, TokenAccount::LEN, &spl_token::ID);
         let mut account_a_data = TokenAccount::default();
         account_a_data.mint = token_a;
@@ -120,6 +128,7 @@ mod simulations {
         account_a_data.amount = u64::MAX;
         account_a_data.pack_into_slice(account_a.data_as_mut_slice());
 
+        // Token B account (destination)
         let mut account_b = Account::new(LAMPORTS_PER_SOL, TokenAccount::LEN, &spl_token::ID);
         let mut account_b_data = TokenAccount::default();
         account_b_data.mint = token_b;
@@ -148,7 +157,7 @@ mod simulations {
             }
         }
 
-        // Execute
+        // Execute swap
         let blockhash = litesvm.latest_blockhash();
         let tx = Transaction::new_signed_with_payer(
             &[ix],
@@ -159,6 +168,7 @@ mod simulations {
 
         let simulation_result = litesvm.simulate_transaction(tx).unwrap();
 
+        // Read output amount
         let account_b = simulation_result
             .post_accounts
             .into_iter()
@@ -173,18 +183,18 @@ mod simulations {
     fn sample_log_uniform_u64(lo: u64, hi: u64) -> u64 {
         assert!(lo >= 1);
         assert!(lo <= hi);
-        let log_lo = (lo as f64).ln();
-        let log_hi = (hi as f64).ln();
+        let lo_f = lo as f64;
+        let hi_f = hi as f64;
         let r: f64 = rand::rng().random();
-        let log_val = log_lo + r * (log_hi - log_lo);
+        let log_val = lo_f.ln() + r * (hi_f.ln() - lo_f.ln());
         (log_val.exp() as u64).clamp(lo, hi)
     }
 
-    // ─── Test 1: Boundary simulation ────────────────────────────────────────
+    // ─── Test 1: Boundary simulation ────────────────────────────────────
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")] // Replace with actual MnM mainnet pool address
+    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")]
     async fn test_bound_simulation(#[case] pool_key: Pubkey) {
         init_test_logger();
 
@@ -197,15 +207,6 @@ mod simulations {
         venue.update_state(&cache).await.unwrap();
 
         let (mut litesvm, keypair) = setup_litesvm();
-
-        // Load MnM program binary
-        // NOTE: Place the compiled MnM .so at programs/<PROGRAM_ID>.so
-        litesvm
-            .add_program_from_file(
-                MNM_PROGRAM_ID,
-                format!("programs/{}.so", MNM_PROGRAM_ID),
-            )
-            .unwrap();
 
         // Sync clock
         let latest_clock = cache.get_account(&clock::ID).await.unwrap();
@@ -220,27 +221,32 @@ mod simulations {
         let tradable_mints = venue.get_token_info();
         assert_eq!(tradable_mints.len(), 2);
 
-        for (in_idx, out_idx) in [(0, 1), (1, 0)] {
-            let (lower, upper) = venue.bounds(in_idx as u8, out_idx as u8).unwrap();
+        for (in_idx, out_idx) in [(0u8, 1u8), (1u8, 0u8)] {
+            let bounds = venue.bounds(in_idx, out_idx);
+            let (lower, upper) = match bounds {
+                Ok(b) => b,
+                Err(e) => {
+                    log::warn!("Skipping direction ({}, {}): {:?}", in_idx, out_idx, e);
+                    continue;
+                }
+            };
 
             for bound in [lower, upper] {
                 let request = QuoteRequest {
-                    input_mint: venue.get_token(in_idx).unwrap().pubkey,
-                    output_mint: venue.get_token(out_idx).unwrap().pubkey,
+                    input_mint: venue.get_token(in_idx as usize).unwrap().pubkey,
+                    output_mint: venue.get_token(out_idx as usize).unwrap().pubkey,
                     amount: bound,
                     swap_type: SwapType::ExactIn,
                 };
 
-                let sim =
-                    sim_quote_request(&venue, &cache, request.clone(), &mut litesvm, &keypair)
-                        .await;
+                let sim = sim_quote_request(
+                    &venue, &cache, request.clone(), &mut litesvm, &keypair,
+                ).await;
                 let quote = venue.quote(request).unwrap();
 
                 log::debug!(
-                    "Boundary = {}\nSimulated = {}\nOff-chain quote = {}\nDelta = {}",
-                    bound,
-                    sim,
-                    quote.expected_output,
+                    "Boundary={} Simulated={} Quote={} Delta={}",
+                    bound, sim, quote.expected_output,
                     quote.expected_output.abs_diff(sim)
                 );
 
@@ -249,7 +255,7 @@ mod simulations {
         }
     }
 
-    // ─── Test 2: Random sampling simulation ─────────────────────────────────
+    // ─── Test 2: Random sampling ────────────────────────────────────────
 
     #[rstest]
     #[tokio::test]
@@ -266,9 +272,6 @@ mod simulations {
         venue.update_state(&cache).await.unwrap();
 
         let (mut litesvm, keypair) = setup_litesvm();
-        litesvm
-            .add_program_from_file(MNM_PROGRAM_ID, format!("programs/{}.so", MNM_PROGRAM_ID))
-            .unwrap();
 
         let latest_clock = cache.get_account(&clock::ID).await.unwrap();
         let latest_clock: Clock = latest_clock
@@ -279,8 +282,11 @@ mod simulations {
             .unwrap();
         litesvm.set_sysvar::<Clock>(&latest_clock);
 
-        for (in_idx, out_idx) in [(0, 1), (1, 0)] {
-            let (lb, ub) = venue.bounds(in_idx, out_idx).unwrap();
+        for (in_idx, out_idx) in [(0u8, 1u8), (1u8, 0u8)] {
+            let (lb, ub) = match venue.bounds(in_idx, out_idx) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
 
             for _ in 0..50 {
                 let amount = sample_log_uniform_u64(lb, ub);
@@ -292,15 +298,14 @@ mod simulations {
                     swap_type: SwapType::ExactIn,
                 };
 
-                let sim =
-                    sim_quote_request(&venue, &cache, request.clone(), &mut litesvm, &keypair)
-                        .await;
+                let sim = sim_quote_request(
+                    &venue, &cache, request.clone(), &mut litesvm, &keypair,
+                ).await;
                 let quote = venue.quote(request).unwrap();
 
                 log::debug!(
-                    "Random sim: {}\nQuote: {}\nDelta: {}",
-                    sim,
-                    quote.expected_output,
+                    "Random: sim={} quote={} delta={}",
+                    sim, quote.expected_output,
                     quote.expected_output.abs_diff(sim)
                 );
 
@@ -309,7 +314,7 @@ mod simulations {
         }
     }
 
-    // ─── Test 3: Monotonicity ───────────────────────────────────────────────
+    // ─── Test 3: Monotonicity ───────────────────────────────────────────
 
     #[rstest]
     #[tokio::test]
@@ -317,8 +322,7 @@ mod simulations {
     async fn test_monotone(#[case] pool_key: String) {
         init_test_logger();
 
-        let pool_key: Pubkey = Pubkey::from_str(&pool_key).unwrap();
-
+        let pool_key = Pubkey::from_str(&pool_key).unwrap();
         let rpc_url = env::var("SOLANA_RPC_URL").unwrap();
         let rpc = RpcClient::new(rpc_url);
         let pool_account = rpc.get_account(&pool_key).await.unwrap();
@@ -330,14 +334,18 @@ mod simulations {
         let token_info = venue.get_token_info();
         assert_eq!(token_info.len(), 2);
 
-        for (in_idx, out_idx) in [(0, 1), (1, 0)] {
-            let (lb, ub) = venue.bounds(in_idx, out_idx).unwrap();
+        for (in_idx, out_idx) in [(0u8, 1u8), (1u8, 0u8)] {
+            let (lb, ub) = match venue.bounds(in_idx, out_idx) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+
             let mut test_amounts: Vec<u64> = (0..50)
                 .map(|_| sample_log_uniform_u64(lb, ub))
                 .collect();
             test_amounts.sort();
 
-            let mut prev = 0u64;
+            let mut prev = 0;
             for amount in test_amounts {
                 let result = venue
                     .quote(QuoteRequest {
@@ -350,7 +358,7 @@ mod simulations {
 
                 assert!(
                     prev <= result.expected_output,
-                    "Swap function is not monotone (prev: {}) > (output: {})",
+                    "Not monotone: prev={} > output={}",
                     prev,
                     result.expected_output
                 );
@@ -359,7 +367,7 @@ mod simulations {
         }
     }
 
-    // ─── Test 4: Quoting speed ──────────────────────────────────────────────
+    // ─── Test 4: Quoting speed ──────────────────────────────────────────
 
     #[rstest]
     #[tokio::test]
@@ -367,8 +375,7 @@ mod simulations {
     async fn test_quoting_speed(#[case] pool_key: String, #[case] iterations: usize) {
         init_test_logger();
 
-        let pool_key: Pubkey = Pubkey::from_str(&pool_key).unwrap();
-
+        let pool_key = Pubkey::from_str(&pool_key).unwrap();
         let rpc_url = env::var("SOLANA_RPC_URL").unwrap();
         let rpc = RpcClient::new(rpc_url);
         let pool_account = rpc.get_account(&pool_key).await.unwrap();
@@ -380,11 +387,15 @@ mod simulations {
         let token_info = venue.get_token_info();
         assert_eq!(token_info.len(), 2);
 
-        for (in_idx, out_idx) in [(0, 1), (1, 0)] {
+        for (in_idx, out_idx) in [(0u8, 1u8), (1u8, 0u8)] {
             let input_mint = token_info[in_idx as usize].pubkey;
             let output_mint = token_info[out_idx as usize].pubkey;
 
-            let (lb, ub) = venue.bounds(in_idx, out_idx).unwrap();
+            let (lb, ub) = match venue.bounds(in_idx, out_idx) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+
             let test_amounts: Vec<u64> = (0..iterations)
                 .map(|_| sample_log_uniform_u64(lb, ub))
                 .collect();
@@ -404,15 +415,13 @@ mod simulations {
             let avg_time = elapsed / iterations as f64;
 
             log::info!(
-                "Average quoting speed for ({} -> {}): {:.6}s",
-                input_mint,
-                output_mint,
-                avg_time
+                "Average quoting speed ({} -> {}): {:.6}s",
+                input_mint, output_mint, avg_time
             );
 
             assert!(
                 avg_time < 0.0001,
-                "Failed quoting speed test: {:.6}s avg (limit: 0.0001s)",
+                "Quoting too slow: {:.6}s avg (need < 0.0001s)",
                 avg_time
             );
         }

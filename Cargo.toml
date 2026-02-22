@@ -3,12 +3,13 @@ members = [
     "programs/*",
     "verify",
     "crates/amm-core",
-    "crates/amm-cpi",
 ]
 exclude = [
     "verify/fuzz",
     "crates/amm-api",
+    "crates/amm-cpi",
     "crates/jupiter-adapter",
+    "crates/titan-adapter",
 ]
 resolver = "2"
 
