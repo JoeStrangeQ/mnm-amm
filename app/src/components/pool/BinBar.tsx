@@ -27,8 +27,9 @@ export function BinBar({
 }: BinBarProps) {
   if (maxLiquidity === 0) return null;
 
-  const totalLiq = bin.liquidityX + bin.liquidityY;
-  const totalHeight = (totalLiq / maxLiquidity) * maxHeight;
+  // Use USD-normalized value for bar height (maxLiquidity is also in USD terms)
+  const totalValue = bin.valueY ?? (bin.liquidityX + bin.liquidityY);
+  const totalHeight = (totalValue / maxLiquidity) * maxHeight;
 
   const barBottom = maxHeight;
   const gap = 1;
@@ -45,7 +46,7 @@ export function BinBar({
   }
 
   // For empty bins
-  if (totalLiq === 0) {
+  if (totalValue === 0) {
     return (
       <g
         onMouseEnter={() => onHover(bin, x + barWidth / 2, barBottom)}
@@ -115,8 +116,12 @@ export function BinBar({
   }
 
   // Active/mixed bin: show Y on bottom, X on top with a visible split line
-  const yHeight = (bin.liquidityY / maxLiquidity) * maxHeight;
-  const xHeight = (bin.liquidityX / maxLiquidity) * maxHeight;
+  // Use USD-proportional split: X valued at bin price, Y as-is
+  const xValueY = bin.liquidityX * bin.price; // X in quote (Y) terms
+  const yValueY = bin.liquidityY;
+  const splitTotal = xValueY + yValueY || 1;
+  const yHeight = (yValueY / splitTotal) * totalHeight;
+  const xHeight = (xValueY / splitTotal) * totalHeight;
 
   return (
     <g

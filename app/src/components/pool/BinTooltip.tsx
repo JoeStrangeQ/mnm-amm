@@ -42,9 +42,14 @@ export function BinTooltip({ bin, x, y, tokenXSymbol = 'X', tokenYSymbol = 'Y' }
               <span className="ml-2 text-m-accent text-[10px] font-mono">ACTIVE</span>
             )}
           </div>
-          <div className="text-m-text-secondary mb-2 font-mono tabular-nums">
+          <div className="text-m-text-secondary font-mono tabular-nums">
             Price: {formatPriceNumber(bin.price)}
           </div>
+          {bin.valueY != null && bin.valueY > 0 && (
+            <div className="text-m-accent font-mono tabular-nums font-semibold mb-2">
+              ${bin.valueY < 0.01 ? bin.valueY.toFixed(6) : bin.valueY.toFixed(2)}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
             <span className="text-m-accent">{tokenXSymbol}:</span>
             <span className="text-right font-mono tabular-nums text-m-text-primary">

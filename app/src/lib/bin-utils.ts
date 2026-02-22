@@ -30,11 +30,12 @@ export function binArrayToChartData(
     const shiftLiquidityY = safeToNumber(bin.shiftLiquidityY) / divY;
     const isActive = binId === activeBinId;
 
-    const total = liquidityX + liquidityY;
+    // Normalize bar height by USD value: X tokens valued at bin price (in Y terms) + Y tokens
+    const totalValueY = liquidityX * price + liquidityY;
 
-    if (total === 0 && !isActive) continue;
+    if (totalValueY === 0 && !isActive) continue;
 
-    if (total > maxLiquidity) maxLiquidity = total;
+    if (totalValueY > maxLiquidity) maxLiquidity = totalValueY;
 
     bins.push({
       binId,
@@ -44,6 +45,7 @@ export function binArrayToChartData(
       shiftLiquidityX,
       shiftLiquidityY,
       isActive,
+      valueY: totalValueY,
     });
   }
 

@@ -9,6 +9,8 @@ export interface ChartBin {
   shiftLiquidityX: number;
   shiftLiquidityY: number;
   isActive: boolean;
+  /** Total value in quote token (Y) terms: liquidityX * price + liquidityY */
+  valueY?: number;
 }
 
 export interface ChartData {
