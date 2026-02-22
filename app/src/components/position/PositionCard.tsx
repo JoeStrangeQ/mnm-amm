@@ -72,6 +72,37 @@ export function PositionCard({
     return details;
   }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
+  // Estimate position value using shares as token amounts
+  // shares = amountX + amountY per bin; bins below active are all Y, above all X
+  const { totalX, totalY, valueUsd } = useMemo(() => {
+    let tX = 0;
+    let tY = 0;
+    const activeBinPrice = priceToDecimal(
+      getPriceFromBinId(pool.activeBinId, pool.binStep)
+    ) * decimalMultiplier;
+
+    for (const d of binDetails) {
+      const rawShares = d.shares.isZero() ? 0 : Number(d.shares.toString());
+      if (rawShares === 0) continue;
+
+      if (d.binId > pool.activeBinId) {
+        // All X
+        tX += rawShares / Math.pow(10, decX);
+      } else if (d.binId < pool.activeBinId) {
+        // All Y
+        tY += rawShares / Math.pow(10, decY);
+      } else {
+        // Active bin: approximate 50/50 split
+        tX += (rawShares / 2) / Math.pow(10, decX);
+        tY += (rawShares / 2) / Math.pow(10, decY);
+      }
+    }
+
+    // Value: X tokens valued at active price (in Y terms), plus Y tokens
+    const val = tX * activeBinPrice + tY;
+    return { totalX: tX, totalY: tY, valueUsd: val };
+  }, [binDetails, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
+
   const maxShares = useMemo(() => {
     let max = new BN(0);
     for (const d of binDetails) {
@@ -104,6 +135,26 @@ export function PositionCard({
           {shiftModeLabel(position.shiftMode)}
         </Badge>
       </div>
+
+      {/* Position value */}
+      {valueUsd > 0 && (
+        <div className="mb-4 flex items-baseline gap-3">
+          <div>
+            <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
+            <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
+              ${valueUsd < 0.01 ? valueUsd.toFixed(6) : valueUsd.toFixed(2)}
+            </div>
+          </div>
+          <div className="flex gap-4 text-xs text-m-text-secondary font-mono">
+            {totalX > 0 && (
+              <span>{totalX < 0.001 ? totalX.toFixed(6) : totalX.toFixed(4)} {getTokenSymbol(pool.tokenMintX.toBase58())}</span>
+            )}
+            {totalY > 0 && (
+              <span>{totalY < 0.01 ? totalY.toFixed(6) : totalY.toFixed(2)} {getTokenSymbol(pool.tokenMintY.toBase58())}</span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Price & bin range — clickable to expand */}
       <button

@@ -395,9 +395,11 @@ export function AddLiquidityForm({
       setSuccess('Liquidity added successfully');
       setAmountX('');
       setAmountY('');
-      // Wait for RPC to index the new position before refreshing
-      await new Promise((r) => setTimeout(r, 2000));
+      // Wait for RPC to index, then refresh twice for reliability
+      await new Promise((r) => setTimeout(r, 3000));
       onSuccess();
+      // Second refresh after a longer delay to catch slow indexing
+      setTimeout(() => onSuccess(), 5000);
     } catch (err: any) {
       setError(err.message || 'Failed to add liquidity');
     } finally {
