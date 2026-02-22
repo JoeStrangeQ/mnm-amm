@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
 import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import { KNOWN_DECIMALS } from '@/lib/constants';
 import {
   shiftModeLabel,
   shiftModeBadgeVariant,
@@ -44,12 +45,17 @@ export function PositionCard({
 }: PositionCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  // Decimal adjustment for human-readable prices
+  const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+  const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+  const decimalMultiplier = Math.pow(10, decX - decY);
+
   const lowerPrice = priceToDecimal(
     getPriceFromBinId(position.lowerBinId, pool.binStep)
-  );
+  ) * decimalMultiplier;
   const upperPrice = priceToDecimal(
     getPriceFromBinId(position.upperBinId, pool.binStep)
-  );
+  ) * decimalMultiplier;
 
   const binDetails = useMemo<BinDetail[]>(() => {
     const details: BinDetail[] = [];
@@ -58,13 +64,13 @@ export function PositionCard({
       const shares = position.liquidityShares[i] || new BN(0);
       details.push({
         binId,
-        price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)),
+        price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier,
         shares,
         isActive: binId === pool.activeBinId,
       });
     }
     return details;
-  }, [position, pool.binStep, pool.activeBinId]);
+  }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
   const maxShares = useMemo(() => {
     let max = new BN(0);

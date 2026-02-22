@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
-import { DEMO_POOL_ADDRESS } from '@/lib/constants';
+import { DEMO_POOL_ADDRESS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
 import { formatBinStep } from '@/lib/pool-registry';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
@@ -112,7 +112,9 @@ export default function AnalyticsDashboard() {
   const activeBinPrice = useMemo(() => {
     if (!pool) return 0;
     const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
-    return priceToDecimal(priceQ64);
+    const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+    const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+    return priceToDecimal(priceQ64) * Math.pow(10, decX - decY);
   }, [pool]);
 
   const symbolX = pool

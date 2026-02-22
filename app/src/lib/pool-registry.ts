@@ -34,6 +34,14 @@ export const FEE_TIERS: FeeTier[] = [
   },
   {
     label: 'Standard',
+    binStep: 25,
+    lpFeeBps: 20,
+    protocolFeeBps: 8,
+    description: 'Major pairs (SOL-USDC)',
+    rangeLabel: '~17%',
+  },
+  {
+    label: 'Wide Standard',
     binStep: 50,
     lpFeeBps: 30,
     protocolFeeBps: 10,

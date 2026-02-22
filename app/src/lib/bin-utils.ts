@@ -5,7 +5,8 @@ import type { ChartBin, ChartData } from '@/types';
 export function binArrayToChartData(
   binArray: BinArray,
   binStep: number,
-  activeBinId: number
+  activeBinId: number,
+  decimalMultiplier: number = 1
 ): ChartData {
   const bins: ChartBin[] = [];
   let maxLiquidity = 0;
@@ -16,7 +17,7 @@ export function binArrayToChartData(
 
     const binId = binArray.index * 64 + i;
     const priceQ64 = getPriceFromBinId(binId, binStep);
-    const price = priceToDecimal(priceQ64);
+    const price = priceToDecimal(priceQ64) * decimalMultiplier;
 
     const liquidityX = safeToNumber(bin.liquidityX);
     const liquidityY = safeToNumber(bin.liquidityY);

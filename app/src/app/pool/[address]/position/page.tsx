@@ -7,6 +7,7 @@ import { PublicKey } from '@solana/web3.js';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { binIdToBinArrayIndex } from '@sdk/pda';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
+import { KNOWN_DECIMALS } from '@/lib/constants';
 import type { Position } from '@sdk/types';
 import { usePool } from '@/hooks/usePool';
 import { useBinArray } from '@/hooks/useBinArray';
@@ -63,7 +64,10 @@ export default function PositionPage() {
 
   const chartData = useMemo(() => {
     if (!binArray || !pool) return null;
-    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId);
+    const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+    const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+    const multiplier = Math.pow(10, decX - decY);
+    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, multiplier);
   }, [binArray, pool]);
 
   const [removingPosition, setRemovingPosition] = useState<{

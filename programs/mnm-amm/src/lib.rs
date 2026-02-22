@@ -9,6 +9,11 @@ pub mod token_utils;
 
 use instructions::*;
 
+// Mainnet: MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5
+// Localnet (test): AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo
+#[cfg(not(feature = "mainnet"))]
+declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
+#[cfg(feature = "mainnet")]
 declare_id!("MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5");
 
 #[program]

@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAllPools } from '@/hooks/useAllPools';
 import type { PoolEntry } from '@/hooks/useAllPools';
 import { formatAddress, formatBN, formatPriceNumber, formatTvl, formatTokenAmount, getTokenSymbol } from '@/lib/format';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
+import { KNOWN_DECIMALS } from '@/lib/constants';
 import { getFeeTierByBinStep, formatBinStep } from '@/lib/pool-registry';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -57,7 +58,9 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
   const symbolX = getTokenSymbol(pool.tokenMintX.toBase58());
   const symbolY = getTokenSymbol(pool.tokenMintY.toBase58());
   const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
-  const price = priceToDecimal(priceQ64);
+  const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+  const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+  const price = priceToDecimal(priceQ64) * Math.pow(10, decX - decY);
   const tier = getFeeTierByBinStep(pool.binStep);
 
   const upperX = symbolX.toUpperCase();
@@ -186,12 +189,141 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Pool group (collapsible header for same-token-pair pools)         */
+/* ------------------------------------------------------------------ */
+
+interface PoolGroup {
+  key: string; // "mintX-mintY"
+  symbolX: string;
+  symbolY: string;
+  pools: PoolEntry[];
+}
+
+function groupPools(pools: PoolEntry[]): PoolGroup[] {
+  const map = new Map<string, PoolGroup>();
+  for (const entry of pools) {
+    const mintX = entry.account.tokenMintX.toBase58();
+    const mintY = entry.account.tokenMintY.toBase58();
+    // Canonical key: sorted so order doesn't matter
+    const [a, b] = [mintX, mintY].sort();
+    const key = `${a}-${b}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        symbolX: getTokenSymbol(mintX),
+        symbolY: getTokenSymbol(mintY),
+        pools: [],
+      });
+    }
+    map.get(key)!.pools.push(entry);
+  }
+  return Array.from(map.values());
+}
+
+function PoolGroupSection({ group }: { group: PoolGroup }) {
+  const isSingle = group.pools.length === 1;
+  const [expanded, setExpanded] = useState(isSingle);
+
+  if (isSingle) {
+    return <PoolRow entry={group.pools[0]} />;
+  }
+
+  const upperX = group.symbolX.toUpperCase();
+  const upperY = group.symbolY.toUpperCase();
+  const [cX1] = TOKEN_COLORS[upperX] || DEFAULT_GRADIENT;
+  const [cY1] = TOKEN_COLORS[upperY] || DEFAULT_GRADIENT;
+
+  return (
+    <div>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full glass-card rounded-xl p-3 md:p-5 hover:border-white/[0.12] transition-all duration-flow ease-flow text-left"
+      >
+        <div className="flex items-center gap-4">
+          <div className="relative flex items-center">
+            <div
+              className="absolute inset-0 blur-xl opacity-30 rounded-full"
+              style={{
+                background: `linear-gradient(135deg, ${cX1}, ${cY1})`,
+                width: 56, height: 40, top: 0, left: -4,
+              }}
+            />
+            <div className="relative z-10">
+              <TokenLogo symbol={group.symbolX} size="lg" />
+            </div>
+            <div className="relative z-20 -ml-3">
+              <TokenLogo symbol={group.symbolY} size="lg" />
+            </div>
+          </div>
+          <span className="text-m-text-primary font-heading font-bold text-lg">
+            {group.symbolX} / {group.symbolY}
+          </span>
+          <Badge variant="default">
+            {group.pools.length} pools
+          </Badge>
+          <div className="ml-auto text-m-text-tertiary">
+            <svg
+              className={`w-5 h-5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
+          </div>
+        </div>
+      </button>
+      {expanded && (
+        <div className="ml-6 mt-1 space-y-2 border-l border-white/[0.06] pl-4">
+          {group.pools.map((entry) => (
+            <PoolRow key={entry.address.toBase58()} entry={entry} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Hide-empty toggle                                                 */
+/* ------------------------------------------------------------------ */
+
+const HIDE_EMPTY_KEY = 'mnm-hide-empty-pools';
+
+function useHideEmpty() {
+  const [hideEmpty, setHideEmpty] = useState(true);
+
+  useEffect(() => {
+    const stored = localStorage.getItem(HIDE_EMPTY_KEY);
+    if (stored !== null) setHideEmpty(stored === 'true');
+  }, []);
+
+  const toggle = () => {
+    setHideEmpty((prev) => {
+      const next = !prev;
+      localStorage.setItem(HIDE_EMPTY_KEY, String(next));
+      return next;
+    });
+  };
+
+  return { hideEmpty, toggle };
+}
+
+/* ------------------------------------------------------------------ */
 /*  Page                                                              */
 /* ------------------------------------------------------------------ */
 
 export default function PoolExplorer() {
   const { pools, loading, error, refresh } = useAllPools();
   const [modalOpen, setModalOpen] = useState(false);
+  const { hideEmpty, toggle: toggleHideEmpty } = useHideEmpty();
+
+  const filteredPools = useMemo(() => {
+    if (!hideEmpty) return pools;
+    return pools.filter(
+      (p) => !p.account.totalLiquidityX.isZero() || !p.account.totalLiquidityY.isZero()
+    );
+  }, [pools, hideEmpty]);
+
+  const groups = useMemo(() => groupPools(filteredPools), [filteredPools]);
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -220,6 +352,32 @@ export default function PoolExplorer() {
         </p>
       </div>
 
+      {/* Toolbar: Hide empty toggle */}
+      {!loading && !error && pools.length > 0 && (
+        <div
+          className="flex items-center justify-end gap-3 mb-4 animate-slide-up"
+          style={{ animationDelay: '100ms', animationFillMode: 'both' }}
+        >
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <span className="text-sm text-m-text-secondary">Hide empty</span>
+            <button
+              role="switch"
+              aria-checked={hideEmpty}
+              onClick={toggleHideEmpty}
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 ${
+                hideEmpty ? 'bg-m-accent-primary' : 'bg-white/[0.08]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform duration-200 ${
+                  hideEmpty ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                }`}
+              />
+            </button>
+          </label>
+        </div>
+      )}
+
       {/* Pool list */}
       <div
         className="animate-slide-up"
@@ -238,10 +396,10 @@ export default function PoolExplorer() {
               Retry
             </Button>
           </Card>
-        ) : pools.length > 0 ? (
+        ) : groups.length > 0 ? (
           <div className="space-y-3">
-            {pools.map((entry) => (
-              <PoolRow key={entry.address.toBase58()} entry={entry} />
+            {groups.map((group) => (
+              <PoolGroupSection key={group.key} group={group} />
             ))}
           </div>
         ) : (
@@ -253,14 +411,22 @@ export default function PoolExplorer() {
               </svg>
             </div>
             <h2 className="text-m-text-primary font-heading font-semibold text-lg mb-2">
-              No pools yet
+              {hideEmpty ? 'No non-empty pools' : 'No pools yet'}
             </h2>
             <p className="text-m-text-secondary text-sm mb-6 max-w-sm text-center">
-              Be the first to create a liquidity pool on MnM AMM.
+              {hideEmpty && pools.length > 0
+                ? 'All pools are currently empty. Toggle "Hide empty" to see them.'
+                : 'Be the first to create a liquidity pool on MnM AMM.'}
             </p>
-            <Button onClick={() => setModalOpen(true)}>
-              Create First Pool
-            </Button>
+            {hideEmpty && pools.length > 0 ? (
+              <Button variant="secondary" onClick={toggleHideEmpty}>
+                Show Empty Pools
+              </Button>
+            ) : (
+              <Button onClick={() => setModalOpen(true)}>
+                Create First Pool
+              </Button>
+            )}
           </Card>
         )}
       </div>

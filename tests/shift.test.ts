@@ -88,10 +88,10 @@ describe("MnM AMM - Bin Shifting", () => {
       );
       await sendTx(context, [addIx], [payer]);
 
-      // Verify initial shift_mode is 0 (static)
+      // Position inherits pool's shift_default_mode (set to 3 by enablePoolShift)
       let posAcct = await context.banksClient.getAccount(position);
       let posState = decodePosition(Buffer.from(posAcct!.data));
-      expect(posState.shiftMode).to.equal(0);
+      expect(posState.shiftMode).to.equal(3);
 
       // Set shift mode to 3 (both)
       const setModeIx = buildSetShiftModeIx(
@@ -220,9 +220,7 @@ describe("MnM AMM - Bin Shifting", () => {
 
   describe("static mode (no shift)", () => {
     it("does not shift liquidity when shift_mode is static", async () => {
-      // Enable shift on pool level but keep position in static mode
-      await enablePoolShift(context, poolSetup.pool, 1, 3, 4);
-
+      // Create position BEFORE enabling pool shift so it inherits shift_mode=0 (static)
       const binId = 0;
       const [position] = getPositionAddress(
         poolSetup.pool,
@@ -237,6 +235,9 @@ describe("MnM AMM - Bin Shifting", () => {
         binId
       );
       await sendTx(context, [initPosIx], [payer]);
+
+      // Now enable shift on pool level — existing position keeps shift_mode=0
+      await enablePoolShift(context, poolSetup.pool, 1, 3, 4);
 
       // Add X to bin 0 (small) and bin 1 (more) - position stays static (shift_mode=0)
       const addIx = buildAddLiquidityIx(

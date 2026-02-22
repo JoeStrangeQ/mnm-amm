@@ -49,6 +49,14 @@ export const KNOWN_DECIMALS: Record<string, number> = {
   'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn': 9, // JITOSOL
 };
 
+/**
+ * Deprecated/hidden pools — excluded from the pools list.
+ * These are pools created with incorrect parameters that should not be used.
+ */
+export const HIDDEN_POOLS: Set<string> = new Set([
+  'J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br', // SOL-USDC with wrong bin step (50 bps)
+]);
+
 export const POOL_POLL_MS = IS_MAINNET ? 15_000 : 5_000;
 export const POSITION_POLL_MS = IS_MAINNET ? 30_000 : 10_000;
 export const TOKEN_POLL_MS = IS_MAINNET ? 30_000 : 10_000;

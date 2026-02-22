@@ -183,16 +183,36 @@ export function simulateWindow(
   // Use a higher rebalance cost for manual DLMM (default 50bps if config is 0, else config * 2)
   const dlmmRebalCostBps = config.rebalanceCostBps > 0 ? config.rebalanceCostBps * 2 : 50;
 
-  // ── CLMM model (Uniswap v3 / Orca style, fixed concentrated range, no shifting) ──
-  // Uses same bin range as static but with tighter concentration (2x narrower)
+  // ── Static DLMM with rebalancing model ──
+  // Same as static but rebalances when out of range (with friction cost)
+  let staticRebalCenter = refBinId;
+  let staticRebalLower = staticRebalCenter - halfBins;
+  let staticRebalUpper = staticRebalCenter + halfBins - 1;
+  let staticRebalFees = 0;
+  let staticRebalHoursInRange = 0;
+  let staticRebalCount = 0;
+  let staticRebalCost = 0;
+  let staticRebalInitialPrice = startPrice;
+  // Static DLMM rebalance cost: same as dlmmRebal (withdraw/swap/re-deposit friction)
+  const staticRebalCostBps = dlmmRebalCostBps;
+
+  // ── CLMM model (Uniswap v3 / Orca style, concentrated range with rebalancing) ──
+  // Uses tighter concentration (2x narrower) — rebalances when out of range
   const clmmHalfBins = Math.max(Math.floor(halfBins / 2), 2);
-  const clmmLower = refBinId - clmmHalfBins;
-  const clmmUpper = refBinId + clmmHalfBins - 1;
+  let clmmCenter = refBinId;
+  let clmmLower = clmmCenter - clmmHalfBins;
+  let clmmUpper = clmmCenter + clmmHalfBins - 1;
   let clmmFees = 0;
   let clmmHoursInRange = 0;
+  let clmmRebalCount = 0;
+  let clmmRebalCost = 0;
+  let clmmInitialPrice = startPrice;
   // CLMM concentrates liquidity → higher effective fee capture when in range
   // but narrower range → more IL and more time out of range
   const clmmConcentrationFactor = config.numBins / (clmmHalfBins * 2);
+  // CLMM rebalance cost: higher than DLMM because tighter range means more frequent repositions
+  // and each reposition on Orca/Uni v3 requires close position + swap + open new position
+  const clmmRebalCostBps = dlmmRebalCostBps;
 
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
@@ -216,6 +236,43 @@ export function simulateWindow(
         ? poolShare * (1 + staticFees / config.initialDeposit)
         : poolShare;
       staticFees += dexVolume * staticEffectiveShare * config.feeBps / 10_000;
+    }
+
+    // Static DLMM with rebalancing: same bin width, rebalances when out of range
+    {
+      const srCloseInRange = closeBin >= staticRebalLower && closeBin <= staticRebalUpper;
+      const srHighOut = highBin > staticRebalUpper;
+      const srLowOut = lowBin < staticRebalLower;
+      const srFullyOut = srHighOut && srLowOut;
+      const srInRange = srCloseInRange && !srFullyOut;
+
+      if (srInRange) {
+        staticRebalHoursInRange++;
+        const dexVolume = c.volume / config.dexVolumeDiscount;
+        const srEffectiveShare = config.compound
+          ? poolShare * (1 + staticRebalFees / config.initialDeposit)
+          : poolShare;
+        staticRebalFees += dexVolume * srEffectiveShare * config.feeBps / 10_000;
+      }
+
+      // Static rebalance check (same interval as MnM shift)
+      if (i > 0 && i % config.shiftIntervalHours === 0) {
+        const drift = Math.abs(closeBin - staticRebalCenter);
+        if (drift > config.shiftThresholdBins) {
+          staticRebalCenter = closeBin;
+          staticRebalLower = staticRebalCenter - halfBins;
+          staticRebalUpper = staticRebalCenter + halfBins - 1;
+
+          const holdEquiv = holdSol * price + holdUsdc;
+          const ilFactor = computeILFactor(price, staticRebalInitialPrice, staticRebalCenter, config, binWeights);
+          const currentVal = Math.max(0, holdEquiv * (1 + ilFactor) + staticRebalFees);
+          const cost = currentVal * staticRebalCostBps / 10_000;
+          staticRebalCost += cost;
+          staticRebalFees -= cost;
+          staticRebalCount++;
+          staticRebalInitialPrice = price;
+        }
+      }
     }
 
     const shiftCloseInRange = closeBin >= shiftLower && closeBin <= shiftUpper;
@@ -270,7 +327,7 @@ export function simulateWindow(
       }
     }
 
-    // CLMM: tighter range, higher concentration
+    // CLMM: tighter range, higher concentration, with rebalancing
     {
       const clmmCloseInRange = closeBin >= clmmLower && closeBin <= clmmUpper;
       if (clmmCloseInRange) {
@@ -280,6 +337,28 @@ export function simulateWindow(
           ? poolShare * (1 + clmmFees / config.initialDeposit) * clmmConcentrationFactor
           : poolShare * clmmConcentrationFactor;
         clmmFees += dexVolume * clmmEffectiveShare * config.feeBps / 10_000;
+      }
+
+      // CLMM rebalance check — tighter range means we use a proportionally smaller threshold
+      const clmmThreshold = Math.max(1, Math.floor(config.shiftThresholdBins / 2));
+      if (i > 0 && i % config.shiftIntervalHours === 0) {
+        const drift = Math.abs(closeBin - clmmCenter);
+        if (drift > clmmThreshold) {
+          clmmCenter = closeBin;
+          clmmLower = clmmCenter - clmmHalfBins;
+          clmmUpper = clmmCenter + clmmHalfBins - 1;
+
+          const holdEquiv = holdSol * price + holdUsdc;
+          const clmmCfg = { ...config, numBins: clmmHalfBins * 2 };
+          const clmmWts = createBinWeights(clmmCfg);
+          const ilFactor = computeILFactor(price, clmmInitialPrice, clmmCenter, clmmCfg, clmmWts);
+          const currentVal = Math.max(0, holdEquiv * (1 + ilFactor) + clmmFees);
+          const cost = currentVal * clmmRebalCostBps / 10_000;
+          clmmRebalCost += cost;
+          clmmFees -= cost;
+          clmmRebalCount++;
+          clmmInitialPrice = price;
+        }
       }
     }
 
@@ -324,10 +403,17 @@ export function simulateWindow(
   const dlmmRebalReturn = ((dlmmRebalValue - config.initialDeposit) / config.initialDeposit) * 100;
   const dlmmRebalIL = holdValue * dlmmRebalILFactor;
 
-  // CLMM IL: uses same bin-based IL but with the tighter CLMM range
+  // Static rebal IL: same bin structure, rebalanced to current center
+  const staticRebalILFactor = computeILFactor(endPrice, staticRebalInitialPrice, staticRebalCenter, config, binWeights);
+  const staticRebalBase = holdValue * (1 + staticRebalILFactor);
+  const staticRebalValue = staticRebalBase + staticRebalFees;
+  const staticRebalReturn = ((staticRebalValue - config.initialDeposit) / config.initialDeposit) * 100;
+  const staticRebalIL = holdValue * staticRebalILFactor;
+
+  // CLMM IL: uses tighter CLMM range, rebalanced to current center
   const clmmConfig = { ...config, numBins: clmmHalfBins * 2 };
   const clmmWeights = createBinWeights(clmmConfig);
-  const clmmILFactor = computeILFactor(endPrice, startPrice, refBinId, clmmConfig, clmmWeights);
+  const clmmILFactor = computeILFactor(endPrice, clmmInitialPrice, clmmCenter, clmmConfig, clmmWeights);
   const clmmBase = holdValue * (1 + clmmILFactor);
   const clmmValue = clmmBase + clmmFees;
   const clmmReturn = ((clmmValue - config.initialDeposit) / config.initialDeposit) * 100;
@@ -362,12 +448,21 @@ export function simulateWindow(
     dlmmRebalCost,
     dlmmRebalCount,
     dlmmRebalInRange: (dlmmRebalHoursInRange / totalHours) * 100,
+    staticRebalReturn,
+    staticRebalFees,
+    staticRebalIL,
+    staticRebalCost,
+    staticRebalCount,
+    staticRebalInRange: (staticRebalHoursInRange / totalHours) * 100,
     clmmReturn,
     clmmFees,
     clmmIL,
     clmmInRange: (clmmHoursInRange / totalHours) * 100,
+    clmmRebalCost,
+    clmmRebalCount,
     shiftBeatsDlmmRebal: shiftReturn > dlmmRebalReturn,
     shiftBeatsClmm: shiftReturn > clmmReturn,
+    shiftBeatsStaticRebal: shiftReturn > staticRebalReturn,
   };
 }
 
@@ -421,7 +516,7 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
       advantageMedian: 0, advantageP10: 0, advantageP25: 0, advantageP75: 0, advantageP90: 0,
       shiftBeatsStaticPct: 0, shiftBeatsHoldPct: 0,
       medianInRangeStatic: 0, medianInRangeShift: 0, medianShiftCount: 0, medianFeesDelta: 0,
-      dlmmRebalMedian: 0, clmmMedian: 0, shiftBeatsDlmmRebalPct: 0, shiftBeatsClmmPct: 0,
+      staticRebalMedian: 0, dlmmRebalMedian: 0, clmmMedian: 0, shiftBeatsStaticRebalPct: 0, shiftBeatsDlmmRebalPct: 0, shiftBeatsClmmPct: 0,
       regimeBreakdown: [],
     };
   }
@@ -471,8 +566,10 @@ export function summarizeHorizon(results: WindowResult[], label: string): Horizo
     medianInRangeShift: median(hrs.map((r) => r.shiftInRange)),
     medianShiftCount: median(hrs.map((r) => r.shiftCount)),
     medianFeesDelta: median(hrs.map((r) => r.shiftFees - r.staticFees)),
+    staticRebalMedian: median(hrs.map((r) => r.staticRebalReturn)),
     dlmmRebalMedian: median(hrs.map((r) => r.dlmmRebalReturn)),
     clmmMedian: median(hrs.map((r) => r.clmmReturn)),
+    shiftBeatsStaticRebalPct: hrs.filter((r) => r.shiftBeatsStaticRebal).length / hrs.length * 100,
     shiftBeatsDlmmRebalPct: hrs.filter((r) => r.shiftBeatsDlmmRebal).length / hrs.length * 100,
     shiftBeatsClmmPct: hrs.filter((r) => r.shiftBeatsClmm).length / hrs.length * 100,
     regimeBreakdown,

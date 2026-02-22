@@ -86,21 +86,24 @@ export default function PoolPage() {
     refreshPositions();
   }, [refreshPool, refreshBins, refreshPositions]);
 
+  const decimalMultiplier = useMemo(() => {
+    if (!pool) return 1;
+    const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
+    const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
+    return Math.pow(10, decX - decY);
+  }, [pool]);
+
   const chartData = useMemo(() => {
     if (!binArray || !pool) return null;
-    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId);
-  }, [binArray, pool]);
+    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, decimalMultiplier);
+  }, [binArray, pool, decimalMultiplier]);
 
   const activeBinPrice = useMemo(() => {
     if (!pool) return 0;
     const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
     const rawPrice = priceToDecimal(priceQ64);
-    // Adjust for token decimal difference to show human-readable price
-    // human_price = raw_price × 10^(decimalsX - decimalsY)
-    const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
-    const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
-    return rawPrice * Math.pow(10, decX - decY);
-  }, [pool]);
+    return rawPrice * decimalMultiplier;
+  }, [pool, decimalMultiplier]);
 
   /* ── Loading skeleton ─────────────────────────────────────── */
   if (poolLoading) {

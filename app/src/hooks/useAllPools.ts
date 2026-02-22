@@ -5,7 +5,7 @@ import { PublicKey } from '@solana/web3.js';
 import type { PoolState } from '@sdk/types';
 import { useMnm } from './useMnm';
 import { useInterval } from './useInterval';
-import { POOL_POLL_MS, SEED_POOL_ADDRESSES } from '@/lib/constants';
+import { POOL_POLL_MS, SEED_POOL_ADDRESSES, HIDDEN_POOLS } from '@/lib/constants';
 
 export interface PoolEntry {
   address: PublicKey;
@@ -34,7 +34,7 @@ export function useAllPools() {
 
       // No seeds configured — discover all pools via getProgramAccounts
       const allPools = await client.fetchAllPools();
-      setPools(allPools);
+      setPools(allPools.filter((p) => !HIDDEN_POOLS.has(p.address.toBase58())));
       setError(null);
     } catch (err: any) {
       setError(err.message || 'Failed to fetch pools');
@@ -66,5 +66,6 @@ async function fetchSeedPools(client: { fetchPool: (key: PublicKey) => Promise<P
   );
   return results
     .filter((r): r is PromiseFulfilledResult<PoolEntry> => r.status === 'fulfilled')
-    .map((r) => r.value);
+    .map((r) => r.value)
+    .filter((p) => !HIDDEN_POOLS.has(p.address.toBase58()));
 }
