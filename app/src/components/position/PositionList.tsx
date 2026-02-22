@@ -1,13 +1,14 @@
 'use client';
 
 import { PublicKey } from '@solana/web3.js';
-import type { Position, PoolState } from '@sdk/types';
+import type { Position, PoolState, BinArray } from '@sdk/types';
 import { PositionCard } from './PositionCard';
 
 interface PositionListProps {
   positions: Array<{ address: PublicKey; account: Position }>;
   pool: PoolState;
   poolAddress: PublicKey;
+  binArray?: BinArray | null;
   onRefresh: () => void;
   onRemove: (position: Position, address: PublicKey) => void;
   /** Whether the connected wallet owns these positions */
@@ -18,6 +19,7 @@ export function PositionList({
   positions,
   pool,
   poolAddress,
+  binArray,
   onRefresh,
   onRemove,
   isOwner = true,
@@ -40,6 +42,7 @@ export function PositionList({
           address={p.address}
           pool={pool}
           poolAddress={poolAddress}
+          binArray={binArray}
           onRefresh={onRefresh}
           onRemove={() => onRemove(p.account, p.address)}
           isOwner={isOwner}

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
-import type { Position, PoolState } from '@sdk/types';
+import type { Position, PoolState, BinArray } from '@sdk/types';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -21,6 +21,7 @@ interface PositionCardProps {
   address: PublicKey;
   pool: PoolState;
   poolAddress: PublicKey;
+  binArray?: BinArray | null;
   onRefresh: () => void;
   onRemove: () => void;
   /** Whether the connected wallet owns this position */
@@ -39,6 +40,7 @@ export function PositionCard({
   address,
   pool,
   poolAddress,
+  binArray,
   onRefresh,
   onRemove,
   isOwner = true,
@@ -72,11 +74,9 @@ export function PositionCard({
     return details;
   }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
-  // Estimate position value using shares as token amounts
-  // On-chain: shares = amountX + amountY per bin (raw lamports)
-  // Below active: all Y (shares = raw Y amount)
-  // Above active: all X (shares = raw X amount)
-  // Active bin: mixed — shares = rawX + rawY (different decimals, can't separate)
+  // Compute exact position value using bin array data
+  // userFraction = userShares / binTotalShares, where binTotalShares = binLiqX + binLiqY
+  // userAmountX = binLiqX * userFraction, userAmountY = binLiqY * userFraction
   const { totalX, totalY, valueQuote } = useMemo(() => {
     let tX = 0;
     let tY = 0;
@@ -85,24 +85,37 @@ export function PositionCard({
       const rawShares = d.shares.isZero() ? 0 : Number(d.shares.toString());
       if (rawShares === 0) continue;
 
+      // Try to get exact amounts from bin array data
+      if (binArray) {
+        const innerIndex = ((d.binId % 64) + 64) % 64; // Euclidean mod
+        const expectedArrayIndex = d.binId >= 0
+          ? Math.floor(d.binId / 64)
+          : -Math.floor((-d.binId + 63) / 64);
+
+        if (expectedArrayIndex === binArray.index && binArray.bins[innerIndex]) {
+          const bin = binArray.bins[innerIndex];
+          const binLiqX = bin.liquidityX.isZero() ? 0 : Number(bin.liquidityX.toString());
+          const binLiqY = bin.liquidityY.isZero() ? 0 : Number(bin.liquidityY.toString());
+          const binTotal = binLiqX + binLiqY;
+
+          if (binTotal > 0) {
+            const fraction = rawShares / binTotal;
+            tX += (binLiqX * fraction) / Math.pow(10, decX);
+            tY += (binLiqY * fraction) / Math.pow(10, decY);
+            continue;
+          }
+        }
+      }
+
+      // Fallback when bin array not available: use position-only heuristic
       if (d.binId > pool.activeBinId) {
-        // All X (SOL)
         tX += rawShares / Math.pow(10, decX);
       } else if (d.binId < pool.activeBinId) {
-        // All Y (USDC)
         tY += rawShares / Math.pow(10, decY);
       } else {
-        // Active bin: can't cleanly separate X and Y from shares alone.
-        // Use bin price to estimate: if price is P (Y per X), and shares = rawX + rawY,
-        // then value_in_Y = rawX/10^decX * P + rawY/10^decY.
-        // We approximate by noting that for a balanced bin, roughly half the value is each side.
-        // Better approximation: rawX ≈ shares * (P * 10^decY) / (P * 10^decY + 10^decX)
-        const P = d.price; // already in human units (Y per X)
-        const ratioX = P / (P + Math.pow(10, decX - decY));
-        const estimatedRawX = rawShares * ratioX;
-        const estimatedRawY = rawShares - estimatedRawX;
-        tX += estimatedRawX / Math.pow(10, decX);
-        tY += estimatedRawY / Math.pow(10, decY);
+        // Active bin without bin data — rough 50/50 by value
+        tX += rawShares / 2 / Math.pow(10, decX);
+        tY += rawShares / 2 / Math.pow(10, decY);
       }
     }
 
@@ -112,7 +125,7 @@ export function PositionCard({
     ) * decimalMultiplier;
     const val = tX * activeBinPrice + tY;
     return { totalX: tX, totalY: tY, valueQuote: val };
-  }, [binDetails, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
+  }, [binDetails, binArray, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
 
   const maxShares = useMemo(() => {
     let max = new BN(0);

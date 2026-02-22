@@ -277,6 +277,7 @@ export default function PoolPage() {
                   positions={positions}
                   pool={pool}
                   poolAddress={poolKey}
+                  binArray={binArray}
                   onRefresh={refreshPositions}
                   onRemove={handleRemove}
                 />
