@@ -2,13 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useConnection } from '@solana/wallet-adapter-react';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { PublicKey } from '@solana/web3.js';
-import { BN } from '@coral-xyz/anchor';
 import type { PoolState } from '@sdk/types';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { formatPriceNumber } from '@/lib/format';
 import { formatBinStep } from '@/lib/pool-registry';
 import {
@@ -16,11 +12,9 @@ import {
   shiftModeBadgeVariant,
   shiftModeDescription,
 } from '@/lib/shift-mode';
-import { useMnm } from '@/hooks/useMnm';
 
 interface StatsCardsProps {
   pool: PoolState;
-  poolAddress: PublicKey;
   activeBinPrice: number;
 }
 
@@ -46,37 +40,9 @@ function StatItem({
   );
 }
 
-export function StatsCards({ pool, poolAddress, activeBinPrice }: StatsCardsProps) {
+export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
   const { connection } = useConnection();
-  const { publicKey } = useWallet();
-  const client = useMnm();
   const [currentSlot, setCurrentSlot] = useState<number | null>(null);
-  const [enablingShift, setEnablingShift] = useState(false);
-  const [shiftError, setShiftError] = useState<string | null>(null);
-  const [shiftSuccess, setShiftSuccess] = useState(false);
-
-  const isAuthority = publicKey && pool.authority.equals(publicKey);
-  const isStatic = pool.shiftEnabled === 0;
-
-  const handleEnableShift = async () => {
-    if (!isAuthority) return;
-    setEnablingShift(true);
-    setShiftError(null);
-    try {
-      await client.configureShift(
-        poolAddress,
-        1,    // shiftEnabled = ON
-        3,    // shiftDefaultMode = Both directions
-        1,    // maxShiftBins
-        new BN(0), // no cooldown
-      );
-      setShiftSuccess(true);
-    } catch (err: any) {
-      setShiftError(err.message || 'Failed to enable auto-shift');
-    } finally {
-      setEnablingShift(false);
-    }
-  };
 
   const cooldownSlots = pool.shiftCooldownSlots.toNumber();
   const lastShiftSlot = pool.lastShiftSlot.toNumber();
@@ -126,42 +92,16 @@ export function StatsCards({ pool, poolAddress, activeBinPrice }: StatsCardsProp
       <div className="px-4 py-3">
         <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Shift Mode</div>
         <div className="flex items-center gap-2">
-          {shiftSuccess ? (
-            <>
-              <Badge variant="success">↔ Both</Badge>
-              <span className="text-xs text-emerald-400">Auto-shift enabled!</span>
-            </>
-          ) : (
-            <>
-              <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
-                {shiftModeLabel(pool.shiftDefaultMode)}
-              </Badge>
-              <span className="text-xs text-m-text-secondary">
-                {shiftModeDescription(pool.shiftDefaultMode)}
-              </span>
-            </>
-          )}
+          <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
+            {shiftModeLabel(pool.shiftDefaultMode)}
+          </Badge>
+          <span className="text-xs text-m-text-secondary">
+            {shiftModeDescription(pool.shiftDefaultMode)}
+          </span>
         </div>
         <p className="text-[10px] text-m-text-tertiary mt-1">
           Pool capability — each position chooses its own shift mode
         </p>
-        {/* Admin-only: enable shift capability on pool */}
-        {isStatic && isAuthority && !shiftSuccess && (
-          <div className="mt-2 pt-2 border-t border-white/[0.06]">
-            <p className="text-[10px] text-m-text-tertiary mb-1.5">Pool admin</p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={handleEnableShift}
-              disabled={enablingShift}
-            >
-              {enablingShift ? 'Enabling...' : 'Enable Shift Capability'}
-            </Button>
-            {shiftError && (
-              <p className="text-xs text-m-accent-danger mt-1">{shiftError}</p>
-            )}
-          </div>
-        )}
       </div>
       {/* Cooldown status */}
       <div className="px-4 py-3">

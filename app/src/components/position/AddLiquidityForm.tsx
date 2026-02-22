@@ -211,16 +211,33 @@ export function AddLiquidityForm({
     try {
       const weights = computeWeights(lower, upper, pool.activeBinId, distributionType);
 
+      // Separate weights for X-side (bins >= activeBin) and Y-side (bins <= activeBin)
+      // so each token's total is distributed only among eligible bins.
+      let sumWeightsX = 0;
+      let sumWeightsY = 0;
+      for (let i = 0; i < numBins; i++) {
+        const binId = lower + i;
+        if (binId >= pool.activeBinId) sumWeightsX += weights[i];
+        if (binId <= pool.activeBinId) sumWeightsY += weights[i];
+      }
+
       const liquidityParams: LiquidityParam[] = [];
       for (let i = 0; i < numBins; i++) {
         const binId = lower + i;
         const w = weights[i];
-        // Scale weight to integer via 1e6 precision
-        const wScaled = Math.floor(w * 1_000_000);
+
+        // X goes to bins >= activeBinId, Y goes to bins <= activeBinId
+        const wxScaled = binId >= pool.activeBinId && sumWeightsX > 0
+          ? Math.floor((w / sumWeightsX) * 1_000_000)
+          : 0;
+        const wyScaled = binId <= pool.activeBinId && sumWeightsY > 0
+          ? Math.floor((w / sumWeightsY) * 1_000_000)
+          : 0;
+
         liquidityParams.push({
           binId,
-          amountX: totalX.mul(new BN(wScaled)).div(new BN(1_000_000)),
-          amountY: totalY.mul(new BN(wScaled)).div(new BN(1_000_000)),
+          amountX: totalX.mul(new BN(wxScaled)).div(new BN(1_000_000)),
+          amountY: totalY.mul(new BN(wyScaled)).div(new BN(1_000_000)),
         });
       }
 

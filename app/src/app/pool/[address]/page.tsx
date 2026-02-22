@@ -110,8 +110,8 @@ export default function PoolPage() {
     return (
       <div className="flex flex-col gap-4 animate-fade-in">
         <ShimmerBlock className="h-20" />
-        <div className="grid grid-cols-1 md:grid-cols-[280px_1fr_260px] gap-4">
-          <ShimmerBlock className="h-96" />
+        <ShimmerBlock className="h-72" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ShimmerBlock className="h-96" />
           <ShimmerBlock className="h-96" />
         </div>
@@ -173,26 +173,12 @@ export default function PoolPage() {
         </Card>
       </div>
 
-      {/* 3-column grid: Swap | Chart | Stats */}
-      {/* On mobile: Chart first, then Swap, then Stats */}
+      {/* Liquidity Distribution Chart — full width */}
       <div
-        className="grid grid-cols-1 md:grid-cols-[280px_1fr_260px] gap-4 animate-slide-up"
+        className="animate-slide-up"
         style={{ animationDelay: '100ms', animationFillMode: 'both' }}
       >
-        {/* Left column: Swap Panel (order-2 on mobile, order-1 on md+) */}
-        <div className="order-2 md:order-1">
-          {poolKey && (
-            <SwapPanel
-              pool={pool}
-              poolAddress={poolKey}
-              binArray={binArray}
-              onSwapComplete={handleSwapComplete}
-            />
-          )}
-        </div>
-
-        {/* Center column: Bin Chart (order-1 on mobile, order-2 on md+) */}
-        <Card className="order-1 md:order-2 min-h-0">
+        <Card className="min-h-0">
           <h2 className="text-base font-heading font-semibold text-m-text-primary mb-3">
             Liquidity Distribution
           </h2>
@@ -210,10 +196,25 @@ export default function PoolPage() {
             </div>
           )}
         </Card>
+      </div>
 
-        {/* Right column: Stats (order-3 on all) */}
-        <div className="order-3">
-          <StatsCards pool={pool} poolAddress={poolKey!} activeBinPrice={activeBinPrice} />
+      {/* Swap + Stats — symmetric 2-column grid */}
+      <div
+        className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-slide-up"
+        style={{ animationDelay: '150ms', animationFillMode: 'both' }}
+      >
+        <div>
+          {poolKey && (
+            <SwapPanel
+              pool={pool}
+              poolAddress={poolKey}
+              binArray={binArray}
+              onSwapComplete={handleSwapComplete}
+            />
+          )}
+        </div>
+        <div>
+          <StatsCards pool={pool} activeBinPrice={activeBinPrice} />
         </div>
       </div>
 
