@@ -21,7 +21,7 @@ mod test_construction {
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")]
+    #[case("6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk")]
     async fn test_construction(#[case] pool_key: String) {
         init_test_logger();
 

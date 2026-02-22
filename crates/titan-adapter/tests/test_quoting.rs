@@ -194,7 +194,7 @@ mod simulations {
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")]
+    #[case("6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk")]
     async fn test_bound_simulation(#[case] pool_key: Pubkey) {
         init_test_logger();
 
@@ -259,7 +259,7 @@ mod simulations {
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")]
+    #[case("6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk")]
     async fn test_random_samples(#[case] pool_key: Pubkey) {
         init_test_logger();
 
@@ -318,7 +318,7 @@ mod simulations {
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br")]
+    #[case("6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk")]
     async fn test_monotone(#[case] pool_key: String) {
         init_test_logger();
 
@@ -371,7 +371,7 @@ mod simulations {
 
     #[rstest]
     #[tokio::test]
-    #[case("J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br", 10_000)]
+    #[case("6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk", 10_000)]
     async fn test_quoting_speed(#[case] pool_key: String, #[case] iterations: usize) {
         init_test_logger();
 
