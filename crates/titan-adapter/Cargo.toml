@@ -1,0 +1,49 @@
+[package]
+name = "mnm-titan-adapter"
+version = "0.1.0"
+edition = "2021"
+description = "Titan TradingVenue adapter for MnM DLMM protocol"
+license = "Apache-2.0"
+repository = "https://github.com/JoeStrangeQ/mnm-amm"
+
+[dependencies]
+# Titan integration template — provides TradingVenue trait, AccountsCache, bounds, etc.
+titan-integration-template = { git = "https://github.com/Titan-Pathfinder/integration-template.git", branch = "main" }
+
+# MnM core quote engine (pure math, no Solana deps)
+mnm-amm-core = { path = "../amm-core" }
+
+# Serialization
+bytemuck = { version = "1.14", features = ["derive"] }
+borsh = { version = "1.5", features = ["derive"] }
+
+# Solana crates — matching titan-integration-template versions (2.2.x)
+solana-pubkey = "2.2"
+solana-instruction = "2.2"
+solana-account = "2.2"
+solana-program = "2.2"
+solana-program-pack = "2.2"
+spl-token = { version = "7", features = ["no-entrypoint"] }
+spl-token-2022 = { version = "^9", features = ["no-entrypoint"] }
+spl-associated-token-account = "6"
+
+# Async
+async-trait = "0.1"
+
+# Logging
+log = "0.4"
+
+# Assertion
+assert_no_alloc = { version = "1.1.2", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+rstest = "0.18"
+env_logger = "0.11"
+litesvm = "^0.6.1"
+solana-sdk = "2.2"
+solana-client = "2.2"
+solana-rpc-client = "2.2"
+solana-sysvar = "2.2"
+solana-compute-budget = "2.2"
+rand = "0.9"
