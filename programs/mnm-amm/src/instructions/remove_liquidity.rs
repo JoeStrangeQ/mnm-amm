@@ -69,7 +69,7 @@ pub fn handler(
     amounts: Vec<u64>,
 ) -> Result<()> {
     require!(bin_ids.len() == amounts.len(), MnmError::MismatchedBinCounts);
-    require!(bin_ids.len() <= 10, MnmError::MaxBinsExceeded);
+    require!(bin_ids.len() <= MAX_BINS_PER_POSITION, MnmError::MaxBinsExceeded);
     require!(!bin_ids.is_empty(), MnmError::EmptyPosition);
 
     let pool_key = ctx.accounts.pool.key();

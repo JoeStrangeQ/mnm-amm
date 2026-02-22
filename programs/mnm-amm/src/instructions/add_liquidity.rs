@@ -72,7 +72,7 @@ pub struct AddLiquidity<'info> {
 }
 
 pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>) -> Result<()> {
-    require!(liquidity_params.len() <= 10, MnmError::MaxBinsExceeded);
+    require!(liquidity_params.len() <= MAX_BINS_PER_POSITION, MnmError::MaxBinsExceeded);
     require!(!liquidity_params.is_empty(), MnmError::SwapAmountTooSmall);
 
     let pool_key = ctx.accounts.pool.key();
