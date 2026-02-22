@@ -286,17 +286,17 @@ export function AddLiquidityForm({
       tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
       tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
 
-      // Wrap SOL if needed
+      // Wrap SOL if needed (also create empty WSOL ATA for single-sided deposits)
       let needsUnwrap = false;
-      if (isNativeSolX && !totalX.isZero()) {
+      if (isNativeSolX) {
         const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
-        const { pre } = buildWrapSolInstructions(owner, totalX.toNumber());
+        const { pre } = buildWrapSolInstructions(owner, totalX.isZero() ? 0 : totalX.toNumber());
         pre.forEach((ix) => tx.add(ix));
         needsUnwrap = true;
       }
-      if (isNativeSolY && !totalY.isZero()) {
+      if (isNativeSolY) {
         const { buildWrapSolInstructions } = await import('@/lib/sol-wrap');
-        const { pre } = buildWrapSolInstructions(owner, totalY.toNumber());
+        const { pre } = buildWrapSolInstructions(owner, totalY.isZero() ? 0 : totalY.toNumber());
         pre.forEach((ix) => tx.add(ix));
         needsUnwrap = true;
       }
