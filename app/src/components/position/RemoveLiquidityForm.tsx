@@ -57,13 +57,11 @@ export function RemoveLiquidityForm({
 
   const activeBins = useMemo(() => {
     const bins: { binId: number; shares: BN }[] = [];
-    for (
-      let i = 0;
-      i < position.liquidityShares.length;
-      i++
-    ) {
-      const shares = position.liquidityShares[i];
-      if (shares && !shares.isZero()) {
+    for (let i = 0; i < position.liquidityX.length; i++) {
+      const liqX = position.liquidityX[i] || new BN(0);
+      const liqY = position.liquidityY[i] || new BN(0);
+      const shares = liqX.add(liqY);
+      if (!shares.isZero()) {
         bins.push({
           binId: position.lowerBinId + i,
           shares,

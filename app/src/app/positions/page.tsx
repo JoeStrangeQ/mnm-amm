@@ -90,9 +90,9 @@ function PositionCard({
     ? getTokenSymbol(pool.tokenMintY.toBase58())
     : 'Unknown';
 
-  const hasLiquidity = position.liquidityShares.some((s) => !s.isZero());
+  const hasLiquidity = position.liquidityX.some((s, i) => !s.isZero() || !(position.liquidityY[i] || new BN(0)).isZero());
 
-  const activeBins = position.liquidityShares.filter((s) => !s.isZero()).length;
+  const activeBins = position.liquidityX.filter((s, i) => !s.isZero() || !(position.liquidityY[i] || new BN(0)).isZero()).length;
 
   const inRange = pool
     ? pool.activeBinId >= position.lowerBinId &&

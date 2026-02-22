@@ -64,7 +64,10 @@ export function PositionCard({
     const details: BinDetail[] = [];
     for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
       const binId = position.lowerBinId + i;
-      const shares = position.liquidityShares[i] || new BN(0);
+      const liqX = position.liquidityX[i] || new BN(0);
+      const liqY = position.liquidityY[i] || new BN(0);
+      // shares = liqX + liqY for backwards compat with bar display
+      const shares = liqX.add(liqY);
       details.push({
         binId,
         price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier,
@@ -75,58 +78,24 @@ export function PositionCard({
     return details;
   }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
-  // Compute position value from deposit amounts (shares = amountX + amountY deposited)
-  // Bins above active: all X → shares = raw X deposited
-  // Bins below active: all Y → shares = raw Y deposited
-  // Active bin: shares = rawX + rawY deposited, use bin ratio to split
+  // Exact position value — read directly from on-chain liquidity_x / liquidity_y
   const { totalX, totalY, valueQuote } = useMemo(() => {
     let tX = 0;
     let tY = 0;
 
-    for (const d of binDetails) {
-      const rawShares = d.shares.isZero() ? 0 : Number(d.shares.toString());
-      if (rawShares === 0) continue;
-
-      if (d.binId > pool.activeBinId) {
-        // Above active: only X token
-        tX += rawShares / Math.pow(10, decX);
-      } else if (d.binId < pool.activeBinId) {
-        // Below active: only Y token
-        tY += rawShares / Math.pow(10, decY);
-      } else {
-        // Active bin: shares = amountX_deposited + amountY_deposited
-        // Count how many non-zero bins are on each side to determine deposit direction
-        let xBins = 0, yBins = 0;
-        for (const b of binDetails) {
-          if (b.shares.isZero()) continue;
-          if (b.binId > pool.activeBinId) xBins++;
-          else if (b.binId < pool.activeBinId) yBins++;
-        }
-        // If position is predominantly one-sided, attribute active bin to that side
-        if (xBins > 0 && yBins === 0) {
-          // SOL-only position — active bin shares are SOL
-          tX += rawShares / Math.pow(10, decX);
-        } else if (yBins > 0 && xBins === 0) {
-          // USDC-only position — active bin shares are USDC
-          tY += rawShares / Math.pow(10, decY);
-        } else {
-          // Dual-sided deposit — split by which side has more bins
-          if (xBins >= yBins) {
-            tX += rawShares / Math.pow(10, decX);
-          } else {
-            tY += rawShares / Math.pow(10, decY);
-          }
-        }
-      }
+    for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
+      const liqX = position.liquidityX[i] || new BN(0);
+      const liqY = position.liquidityY[i] || new BN(0);
+      if (!liqX.isZero()) tX += Number(liqX.toString()) / Math.pow(10, decX);
+      if (!liqY.isZero()) tY += Number(liqY.toString()) / Math.pow(10, decY);
     }
 
-    // Value in quote token (Y) terms
     const activeBinPrice = priceToDecimal(
       getPriceFromBinId(pool.activeBinId, pool.binStep)
     ) * decimalMultiplier;
     const val = tX * activeBinPrice + tY;
     return { totalX: tX, totalY: tY, valueQuote: val };
-  }, [binDetails, binArray, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier, position.lowerBinId, position.upperBinId]);
+  }, [position, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
 
   const maxShares = useMemo(() => {
     let max = new BN(0);
@@ -210,7 +179,6 @@ export function PositionCard({
           <PositionBinChart
             position={position}
             pool={pool}
-            binArray={binArray}
           />
         </div>
       )}

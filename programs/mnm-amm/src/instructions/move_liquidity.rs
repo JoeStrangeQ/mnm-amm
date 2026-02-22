@@ -81,8 +81,11 @@ pub fn handler(
         // Validate position indices
         let src_pos_idx = (src_bin_id - position.lower_bin_id) as usize;
         require!(src_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
+        let src_liq_x = position.liquidity_x[src_pos_idx];
+        let src_liq_y = position.liquidity_y[src_pos_idx];
+        let src_total_shares = src_liq_x.saturating_add(src_liq_y);
         require!(
-            position.liquidity_shares[src_pos_idx] >= amount,
+            src_total_shares >= amount,
             MnmError::InsufficientLiquidity
         );
 
@@ -93,45 +96,47 @@ pub fn handler(
         let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
         require!(dst_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
 
-        // H-05: Settle per-bin fees on source bin before modifying shares
-        if position.liquidity_shares[src_pos_idx] > 0 {
+        // H-05: Settle per-bin fees on source bin before modifying liquidity
+        if src_total_shares > 0 {
             let fees_x = fee_math::compute_fees_owed(
                 bin_array.bins[src_inner].fee_growth_x,
                 position.fee_checkpoint_x[src_pos_idx],
-                position.liquidity_shares[src_pos_idx],
+                src_total_shares,
             );
             let fees_y = fee_math::compute_fees_owed(
                 bin_array.bins[src_inner].fee_growth_y,
                 position.fee_checkpoint_y[src_pos_idx],
-                position.liquidity_shares[src_pos_idx],
+                src_total_shares,
             );
             position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
             position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
         }
 
-        // H-05: Settle per-bin fees on destination bin before modifying shares
-        if position.liquidity_shares[dst_pos_idx] > 0 {
+        // H-05: Settle per-bin fees on destination bin before modifying liquidity
+        let dst_total_shares = position.liquidity_x[dst_pos_idx]
+            .saturating_add(position.liquidity_y[dst_pos_idx]);
+        if dst_total_shares > 0 {
             let fees_x = fee_math::compute_fees_owed(
                 bin_array.bins[dst_inner].fee_growth_x,
                 position.fee_checkpoint_x[dst_pos_idx],
-                position.liquidity_shares[dst_pos_idx],
+                dst_total_shares,
             );
             let fees_y = fee_math::compute_fees_owed(
                 bin_array.bins[dst_inner].fee_growth_y,
                 position.fee_checkpoint_y[dst_pos_idx],
-                position.liquidity_shares[dst_pos_idx],
+                dst_total_shares,
             );
             position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
             position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
         }
 
-        // Compute proportional amounts to move
-        let src_total = bin_array.bins[src_inner].liquidity_x
-            .saturating_add(bin_array.bins[src_inner].liquidity_y);
-        require!(src_total > 0 && amount <= src_total, MnmError::InsufficientLiquidity);
-
-        let move_x = ((bin_array.bins[src_inner].liquidity_x as u128 * amount as u128) / src_total as u128) as u64;
-        let move_y = ((bin_array.bins[src_inner].liquidity_y as u128 * amount as u128) / src_total as u128) as u64;
+        // Compute proportional amounts to move from this position's deposits
+        let move_x = if src_total_shares > 0 {
+            ((src_liq_x as u128 * amount as u128) / src_total_shares as u128) as u64
+        } else { 0 };
+        let move_y = if src_total_shares > 0 {
+            ((src_liq_y as u128 * amount as u128) / src_total_shares as u128) as u64
+        } else { 0 };
 
         // Calculate proportional shift liquidity to move (before modifying source bin liquidity)
         let shift_move_x = if bin_array.bins[src_inner].liquidity_x > 0 {
@@ -197,17 +202,21 @@ pub fn handler(
         // H-03: Set bin_array.active_bins bit
         bitmap::set_bit_u64(&mut bin_array.active_bins, dst_inner as u32);
 
-        // Update position shares: remove from source, add to dest
-        position.liquidity_shares[src_pos_idx] = position.liquidity_shares[src_pos_idx]
-            .checked_sub(amount)
-            .ok_or(MnmError::MathOverflow)?;
+        // Update position liquidity: remove from source, add to dest
+        position.liquidity_x[src_pos_idx] = position.liquidity_x[src_pos_idx]
+            .saturating_sub(move_x);
+        position.liquidity_y[src_pos_idx] = position.liquidity_y[src_pos_idx]
+            .saturating_sub(move_y);
 
         // Track upper bound (informational, doesn't affect indexing)
         if dst_bin_id > position.upper_bin_id {
             position.upper_bin_id = dst_bin_id;
         }
-        position.liquidity_shares[dst_pos_idx] = position.liquidity_shares[dst_pos_idx]
-            .checked_add(amount)
+        position.liquidity_x[dst_pos_idx] = position.liquidity_x[dst_pos_idx]
+            .checked_add(move_x)
+            .ok_or(MnmError::MathOverflow)?;
+        position.liquidity_y[dst_pos_idx] = position.liquidity_y[dst_pos_idx]
+            .checked_add(move_y)
             .ok_or(MnmError::MathOverflow)?;
 
         // H-05: Update checkpoints after share modifications

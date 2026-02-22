@@ -1963,9 +1963,21 @@ export const MNM_IDL: Idl = {
             "type": "i32"
           },
           {
-            "name": "liquidity_shares",
+            "name": "liquidity_x",
             "docs": [
-              "Share of liquidity in each bin (index 0 = lower_bin_id, etc.)"
+              "Token X liquidity deposited per bin (index 0 = lower_bin_id, etc.)"
+            ],
+            "type": {
+              "array": [
+                "u64",
+                64
+              ]
+            }
+          },
+          {
+            "name": "liquidity_y",
+            "docs": [
+              "Token Y liquidity deposited per bin (index 0 = lower_bin_id, etc.)"
             ],
             "type": {
               "array": [

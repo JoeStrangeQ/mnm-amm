@@ -67,39 +67,17 @@ pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
                 continue;
             }
 
-            let shares = position.liquidity_shares[slot_idx];
-            if shares == 0 {
+            let liq_x = position.liquidity_x[slot_idx];
+            let liq_y = position.liquidity_y[slot_idx];
+            if liq_x == 0 && liq_y == 0 {
                 continue;
             }
 
             let bin = &mut bin_array.bins[inner];
 
-            // Compute this position's pro-rata share of bin liquidity for x and y.
-            // In this design, shares = amount_x + amount_y at deposit time.
-            // Total bin liquidity = liquidity_x + liquidity_y.
-            // Position's contribution:
-            //   pos_x = (shares * bin.liquidity_x) / (bin.liquidity_x + bin.liquidity_y)
-            //   pos_y = (shares * bin.liquidity_y) / (bin.liquidity_x + bin.liquidity_y)
-            // However, total shares in a bin are tracked implicitly (sum of all positions' shares).
-            // Since we don't store per-bin total shares, use the simpler approach matching
-            // add_liquidity: shares map 1:1 to liquidity contribution.
-            // add_liquidity adds shares = amount_x + amount_y, and adds amount_x to liquidity_x,
-            // amount_y to liquidity_y. So for shift tracking, we split shares proportionally.
-            let total_liq = bin.liquidity_x.saturating_add(bin.liquidity_y);
-            if total_liq == 0 {
-                continue;
-            }
-
-            let contrib_x = (shares as u128)
-                .checked_mul(bin.liquidity_x as u128)
-                .unwrap_or(0)
-                .checked_div(total_liq as u128)
-                .unwrap_or(0) as u64;
-            let contrib_y = (shares as u128)
-                .checked_mul(bin.liquidity_y as u128)
-                .unwrap_or(0)
-                .checked_div(total_liq as u128)
-                .unwrap_or(0) as u64;
+            // Exact position contribution — no estimation needed
+            let contrib_x = liq_x;
+            let contrib_y = liq_y;
 
             if is_shift {
                 // Static -> Shift: add this position's liquidity to shift tracking

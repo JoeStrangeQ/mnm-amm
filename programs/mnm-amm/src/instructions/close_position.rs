@@ -26,7 +26,7 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
     // Verify all shares are zero
     for i in 0..MAX_BINS_PER_POSITION {
         require!(
-            position.liquidity_shares[i] == 0,
+            position.liquidity_x[i] == 0 && position.liquidity_y[i] == 0,
             MnmError::PositionNotEmpty
         );
     }

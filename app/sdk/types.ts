@@ -142,8 +142,10 @@ export interface Position {
   lowerBinId: number;
   /** Upper bound bin ID (inclusive). Signed 32-bit integer. */
   upperBinId: number;
-  /** Share of liquidity in each bin (index 0 = lowerBinId, etc.). Length 64. */
-  liquidityShares: BN[];
+  /** Token X liquidity deposited per bin (index 0 = lowerBinId, etc.). Length 64. */
+  liquidityX: BN[];
+  /** Token Y liquidity deposited per bin (index 0 = lowerBinId, etc.). Length 64. */
+  liquidityY: BN[];
   /** Per-bin fee growth X checkpoints (Q64.64). Length 64. H-05 fix. */
   feeCheckpointX: BN[];
   /** Per-bin fee growth Y checkpoints (Q64.64). Length 64. H-05 fix. */

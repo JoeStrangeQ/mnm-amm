@@ -71,19 +71,21 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     let mut total_fees_y: u64 = 0;
 
     for i in 0..MAX_BINS_PER_POSITION {
-        if position.liquidity_shares[i] > 0 {
+        let total_shares = position.liquidity_x[i]
+            .saturating_add(position.liquidity_y[i]);
+        if total_shares > 0 {
             let bin_id = pos_lower + i as i32;
             let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
             let fees_x = fee_math::compute_fees_owed(
                 bin_array.bins[inner_index].fee_growth_x,
                 position.fee_checkpoint_x[i],
-                position.liquidity_shares[i],
+                total_shares,
             );
             let fees_y = fee_math::compute_fees_owed(
                 bin_array.bins[inner_index].fee_growth_y,
                 position.fee_checkpoint_y[i],
-                position.liquidity_shares[i],
+                total_shares,
             );
 
             total_fees_x = total_fees_x.saturating_add(fees_x);

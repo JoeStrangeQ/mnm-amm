@@ -98,37 +98,40 @@ pub fn handler(
 
         let pos_index = (bin_id - position.lower_bin_id) as usize;
         require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
+        let pos_liq_x = position.liquidity_x[pos_index];
+        let pos_liq_y = position.liquidity_y[pos_index];
+        let total_shares = pos_liq_x.saturating_add(pos_liq_y);
         require!(
-            position.liquidity_shares[pos_index] >= share_amount,
+            total_shares >= share_amount,
             MnmError::InsufficientLiquidity
         );
 
-        // H-05: Settle pending per-bin fees before modifying shares
+        // H-05: Settle pending per-bin fees before modifying liquidity
         let fees_x = fee_math::compute_fees_owed(
             bin_array.bins[inner_index].fee_growth_x,
             position.fee_checkpoint_x[pos_index],
-            position.liquidity_shares[pos_index],
+            total_shares,
         );
         let fees_y = fee_math::compute_fees_owed(
             bin_array.bins[inner_index].fee_growth_y,
             position.fee_checkpoint_y[pos_index],
-            position.liquidity_shares[pos_index],
+            total_shares,
         );
         position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
         position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
 
         let bin = &mut bin_array.bins[inner_index];
 
-        let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
-        require!(total_bin_liquidity > 0, MnmError::InsufficientLiquidity);
-
-        let withdraw_x = if total_bin_liquidity > 0 {
-            ((bin.liquidity_x as u128 * share_amount as u128) / total_bin_liquidity as u128) as u64
+        // Withdraw proportionally: fraction = share_amount / total_shares
+        // withdraw_x = position.liquidity_x * fraction
+        // withdraw_y = position.liquidity_y * fraction
+        let withdraw_x = if total_shares > 0 {
+            ((pos_liq_x as u128 * share_amount as u128) / total_shares as u128) as u64
         } else {
             0
         };
-        let withdraw_y = if total_bin_liquidity > 0 {
-            ((bin.liquidity_y as u128 * share_amount as u128) / total_bin_liquidity as u128) as u64
+        let withdraw_y = if total_shares > 0 {
+            ((pos_liq_y as u128 * share_amount as u128) / total_shares as u128) as u64
         } else {
             0
         };
@@ -159,9 +162,10 @@ pub fn handler(
             bitmap::clear_bit_u64(&mut bin_array.active_bins, inner_index as u32);
         }
 
-        position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
-            .checked_sub(share_amount)
-            .ok_or(MnmError::MathOverflow)?;
+        position.liquidity_x[pos_index] = position.liquidity_x[pos_index]
+            .saturating_sub(withdraw_x);
+        position.liquidity_y[pos_index] = position.liquidity_y[pos_index]
+            .saturating_sub(withdraw_y);
 
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;

@@ -107,17 +107,19 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
         let pos_index = (param.bin_id - position.lower_bin_id) as usize;
         require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
 
-        // H-05: Settle pending per-bin fees before modifying shares
-        if position.liquidity_shares[pos_index] > 0 {
+        // H-05: Settle pending per-bin fees before modifying liquidity
+        let total_shares = position.liquidity_x[pos_index]
+            .saturating_add(position.liquidity_y[pos_index]);
+        if total_shares > 0 {
             let fees_x = fee_math::compute_fees_owed(
                 bin_array.bins[inner_index].fee_growth_x,
                 position.fee_checkpoint_x[pos_index],
-                position.liquidity_shares[pos_index],
+                total_shares,
             );
             let fees_y = fee_math::compute_fees_owed(
                 bin_array.bins[inner_index].fee_growth_y,
                 position.fee_checkpoint_y[pos_index],
-                position.liquidity_shares[pos_index],
+                total_shares,
             );
             position.fees_owed_x = position.fees_owed_x.saturating_add(fees_x);
             position.fees_owed_y = position.fees_owed_y.saturating_add(fees_y);
@@ -149,9 +151,11 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             position.upper_bin_id = param.bin_id;
         }
 
-        let shares = param.amount_x.saturating_add(param.amount_y);
-        position.liquidity_shares[pos_index] = position.liquidity_shares[pos_index]
-            .checked_add(shares)
+        position.liquidity_x[pos_index] = position.liquidity_x[pos_index]
+            .checked_add(param.amount_x)
+            .ok_or(MnmError::MathOverflow)?;
+        position.liquidity_y[pos_index] = position.liquidity_y[pos_index]
+            .checked_add(param.amount_y)
             .ok_or(MnmError::MathOverflow)?;
 
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;

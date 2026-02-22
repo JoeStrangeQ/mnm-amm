@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import BN from 'bn.js';
-import type { Position, PoolState, BinArray } from '@sdk/types';
+import type { Position, PoolState } from '@sdk/types';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { formatPriceNumber, getTokenSymbol } from '@/lib/format';
 import { KNOWN_DECIMALS } from '@/lib/constants';
@@ -10,7 +10,6 @@ import { KNOWN_DECIMALS } from '@/lib/constants';
 interface PositionBinChartProps {
   position: Position;
   pool: PoolState;
-  binArray?: BinArray | null;
 }
 
 interface BinData {
@@ -22,7 +21,7 @@ interface BinData {
   isActive: boolean;
 }
 
-export function PositionBinChart({ position, pool, binArray }: PositionBinChartProps) {
+export function PositionBinChart({ position, pool }: PositionBinChartProps) {
   const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
   const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
   const decimalMultiplier = Math.pow(10, decX - decY);
@@ -35,42 +34,13 @@ export function PositionBinChart({ position, pool, binArray }: PositionBinChartP
 
     for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
       const binId = position.lowerBinId + i;
-      const shares = position.liquidityShares[i] || new BN(0);
-      const rawShares = shares.isZero() ? 0 : Number(shares.toString());
+      const liqX = position.liquidityX[i] || new BN(0);
+      const liqY = position.liquidityY[i] || new BN(0);
       const price = priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier;
       const isActive = binId === pool.activeBinId;
 
-      let amountX = 0;
-      let amountY = 0;
-
-      if (rawShares > 0) {
-        if (binId > pool.activeBinId) {
-          // Above active: only X
-          amountX = rawShares / Math.pow(10, decX);
-        } else if (binId < pool.activeBinId) {
-          // Below active: only Y
-          amountY = rawShares / Math.pow(10, decY);
-        } else {
-          // Active bin: determine deposit direction from position's other bins
-          let xBins = 0, yBins = 0;
-          for (let j = 0; j <= position.upperBinId - position.lowerBinId; j++) {
-            const bId = position.lowerBinId + j;
-            const s = position.liquidityShares[j] || new BN(0);
-            if (s.isZero()) continue;
-            if (bId > pool.activeBinId) xBins++;
-            else if (bId < pool.activeBinId) yBins++;
-          }
-          if (xBins > 0 && yBins === 0) {
-            amountX = rawShares / Math.pow(10, decX);
-          } else if (yBins > 0 && xBins === 0) {
-            amountY = rawShares / Math.pow(10, decY);
-          } else if (xBins >= yBins) {
-            amountX = rawShares / Math.pow(10, decX);
-          } else {
-            amountY = rawShares / Math.pow(10, decY);
-          }
-        }
-      }
+      const amountX = liqX.isZero() ? 0 : Number(liqX.toString()) / Math.pow(10, decX);
+      const amountY = liqY.isZero() ? 0 : Number(liqY.toString()) / Math.pow(10, decY);
 
       const valueY = amountX * price + amountY;
       if (valueY > maxVal) maxVal = valueY;
