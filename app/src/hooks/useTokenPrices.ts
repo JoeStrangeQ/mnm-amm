@@ -40,9 +40,10 @@ export function useQuoteTokenUsdPrice(mintY: string): number | null {
       );
       if (resp.ok) {
         const data = await resp.json();
-        const key = mintY.toLowerCase();
-        if (data[key]?.usd) {
-          setPrice(data[key].usd);
+        // CoinGecko returns keys in original case for Solana addresses
+        const val = data[mintY]?.usd ?? data[mintY.toLowerCase()]?.usd;
+        if (val) {
+          setPrice(val);
           return;
         }
       }

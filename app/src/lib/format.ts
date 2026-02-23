@@ -36,6 +36,16 @@ export function formatPriceNumber(price: number): string {
   return '$' + price.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
+/** Format a number without currency prefix — for showing token amounts / values */
+export function formatValue(n: number): string {
+  if (n === 0) return '0';
+  if (n < 0.000001) return n.toExponential(3);
+  if (n < 0.001) return n.toFixed(6);
+  if (n < 1) return n.toFixed(4);
+  if (n < 1000) return n.toFixed(2);
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
 export function formatUsd(n: number): string {
   if (n === 0) return '$0.00';
   const abs = Math.abs(n);

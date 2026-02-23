@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
 import { PositionBinChart } from './PositionBinChart';
-import { formatAddress, formatBN, formatPriceNumber, getTokenSymbol } from '@/lib/format';
+import { formatAddress, formatBN, formatPriceNumber, formatValue, getTokenSymbol } from '@/lib/format';
 import { KNOWN_DECIMALS } from '@/lib/constants';
 import {
   shiftModeLabel,
@@ -145,7 +145,7 @@ export function PositionCard({
           <div>
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
             <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
-              {formatPriceNumber(valueInQuote)} {quoteSymbol}
+              {formatValue(valueInQuote)} {quoteSymbol}
             </div>
             {usdValue != null && (
               <div className="text-xs font-mono text-m-text-secondary mt-0.5">
