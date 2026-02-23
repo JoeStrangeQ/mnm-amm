@@ -201,6 +201,8 @@ pub fn handler(
     let mint_y = pool.token_mint_y;
     let pool_bin_step = pool.bin_step;
     let pool_bump = pool.bump;
+    let proto_fees_x = pool.protocol_fees_x;
+    let proto_fees_y = pool.protocol_fees_y;
     drop(pool);
     drop(tick_map);
     drop(bin_array);
@@ -217,13 +219,24 @@ pub fn handler(
     let decimals_x = ctx.accounts.token_mint_x.decimals;
     let decimals_y = ctx.accounts.token_mint_y.decimals;
 
+    // Safety cap: never withdraw more than the vault actually holds
+    // (minus protocol fees which are reserved for admin claim).
+    // This protects against accumulated rounding errors in fee math.
+    let vault_x_balance = ctx.accounts.token_vault_x.amount;
+    let vault_y_balance = ctx.accounts.token_vault_y.amount;
+    let available_x = vault_x_balance.saturating_sub(proto_fees_x);
+    let available_y = vault_y_balance.saturating_sub(proto_fees_y);
+
+    let capped_x = std::cmp::min(total_x, available_x);
+    let capped_y = std::cmp::min(total_y, available_y);
+
     token_utils::transfer_from_vault(
         &ctx.accounts.token_program_x.to_account_info(),
         &ctx.accounts.token_vault_x.to_account_info(),
         &ctx.accounts.user_token_x.to_account_info(),
         &ctx.accounts.token_mint_x.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        total_x, decimals_x, signer_seeds,
+        capped_x, decimals_x, signer_seeds,
     )?;
 
     token_utils::transfer_from_vault(
@@ -232,7 +245,7 @@ pub fn handler(
         &ctx.accounts.user_token_y.to_account_info(),
         &ctx.accounts.token_mint_y.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        total_y, decimals_y, signer_seeds,
+        capped_y, decimals_y, signer_seeds,
     )?;
 
     emit!(LiquidityRemoved {
