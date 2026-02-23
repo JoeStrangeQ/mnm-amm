@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-mnm_amm = "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo"
+mnm_amm = "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
 
 [programs.mainnet]
 mnm_amm = "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
