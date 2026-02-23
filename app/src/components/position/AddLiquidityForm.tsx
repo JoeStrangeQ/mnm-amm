@@ -30,7 +30,10 @@ import { shiftModeLabel, shiftModeDescription } from '@/lib/shift-mode';
  */
 function parseDecimalToBN(value: string, decimals: number): BN {
   if (!value || value === '.' || value === '') return new BN(0);
-  const parts = value.split('.');
+  // Strip commas, spaces, and other non-numeric chars (except . and -)
+  const cleaned = value.replace(/[^0-9.]/g, '');
+  if (!cleaned || cleaned === '.') return new BN(0);
+  const parts = cleaned.split('.');
   const whole = parts[0] || '0';
   let frac = parts[1] || '';
   // Truncate fractional part to max decimals
@@ -693,7 +696,7 @@ export function AddLiquidityForm({
                 </span>
                 <button
                   className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
-                  onClick={() => setAmountX(formatBN(balanceX, decimalsX))}
+                  onClick={() => setAmountX(formatBN(balanceX, decimalsX).replace(/,/g, ''))}
                 >
                   MAX
                 </button>
@@ -715,7 +718,7 @@ export function AddLiquidityForm({
                 </span>
                 <button
                   className="rounded-full px-3 py-0.5 bg-white/[0.04] hover:bg-m-accent/10 text-m-accent text-xs font-medium transition-all duration-snap"
-                  onClick={() => setAmountY(formatBN(balanceY, decimalsY))}
+                  onClick={() => setAmountY(formatBN(balanceY, decimalsY).replace(/,/g, ''))}
                 >
                   MAX
                 </button>
