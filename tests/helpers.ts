@@ -29,7 +29,7 @@ const ACCOUNT_SIZE = 165;
 // Anchor account sizes (with 8-byte discriminator)
 export const POOL_SIZE = 8 + 376; // 384
 export const TICK_MAP_SIZE = 8 + 216; // 224
-export const BIN_ARRAY_SIZE = 8 + 4200; // 4208
+export const BIN_ARRAY_SIZE = 8 + 5224; // 5232 (bins: 64 * 80 = 5120, + header/trailing)
 export const POSITION_SIZE = 8 + 2656; // 2664
 
 export const BINS_PER_ARRAY = 64;
@@ -886,6 +886,7 @@ export interface BinData {
   feeGrowthY: BN;
   shiftLiquidityX: BN;
   shiftLiquidityY: BN;
+  totalShares: BN;
 }
 
 export interface BinArrayState {
@@ -905,7 +906,7 @@ export function decodeBinArray(data: Buffer): BinArrayState {
   const bins: BinData[] = [];
   const binsOffset = 40; // after pool(32) + index(4) + bump(1) + padding(3)
   for (let i = 0; i < 64; i++) {
-    const off = binsOffset + i * 64; // Bin is now 64 bytes
+    const off = binsOffset + i * 80; // Bin is 80 bytes (64 + total_shares:8 + _bin_reserved:8)
     bins.push({
       liquidityX: new BN(d.subarray(off, off + 8), "le"),
       liquidityY: new BN(d.subarray(off + 8, off + 16), "le"),
@@ -913,11 +914,12 @@ export function decodeBinArray(data: Buffer): BinArrayState {
       feeGrowthY: new BN(d.subarray(off + 32, off + 48), "le"),
       shiftLiquidityX: new BN(d.subarray(off + 48, off + 56), "le"),
       shiftLiquidityY: new BN(d.subarray(off + 56, off + 64), "le"),
+      totalShares: new BN(d.subarray(off + 64, off + 72), "le"),
     });
   }
 
-  // active_bins u64 at offset 4136 (= 40 + 64*64)
-  const activeBins = new BN(d.subarray(4136, 4144), "le");
+  // active_bins u64 at offset 5160 (= 40 + 64*80)
+  const activeBins = new BN(d.subarray(5160, 5168), "le");
 
   return { pool, index, bump, bins, activeBins };
 }
