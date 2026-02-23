@@ -125,34 +125,54 @@ pub fn handler(
         if swap_x_to_y {
             // Maintain shift ratio on INPUT side: swap-deposited tokens inherit
             // the bin's shift participation ratio so they shift on future crossings.
+            // Use ratio BEFORE updating liquidity to avoid compounding.
             if bin.liquidity_x > 0 && bin.shift_liquidity_x > 0 {
+                // Ratio capped at 100% to prevent runaway growth
+                let ratio = std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x);
                 let shift_add = (amount_consumed as u128)
-                    .checked_mul(bin.shift_liquidity_x as u128)
+                    .checked_mul(ratio as u128)
                     .and_then(|v| v.checked_div(bin.liquidity_x as u128))
                     .unwrap_or(0) as u64;
                 bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_add(shift_add);
-            } else if bin.liquidity_x == 0 && bin.shift_liquidity_x > 0 {
-                bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_add(amount_consumed);
             }
             bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
-            // Output side: DON'T reduce shift tracking. The LP's shifting intent
-            // persists regardless of swap-driven composition changes. shift_liquidity
-            // may temporarily exceed liquidity after output drain — this is fine
-            // because the crossing logic moves the full shift amount.
             bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
+            // Reduce shift on output side proportionally
+            if bin.shift_liquidity_y > 0 && amount_out > 0 {
+                let old_liq_y = bin.liquidity_y.saturating_add(amount_out); // pre-sub value
+                if old_liq_y > 0 {
+                    let shift_sub = (amount_out as u128)
+                        .checked_mul(std::cmp::min(bin.shift_liquidity_y, old_liq_y) as u128)
+                        .and_then(|v| v.checked_div(old_liq_y as u128))
+                        .unwrap_or(0) as u64;
+                    bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_sub(shift_sub);
+                }
+            }
         } else {
             if bin.liquidity_y > 0 && bin.shift_liquidity_y > 0 {
+                let ratio = std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y);
                 let shift_add = (amount_consumed as u128)
-                    .checked_mul(bin.shift_liquidity_y as u128)
+                    .checked_mul(ratio as u128)
                     .and_then(|v| v.checked_div(bin.liquidity_y as u128))
                     .unwrap_or(0) as u64;
                 bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_add(shift_add);
-            } else if bin.liquidity_y == 0 && bin.shift_liquidity_y > 0 {
-                bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_add(amount_consumed);
             }
             bin.liquidity_y = bin.liquidity_y.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
+            if bin.shift_liquidity_x > 0 && amount_out > 0 {
+                let old_liq_x = bin.liquidity_x.saturating_add(amount_out);
+                if old_liq_x > 0 {
+                    let shift_sub = (amount_out as u128)
+                        .checked_mul(std::cmp::min(bin.shift_liquidity_x, old_liq_x) as u128)
+                        .and_then(|v| v.checked_div(old_liq_x as u128))
+                        .unwrap_or(0) as u64;
+                    bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_sub(shift_sub);
+                }
+            }
         }
+        // Invariant: shift_liquidity <= liquidity (safety cap)
+        bin.shift_liquidity_x = std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x);
+        bin.shift_liquidity_y = std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y);
 
         let (fee_for_consumed, consumed_with_fee) = if amount_consumed >= amount_after_fee {
             (fee, remaining_in)
