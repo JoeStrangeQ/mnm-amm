@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use anchor_lang::solana_program;
 use anchor_spl::token_interface::{self, CloseAccount, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
@@ -7,8 +6,8 @@ use crate::state::PoolState;
 
 #[derive(Accounts)]
 pub struct CloseVaults<'info> {
-    /// The pool whose vaults are being closed (may already be closed/zeroed).
-    /// CHECK: We derive vault PDAs from this key and verify authority.
+    /// The pool whose vaults are being closed — must still exist for PDA signing.
+    /// CHECK: Manually validated below for authority + seed extraction.
     pub pool: UncheckedAccount<'info>,
 
     /// Token X vault PDA.
@@ -39,64 +38,37 @@ pub struct CloseVaults<'info> {
 
 pub fn handler(ctx: Context<CloseVaults>) -> Result<()> {
     let authority_key = ctx.accounts.authority.key();
-    let pool_key = ctx.accounts.pool.key();
 
-    // Authorization: try loading pool for authority check, or require deploy authority
-    let pool_info = ctx.accounts.pool.to_account_info();
-    if pool_info.lamports() > 0 && pool_info.data_len() > 0 {
-        let pool_loader: AccountLoader<PoolState> =
-            AccountLoader::try_from(&pool_info).map_err(|_| MnmError::Unauthorized)?;
-        let pool = pool_loader.load().map_err(|_| MnmError::Unauthorized)?;
-        require!(authority_key == pool.authority, MnmError::Unauthorized);
-    } else {
-        // Pool already closed — only deploy authority can clean up
-        require!(
-            authority_key == crate::DEPLOY_AUTHORITY,
-            MnmError::Unauthorized
-        );
-    }
+    // Pool must still exist for PDA signing on vault close CPI
+    let pool_data = ctx.accounts.pool.try_borrow_data()?;
+    require!(pool_data.len() >= 8 + std::mem::size_of::<PoolState>(), MnmError::PoolAlreadyClosed);
 
-    // Both vaults must have 0 balance
-    require!(
-        ctx.accounts.token_vault_x.amount == 0,
-        MnmError::VaultNotEmpty
-    );
-    require!(
-        ctx.accounts.token_vault_y.amount == 0,
-        MnmError::VaultNotEmpty
-    );
-
-    // Find pool PDA bump for signing
-    // Pool PDA seeds: [b"pool", token_mint_x, token_mint_y, &bin_step.to_le_bytes()]
-    // We can't reconstruct these without the mints/bin_step, so we use a different approach:
-    // The vault authority is the pool PDA itself. We need the pool to sign the close_account CPI.
-    // Since the pool may be closed, we need its bump. We'll derive it.
-    //
-    // Actually, vault authority = pool key. If pool is closed (0 lamports, system-owned),
-    // it can't sign CPIs. We need the pool PDA to still be usable as a signer.
-    // For PDA signing we just need the seeds + bump, the account doesn't need to exist.
-    // But we need to know the pool seeds... which requires mint_x, mint_y, bin_step.
-    //
-    // Simpler: require pool to still exist (close vaults BEFORE closing pool).
-    // Or pass mints and bin_step as args.
-
-    // For now: require the pool account to still have the PDA data so we can derive signer seeds.
-    // If pool is already closed, vaults can't be closed via CPI (no PDA signer).
-    // So pool MUST still exist for vault closing.
-    require!(
-        pool_info.lamports() > 0 && pool_info.data_len() > 0,
-        MnmError::PoolAlreadyClosed
-    );
-
-    let pool_loader: AccountLoader<PoolState> = AccountLoader::try_from(&pool_info)?;
-    let pool = pool_loader.load()?;
-    let mint_x = pool.token_mint_x;
-    let mint_y = pool.token_mint_y;
-    let bin_step = pool.bin_step;
-    let pool_bump = pool.bump;
-    drop(pool);
+    // Read fields from pool data (Anchor discriminator = 8 bytes, then PoolState)
+    // PoolState layout: authority(32) + mint_x(32) + mint_y(32) + vault_x(32) + vault_y(32) + active_bin_id(4) + bin_step(2) + ...
+    let disc = 8usize;
+    // authority at disc+0
+    let pool_authority = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc..disc+32]).unwrap());
+    require!(authority_key == pool_authority, MnmError::Unauthorized);
+    // token_mint_x at disc+32
+    let mint_x = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc+32..disc+64]).unwrap());
+    // token_mint_y at disc+64
+    let mint_y = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc+64..disc+96]).unwrap());
+    // active_bin_id(i32) at disc+160, bin_step(u16) at disc+164
+    let bin_step = u16::from_le_bytes(pool_data[disc+164..disc+166].try_into().unwrap());
+    // bump: find offset — after _padding1, we have various u64/u128 fields... need exact offset
+    // For now, derive bump from PDA instead
+    drop(pool_data);
 
     let bin_step_bytes = bin_step.to_le_bytes();
+    let (_, pool_bump) = Pubkey::find_program_address(
+        &[b"pool", mint_x.as_ref(), mint_y.as_ref(), &bin_step_bytes],
+        ctx.program_id,
+    );
+
+    // Both vaults must have 0 balance
+    require!(ctx.accounts.token_vault_x.amount == 0, MnmError::VaultNotEmpty);
+    require!(ctx.accounts.token_vault_y.amount == 0, MnmError::VaultNotEmpty);
+
     let pool_seeds: &[&[u8]] = &[
         b"pool",
         mint_x.as_ref(),

@@ -11,8 +11,8 @@ pub struct CloseBinArray<'info> {
     #[account(mut)]
     pub bin_array: AccountLoader<'info, BinArray>,
 
-    /// The pool this bin array belongs to (may already be closed/zeroed).
-    /// CHECK: We only read authority from it if it has data; validated via bin_array.pool.
+    /// The pool this bin array belongs to.
+    /// CHECK: Validated via bin_array.pool field + manual authority check.
     pub pool: UncheckedAccount<'info>,
 
     /// Authority receiving rent — must be pool authority or deploy authority.
@@ -30,14 +30,13 @@ pub fn handler(ctx: Context<CloseBinArray>) -> Result<()> {
         MnmError::InvalidBinArray
     );
 
-    // Authorization: deploy authority always allowed; otherwise check pool authority
+    // Authorization: deploy authority always allowed; otherwise read authority from pool data
     if authority_key != DEPLOY_AUTHORITY {
-        // Try to load pool to check authority
-        let pool_info = ctx.accounts.pool.to_account_info();
-        let pool_loader: AccountLoader<PoolState> =
-            AccountLoader::try_from(&pool_info).map_err(|_| MnmError::Unauthorized)?;
-        let pool = pool_loader.load().map_err(|_| MnmError::Unauthorized)?;
-        require!(authority_key == pool.authority, MnmError::Unauthorized);
+        let pool_data = ctx.accounts.pool.try_borrow_data()?;
+        // PoolState: 8-byte discriminator, then authority (Pubkey, 32 bytes) as first field
+        require!(pool_data.len() >= 40, MnmError::Unauthorized);
+        let pool_authority = Pubkey::from(<[u8; 32]>::try_from(&pool_data[8..40]).unwrap());
+        require!(authority_key == pool_authority, MnmError::Unauthorized);
     }
 
     // All bins must be empty
