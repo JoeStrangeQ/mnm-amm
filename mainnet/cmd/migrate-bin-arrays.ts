@@ -20,9 +20,9 @@ const POOLS = [
 ];
 
 const POOL_BIN_ARRAY_INDICES: Record<string, number[]> = {
-  "6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk": [-16],
-  "J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br": [13],
-  "EdiJFxT28xQNckBbGot1apaYJmsskvPQQHVv3T4aQTjs": [-83],
+  "6RpxdmSgw3Shm8hsRfvZXQNBhTiyJ6YKssN36A5w4xdk": [-16, 0],
+  "J7bVBsCeBJmF4p7BQBqMNr6jU5RVNXPTdRyNtnD7h3Br": [0, 13, 14],
+  "EdiJFxT28xQNckBbGot1apaYJmsskvPQQHVv3T4aQTjs": [-83, -82, -72, 0],
 };
 
 async function main() {
