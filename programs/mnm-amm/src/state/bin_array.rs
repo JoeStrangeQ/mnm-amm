@@ -18,10 +18,12 @@ pub struct Bin {
     pub shift_liquidity_x: u64,
     /// Token Y liquidity that shifts with price (subset of liquidity_y)
     pub shift_liquidity_y: u64,
+    /// Total LP shares outstanding in this bin (for multi-LP support)
+    pub total_shares: u64,
 }
-// Bin size: 8 + 8 + 16 + 16 + 8 + 8 = 64 bytes
+// Bin size: 8 + 8 + 16 + 16 + 8 + 8 + 8 = 72 bytes
 // Alignment: u64 at 0, u64 at 8, u128 at 16 (16-aligned), u128 at 32 (16-aligned),
-//            u64 at 48, u64 at 56 -- correct
+//            u64 at 48, u64 at 56, u64 at 64 -- correct
 
 /// Number of bins stored in each BinArray account.
 /// Must be ≤ 64 for bytemuck Pod/Zeroable compatibility on [Bin; N].
@@ -45,7 +47,7 @@ pub struct BinArray {
     pub bump: u8,
     /// Alignment padding to 8-byte boundary
     pub _padding: [u8; 3],
-    /// The 64 bins in this array (4096 bytes)
+    /// The 64 bins in this array (4608 bytes)
     pub bins: [Bin; BINS_PER_ARRAY],
     /// Bitmap of active bins in this array (1 bit per bin, bit i = bins[i]).
     /// Fixes H-03: replaces TickMap's aliased rem_euclid(896) with 1:1 mapping.
@@ -58,7 +60,7 @@ pub struct BinArray {
 //   Offset   32: index       (4 bytes)  i32
 //   Offset   36: bump        (1 byte)   u8
 //   Offset   37: _padding    (3 bytes)  -> brings to 40 (8-aligned)
-//   Offset   40: bins        (64 * 64 = 4096 bytes)
-//   Offset 4136: active_bins (8 bytes)  u64
-//   Offset 4144: _reserved   (56 bytes)
-//   Total: 4200 bytes (was 3176, +1024 for shift_liquidity fields)
+//   Offset   40: bins        (64 * 72 = 4608 bytes)
+//   Offset 4648: active_bins (8 bytes)  u64
+//   Offset 4656: _reserved   (56 bytes)
+//   Total: 4712 bytes

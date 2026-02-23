@@ -48,4 +48,6 @@ pub enum MnmError {
     ShiftCooldownActive,
     #[msg("Invalid account size")]
     InvalidAccountSize,
+    #[msg("Account already migrated")]
+    AlreadyInitialized,
 }

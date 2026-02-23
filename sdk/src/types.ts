@@ -89,10 +89,12 @@ export interface Bin {
   shiftLiquidityX: BN;
   /** Token Y liquidity that shifts with price (subset of liquidityY). */
   shiftLiquidityY: BN;
+  /** Total LP shares outstanding in this bin (for multi-LP support). */
+  totalShares: BN;
 }
 
 /**
- * On-chain BinArray account data (4200 bytes, zero-copy repr(C)).
+ * On-chain BinArray account data (4712 bytes, zero-copy repr(C)).
  *
  * Stores a contiguous range of 64 bins. A bin at global bin_id maps to:
  *   arrayIndex = Math.floor(bin_id / 64)  (using Euclidean division for negatives)

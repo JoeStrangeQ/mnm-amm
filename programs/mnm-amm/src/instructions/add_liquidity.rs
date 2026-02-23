@@ -134,6 +134,11 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .checked_add(param.amount_y)
             .ok_or(MnmError::MathOverflow)?;
 
+        bin_array.bins[inner_index].total_shares = bin_array.bins[inner_index]
+            .total_shares
+            .checked_add(param.amount_x.saturating_add(param.amount_y))
+            .ok_or(MnmError::MathOverflow)?;
+
         if position.shift_mode != 0 {
             bin_array.bins[inner_index].shift_liquidity_x = bin_array.bins[inner_index]
                 .shift_liquidity_x

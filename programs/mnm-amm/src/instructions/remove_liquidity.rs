@@ -123,17 +123,10 @@ pub fn handler(
         let bin = &mut bin_array.bins[inner_index];
 
         // Withdraw proportionally based on the BIN's current token composition,
-        // not the position's original deposit. Swaps change the bin's X/Y ratio,
-        // so the position's recorded liquidity_x/y no longer reflects what's
-        // actually in the vault.
-        //
-        // The fraction of the position being removed = share_amount / total_shares.
-        // Apply this fraction to the bin's current reserves to get actual withdrawal.
-        //
-        // NOTE: This assumes position is the sole LP in the bin (or we need per-bin
-        // total_shares tracking for multi-LP support — TODO).
+        // using the bin's total_shares as the denominator for multi-LP support.
+        // The fraction of the bin being removed = share_amount / bin.total_shares.
         let fraction_num = share_amount as u128;
-        let fraction_den = total_shares as u128;
+        let fraction_den = bin.total_shares as u128;
         let withdraw_x = if fraction_den > 0 {
             ((bin.liquidity_x as u128 * fraction_num) / fraction_den) as u64
         } else {
@@ -164,6 +157,7 @@ pub fn handler(
 
         bin.liquidity_x = bin.liquidity_x.saturating_sub(withdraw_x);
         bin.liquidity_y = bin.liquidity_y.saturating_sub(withdraw_y);
+        bin.total_shares = bin.total_shares.saturating_sub(share_amount);
 
         if bin.liquidity_x == 0 && bin.liquidity_y == 0 {
             let bit_index = bin_id.rem_euclid(896) as u32;

@@ -169,6 +169,7 @@ pub fn handler(
         // Remove from source bin
         bin_array.bins[src_inner].liquidity_x = bin_array.bins[src_inner].liquidity_x.saturating_sub(move_x);
         bin_array.bins[src_inner].liquidity_y = bin_array.bins[src_inner].liquidity_y.saturating_sub(move_y);
+        bin_array.bins[src_inner].total_shares = bin_array.bins[src_inner].total_shares.saturating_sub(amount);
 
         // Clear source bits if empty
         if bin_array.bins[src_inner].liquidity_x == 0 && bin_array.bins[src_inner].liquidity_y == 0 {
@@ -186,6 +187,10 @@ pub fn handler(
         bin_array.bins[dst_inner].liquidity_y = bin_array.bins[dst_inner]
             .liquidity_y
             .checked_add(move_y)
+            .ok_or(MnmError::MathOverflow)?;
+        bin_array.bins[dst_inner].total_shares = bin_array.bins[dst_inner]
+            .total_shares
+            .checked_add(amount)
             .ok_or(MnmError::MathOverflow)?;
 
         // Add shift liquidity to destination bin

@@ -118,6 +118,11 @@ pub mod mnm_amm {
         instructions::set_shift_mode::handler(ctx, mode)
     }
 
+    /// Migrate a BinArray to the new layout with per-bin total_shares (authority only).
+    pub fn migrate_bin_array(ctx: Context<MigrateBinArray>) -> Result<()> {
+        instructions::migrate_bin_array::handler(ctx)
+    }
+
     /// Configure bin shifting parameters for a pool (authority only).
     pub fn configure_shift(
         ctx: Context<ConfigureShift>,

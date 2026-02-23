@@ -11,6 +11,7 @@ pub mod move_liquidity;
 pub mod admin;
 pub mod close_position;
 pub mod set_shift_mode;
+pub mod migrate_bin_array;
 
 pub use initialize_pool::*;
 pub use initialize_tick_map::*;
@@ -25,3 +26,4 @@ pub use move_liquidity::*;
 pub use admin::*;
 pub use close_position::*;
 pub use set_shift_mode::*;
+pub use migrate_bin_array::*;
