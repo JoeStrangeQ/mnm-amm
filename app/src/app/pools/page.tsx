@@ -68,11 +68,12 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
   const [cX1] = TOKEN_COLORS[upperX] || DEFAULT_GRADIENT;
   const [cY1] = TOKEN_COLORS[upperY] || DEFAULT_GRADIENT;
 
-  // Liquidity depth ratio (X vs Y)
-  const liqX = pool.totalLiquidityX.toNumber();
-  const liqY = pool.totalLiquidityY.toNumber();
-  const total = liqX + liqY;
-  const ratioX = total > 0 ? (liqX / total) * 100 : 50;
+  // Liquidity amounts (human-readable)
+  const dX = pool.tokenMintX.toBase58() === 'So11111111111111111111111111111111' ? 9 : 6;
+  const dY = pool.tokenMintY.toBase58() === 'So11111111111111111111111111111111' ? 9 : 6;
+  const amtX = pool.totalLiquidityX.toNumber() / Math.pow(10, dX);
+  const amtY = pool.totalLiquidityY.toNumber() / Math.pow(10, dY);
+  const total = amtX + amtY;
 
   return (
     <Link href={`/pool/${address}`}>
@@ -134,20 +135,16 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
                 <span className="text-xs font-mono text-m-text-tertiary">
                   {formatAddress(address)}
                 </span>
-                {/* Mini liquidity depth bar */}
+                {/* TVL amounts */}
                 {total > 0 && (
-                  <div className="hidden sm:flex items-center gap-1.5">
-                    <span className="text-[10px] text-m-text-tertiary">{symbolX}</span>
-                    <div className="w-20 h-1 rounded-full overflow-hidden bg-white/[0.04]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${ratioX}%`,
-                          background: `linear-gradient(90deg, ${cX1}, ${cY1})`,
-                        }}
-                      />
-                    </div>
-                    <span className="text-[10px] text-m-text-tertiary">{symbolY}</span>
+                  <div className="hidden sm:flex items-center gap-2">
+                    <span className="text-[10px] font-mono text-m-text-tertiary">
+                      {amtX < 0.01 ? '<0.01' : amtX < 1000 ? amtX.toFixed(2) : `${(amtX/1000).toFixed(1)}k`} {symbolX}
+                    </span>
+                    <span className="text-[10px] text-white/20">·</span>
+                    <span className="text-[10px] font-mono text-m-text-tertiary">
+                      {amtY < 0.01 ? '<0.01' : amtY < 1000 ? amtY.toFixed(2) : `${(amtY/1000).toFixed(1)}k`} {symbolY}
+                    </span>
                   </div>
                 )}
               </div>
