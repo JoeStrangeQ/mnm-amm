@@ -122,16 +122,25 @@ pub fn handler(
 
         let bin = &mut bin_array.bins[inner_index];
 
-        // Withdraw proportionally: fraction = share_amount / total_shares
-        // withdraw_x = position.liquidity_x * fraction
-        // withdraw_y = position.liquidity_y * fraction
-        let withdraw_x = if total_shares > 0 {
-            ((pos_liq_x as u128 * share_amount as u128) / total_shares as u128) as u64
+        // Withdraw proportionally based on the BIN's current token composition,
+        // not the position's original deposit. Swaps change the bin's X/Y ratio,
+        // so the position's recorded liquidity_x/y no longer reflects what's
+        // actually in the vault.
+        //
+        // The fraction of the position being removed = share_amount / total_shares.
+        // Apply this fraction to the bin's current reserves to get actual withdrawal.
+        //
+        // NOTE: This assumes position is the sole LP in the bin (or we need per-bin
+        // total_shares tracking for multi-LP support — TODO).
+        let fraction_num = share_amount as u128;
+        let fraction_den = total_shares as u128;
+        let withdraw_x = if fraction_den > 0 {
+            ((bin.liquidity_x as u128 * fraction_num) / fraction_den) as u64
         } else {
             0
         };
-        let withdraw_y = if total_shares > 0 {
-            ((pos_liq_y as u128 * share_amount as u128) / total_shares as u128) as u64
+        let withdraw_y = if fraction_den > 0 {
+            ((bin.liquidity_y as u128 * fraction_num) / fraction_den) as u64
         } else {
             0
         };
@@ -162,10 +171,19 @@ pub fn handler(
             bitmap::clear_bit_u64(&mut bin_array.active_bins, inner_index as u32);
         }
 
+        // Update position shares proportionally to fraction removed.
+        // Use position's own shares (not bin-derived withdrawal amounts) to
+        // ensure clean zeroing on full withdrawal.
+        let pos_remove_x = if fraction_den > 0 {
+            ((pos_liq_x as u128 * fraction_num) / fraction_den) as u64
+        } else { 0 };
+        let pos_remove_y = if fraction_den > 0 {
+            ((pos_liq_y as u128 * fraction_num) / fraction_den) as u64
+        } else { 0 };
         position.liquidity_x[pos_index] = position.liquidity_x[pos_index]
-            .saturating_sub(withdraw_x);
+            .saturating_sub(pos_remove_x);
         position.liquidity_y[pos_index] = position.liquidity_y[pos_index]
-            .saturating_sub(withdraw_y);
+            .saturating_sub(pos_remove_y);
 
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
