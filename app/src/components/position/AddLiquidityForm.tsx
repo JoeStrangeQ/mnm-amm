@@ -225,6 +225,11 @@ export function AddLiquidityForm({
     const totalX = amountX ? parseDecimalToBN(amountX, decimalsX) : new BN(0);
     const totalY = amountY ? parseDecimalToBN(amountY, decimalsY) : new BN(0);
 
+    console.log('[AddLiq] decimalsX:', decimalsX, 'decimalsY:', decimalsY);
+    console.log('[AddLiq] totalX:', totalX.toString(), 'totalY:', totalY.toString());
+    console.log('[AddLiq] bins:', lower, '→', upper, '(', upper - lower + 1, 'bins)');
+    console.log('[AddLiq] tokenProgramX:', pool.tokenProgramX?.toBase58(), 'tokenProgramY:', pool.tokenProgramY?.toBase58());
+
     if (totalX.isZero() && totalY.isZero()) {
       setError('Enter at least one amount');
       return;
@@ -266,6 +271,10 @@ export function AddLiquidityForm({
           amountY: totalY.mul(new BN(wyScaled)).div(new BN(1_000_000)),
         });
       }
+
+      console.log('[AddLiq] liquidityParams:', liquidityParams.map(p => ({
+        binId: p.binId, x: p.amountX.toString(), y: p.amountY.toString()
+      })));
 
       const owner = client.provider.wallet.publicKey;
       const programId = client.programId;
@@ -450,7 +459,9 @@ export function AddLiquidityForm({
       // Second refresh after a longer delay to catch slow indexing
       setTimeout(() => onSuccess(), 5000);
     } catch (err: any) {
-      setError(err.message || 'Failed to add liquidity');
+      const msg = err.message || 'Failed to add liquidity';
+      const stack = err.stack?.split('\n').slice(0, 5).join('\n') || '';
+      setError(`${msg}\n${stack}`);
     } finally {
       setLoading(false);
     }

@@ -22,7 +22,7 @@ function ErrorToast({ errors, onDismiss }: { errors: string[]; onDismiss: () => 
       {errors.slice(-3).map((err, i) => (
         <div key={i} style={{
           padding: '4px 0', borderTop: i > 0 ? '1px solid #333' : 'none',
-          color: '#ccc', fontSize: 12, wordBreak: 'break-word', maxHeight: 80, overflow: 'hidden',
+          color: '#ccc', fontSize: 11, wordBreak: 'break-word', maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap',
         }}>
           {err}
         </div>
@@ -72,20 +72,21 @@ function useGlobalErrorHandlers(onError: (msg: string) => void) {
         url: window.location.href,
         timestamp: new Date().toISOString(),
       });
-      onError(event.message);
+      onError(event.message + (event.error?.stack ? '\n' + event.error.stack.slice(0, 1000) : ''));
     };
 
     const handleRejection = (event: PromiseRejectionEvent) => {
       const msg = event.reason?.message || String(event.reason);
+      const stack = event.reason?.stack || '';
       const key = `rejection:${msg}`;
       if (!shouldReport(key)) return;
       sendReport({
         message: `Unhandled Promise Rejection: ${msg}`,
-        stack: event.reason?.stack?.slice(0, 500),
+        stack: stack.slice(0, 500),
         url: window.location.href,
         timestamp: new Date().toISOString(),
       });
-      onError(msg);
+      onError(msg + (stack ? '\n' + stack.slice(0, 1000) : ''));
     };
 
     window.addEventListener('error', handleError);
