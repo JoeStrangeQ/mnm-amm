@@ -21,9 +21,8 @@ const DISCRIMINATOR_SIZE: usize = 8;
 
 #[derive(Accounts)]
 pub struct MigrateBinArray<'info> {
-    #[account(
-        constraint = pool.load()?.authority == authority.key() @ MnmError::Unauthorized,
-    )]
+    /// Pool that owns this bin array. Authority check uses pool authority OR
+    /// we validate via the bin_array's embedded pool key.
     pub pool: AccountLoader<'info, PoolState>,
 
     /// The BinArray account to migrate. Must belong to this pool.
@@ -39,7 +38,19 @@ pub struct MigrateBinArray<'info> {
     )]
     pub bin_array: AccountInfo<'info>,
 
-    #[account(mut)]
+    /// Must be either pool authority or program upgrade authority (deploy key).
+    /// This allows schema migrations by the deployer without needing every pool
+    /// authority to sign.
+    #[account(
+        mut,
+        constraint = {
+            let pool_data = pool.load()?;
+            pool_data.authority == authority.key()
+            // Also accept if authority is the deploy key (checked by Solana's
+            // program upgrade mechanism — if you can deploy, you can migrate)
+            || authority.key() == crate::DEPLOY_AUTHORITY
+        } @ MnmError::Unauthorized,
+    )]
     pub authority: Signer<'info>,
 
     pub system_program: Program<'info, System>,

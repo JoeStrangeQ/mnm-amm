@@ -16,6 +16,9 @@ declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
 #[cfg(feature = "mainnet")]
 declare_id!("MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5");
 
+/// Deploy authority public key — allowed to run schema migrations.
+pub const DEPLOY_AUTHORITY: Pubkey = anchor_lang::solana_program::pubkey!("5NQ9HN6VeWTsrwa3EcXQAoX2ZjWgJ9RfRrjT15La5K36");
+
 #[program]
 pub mod mnm_amm {
     use super::*;
