@@ -301,56 +301,6 @@ export default function PoolPage() {
         </div>
       )}
 
-      {/* Liquidity Distribution Chart — full width */}
-      <div
-        className="animate-slide-up"
-        style={{ animationDelay: '250ms', animationFillMode: 'both' }}
-      >
-        <Card className="min-h-0">
-          <h2 className="text-base font-heading font-semibold text-m-text-primary mb-3">
-            Pool Liquidity
-            <span className="text-[10px] text-m-text-tertiary font-normal ml-2">Total Liquidity</span>
-          </h2>
-          {binLoading && !binArray ? (
-            <div className="h-64 animate-shimmer rounded-lg" />
-          ) : chartData ? (
-            <BinChart
-              bins={chartData.bins}
-              maxLiquidity={chartData.maxLiquidity}
-              activeBinId={pool.activeBinId}
-              liveActiveBinId={liveActiveBinId}
-              isLive={isLive}
-              tokenXSymbol={tokenMetaX.symbol}
-              tokenYSymbol={tokenMetaY.symbol}
-            />
-          ) : (
-            <div className="flex items-center justify-center h-64 text-m-text-tertiary">
-              No bin data available
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Swap + Stats — symmetric 2-column grid */}
-      <div
-        className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-slide-up"
-        style={{ animationDelay: '300ms', animationFillMode: 'both' }}
-      >
-        <div>
-          {poolKey && (
-            <SwapPanel
-              pool={pool}
-              poolAddress={poolKey}
-              binArray={binArray}
-              onSwapComplete={handleSwapComplete}
-            />
-          )}
-        </div>
-        <div>
-          <StatsCards pool={pool} poolAddress={poolKey!} activeBinPrice={activeBinPrice} onRefresh={refreshPool} />
-        </div>
-      </div>
-
       {/* Remove Liquidity Modal — rendered as portal-style overlay */}
       {removingPosition && poolKey && (
         <RemoveLiquidityForm

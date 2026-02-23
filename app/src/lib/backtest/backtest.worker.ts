@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Web Worker — Backtest Pipeline
-// Handles: fetch candles → simulate → sensitivity → post results
+// Fetch candles → simulate → summarize → done
 // ---------------------------------------------------------------------------
 
 import { fetchAllCandles } from './candles';
@@ -8,8 +8,6 @@ import {
   createBinWeights,
   runRollingWindows,
   summarizeHorizon,
-  runSensitivityAnalysis,
-  getLatestWindows,
   HORIZONS,
 } from './engine';
 import type { BacktestConfig, WorkerMessage, WorkerProgress, BacktestResults } from './types';
@@ -39,41 +37,31 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       config.symbol,
       config.fetchDays,
       (fetched, total) => {
-        const pct = Math.min(30, Math.round((fetched / total) * 30));
+        const pct = Math.min(40, Math.round((fetched / total) * 40));
         post({ type: 'progress', stage: `Fetching candles... ${fetched}/${total}`, percent: pct });
       },
       abortController.signal,
       config.quoteCurrency || 'usd',
     );
 
-    if (candles.length < 7 * 24) {
-      post({ type: 'error', message: `Not enough data: got ${candles.length} candles (need at least 168 for 1 week). Check that "${config.symbol}" is a valid CoinGecko coin ID.` });
+    if (candles.length < 30 * 24) {
+      post({ type: 'error', message: `Not enough data: got ${candles.length} candles (need at least 720 for 1 month). Check that "${config.symbol}" is a valid CoinGecko coin ID.` });
       return;
     }
 
-    // Stage 2: Run baseline simulation
-    post({ type: 'progress', stage: 'Running rolling window simulations...', percent: 35 });
+    // Stage 2: Run simulation
+    post({ type: 'progress', stage: 'Running rolling window simulations...', percent: 45 });
     const binWeights = createBinWeights(config);
     const results = runRollingWindows(candles, config, binWeights, undefined, (label, done, total) => {
       const horizonIdx = HORIZONS.findIndex((h) => h.label === label);
       const horizonPct = horizonIdx >= 0 ? horizonIdx / HORIZONS.length : 0;
-      const pct = 35 + Math.round((horizonPct + (done / total) / HORIZONS.length) * 30);
-      post({ type: 'progress', stage: `Simulating ${label}... (${done}/${total})`, percent: Math.min(65, pct) });
+      const pct = 45 + Math.round((horizonPct + (done / total) / HORIZONS.length) * 45);
+      post({ type: 'progress', stage: `Simulating ${label}... (${done}/${total})`, percent: Math.min(90, pct) });
     });
 
     // Stage 3: Summarize
-    post({ type: 'progress', stage: 'Computing summaries...', percent: 68 });
+    post({ type: 'progress', stage: 'Computing summaries...', percent: 92 });
     const summaries = HORIZONS.map((h) => summarizeHorizon(results, h.label));
-
-    // Stage 4: Sensitivity analysis
-    post({ type: 'progress', stage: 'Running sensitivity analysis...', percent: 70 });
-    const sensitivity = runSensitivityAnalysis(candles, config, binWeights, (scenario, idx, total) => {
-      const pct = 70 + Math.round((idx / total) * 28);
-      post({ type: 'progress', stage: `Sensitivity: ${scenario}...`, percent: Math.min(98, pct) });
-    });
-
-    // Stage 5: Collect latest windows
-    const latestWindows = getLatestWindows(results);
 
     post({ type: 'progress', stage: 'Complete!', percent: 100 });
 
@@ -81,8 +69,6 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       config,
       summaries,
       results,
-      sensitivity,
-      latestWindows,
       candleCount: candles.length,
     };
 

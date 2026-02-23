@@ -18,6 +18,8 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
   const [compound, setCompound] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  const DEPOSIT_PRESETS = [1_000, 10_000, 50_000, 100_000, 500_000];
+
   // Advanced params
   const [poolShare, setPoolShare] = useState(0.001);
   const [sigma, setSigma] = useState(12);
@@ -105,6 +107,22 @@ export function BacktestConfigPanel({ onRun, onCancel, running }: BacktestConfig
         <label className="text-xs text-m-text-tertiary uppercase tracking-wider mb-2 block">
           Deposit Amount (USD)
         </label>
+        <div className="flex flex-wrap gap-2 mb-2">
+          {DEPOSIT_PRESETS.map((amt) => (
+            <button
+              key={amt}
+              onClick={() => setDeposit(amt)}
+              disabled={running}
+              className={`px-3 py-1.5 text-sm rounded-full transition-all duration-200 font-mono ${
+                deposit === amt
+                  ? 'text-m-text-primary bg-white/[0.06] border border-white/[0.1]'
+                  : 'text-m-text-secondary hover:text-m-text-primary hover:bg-white/[0.04] border border-transparent'
+              } disabled:opacity-50`}
+            >
+              ${amt >= 1000 ? `${amt / 1000}K` : amt}
+            </button>
+          ))}
+        </div>
         <input
           type="number"
           value={deposit}

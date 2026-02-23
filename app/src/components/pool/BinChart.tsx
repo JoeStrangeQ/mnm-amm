@@ -147,40 +147,6 @@ export function BinChart({
             />
           )}
 
-          {/* Smooth envelope curve connecting bar tops */}
-          {(() => {
-            const points = bins.map((bin, i) => {
-              const totalValue = bin.valueY ?? (bin.liquidityX + bin.liquidityY);
-              const h = maxLiquidity > 0 ? (totalValue / maxLiquidity) * PLOT_H : 0;
-              return { x: i * barWidth + barWidth / 2, y: PLOT_H - h };
-            });
-            if (points.length < 2) return null;
-            // Build cubic bezier path
-            let d = `M ${points[0].x},${points[0].y}`;
-            for (let i = 0; i < points.length - 1; i++) {
-              const p0 = points[Math.max(i - 1, 0)];
-              const p1 = points[i];
-              const p2 = points[i + 1];
-              const p3 = points[Math.min(i + 2, points.length - 1)];
-              const cp1x = p1.x + (p2.x - p0.x) / 6;
-              const cp1y = p1.y + (p2.y - p0.y) / 6;
-              const cp2x = p2.x - (p3.x - p1.x) / 6;
-              const cp2y = p2.y - (p3.y - p1.y) / 6;
-              d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
-            }
-            return (
-              <path
-                d={d}
-                fill="none"
-                stroke="url(#grad-bin-y)"
-                strokeWidth={1.5}
-                strokeOpacity={0.3}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            );
-          })()}
-
           {/* Bin count label when aggregated */}
           {isAggregated && (
             <text
@@ -220,58 +186,23 @@ export function BinChart({
                 transition: 'transform 300ms ease-out',
               }}
             >
-              <line
-                x1={0}
-                y1={0}
-                x2={0}
-                y2={PLOT_H}
-                stroke="var(--m-accent)"
-                strokeWidth={1}
-                strokeDasharray="4 3"
-                strokeOpacity={0.6}
-                className="active-bin-line"
-              />
-              {/* Pulse circle on bin change */}
-              <circle
-                cx={0}
-                cy={PLOT_H / 2}
-                r={pulsing ? 6 : 4}
-                fill="var(--m-accent)"
-                fillOpacity={pulsing ? 0.5 : 0}
-                style={{ transition: 'r 200ms ease-out, fill-opacity 200ms ease-out' }}
-              />
+              {/* Active bin glow bar handled by BinBar itself */}
               {activeBin && (
-                <text
-                  x={0}
-                  y={-8}
-                  textAnchor="middle"
-                  fill="var(--m-accent)"
-                  fontSize={11}
-                  fontFamily="'JetBrains Mono', monospace"
-                  style={{
-                    transform: pulsing ? 'scale(1.1)' : 'scale(1)',
-                    transformOrigin: 'center',
-                    transition: 'transform 200ms ease-out',
-                  }}
-                >
-                  {formatPriceNumber(activeBin.price)}
-                </text>
-              )}
-              {/* LIVE indicator */}
-              {isLive && (
-                <g transform={`translate(${activeBin ? 0 : 0}, -20)`}>
-                  <circle cx={-18} cy={-1} r={3} fill="#22c55e" />
+                <>
+                  {isLive && (
+                    <circle cx={-((formatPriceNumber(activeBin.price).length * 3.5) + 8)} cy={-12} r={3} fill="#22c55e" className="animate-pulse" />
+                  )}
                   <text
-                    x={-10}
-                    y={3}
-                    fill="#22c55e"
-                    fontSize={8}
+                    x={0}
+                    y={-8}
+                    textAnchor="middle"
+                    fill="var(--m-accent)"
+                    fontSize={11}
                     fontFamily="'JetBrains Mono', monospace"
-                    fontWeight="bold"
                   >
-                    LIVE
+                    {formatPriceNumber(activeBin.price)}
                   </text>
-                </g>
+                </>
               )}
             </g>
           )}

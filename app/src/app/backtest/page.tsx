@@ -77,8 +77,7 @@ export default function BacktestPage() {
           Backtest
         </h1>
         <p className="text-sm sm:text-base text-m-text-secondary max-w-2xl">
-          Compare MnM Dynamic Shifting vs Static CLMM across thousands of rolling windows.
-          Real Binance data, statistical distributions — not cherry-picked periods.
+          Compare MnM auto-shifting vs manual strategies using real market data.
         </p>
       </div>
 

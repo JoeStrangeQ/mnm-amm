@@ -112,14 +112,14 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
                 )}
               </div>
               <span className="w-16 text-right tabular-nums text-m-text-secondary">
-                ${b.valueY < 0.01 ? b.valueY.toFixed(4) : b.valueY.toFixed(2)}
+                ${b.valueY < 0.01 ? '<0.01' : b.valueY.toFixed(2)}
               </span>
             </div>
             {/* Hover detail */}
             <div className="hidden group-hover:block absolute left-16 -top-6 z-50 bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] rounded-lg px-2.5 py-1.5 text-[10px] font-mono shadow-lg whitespace-nowrap">
-              {b.amountX > 0 && <span className="text-m-accent">{b.amountX < 0.001 ? b.amountX.toFixed(6) : b.amountX.toFixed(4)} {symX}</span>}
+              {b.amountX > 0 && <span className="text-m-accent">{b.amountX < 0.0001 ? '<0.0001' : b.amountX < 1 ? b.amountX.toPrecision(3) : b.amountX.toFixed(2)} {symX}</span>}
               {b.amountX > 0 && b.amountY > 0 && <span className="text-m-text-tertiary mx-1">+</span>}
-              {b.amountY > 0 && <span className="text-m-accent-hot">{b.amountY < 0.01 ? b.amountY.toFixed(6) : b.amountY.toFixed(2)} {symY}</span>}
+              {b.amountY > 0 && <span className="text-m-accent-hot">{b.amountY < 0.01 ? '<0.01' : b.amountY.toFixed(2)} {symY}</span>}
             </div>
           </div>
         );

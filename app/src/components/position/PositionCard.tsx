@@ -136,7 +136,7 @@ export function PositionCard({
           <div>
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
             <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
-              {valueQuote < 0.01 ? valueQuote.toFixed(6) : valueQuote.toFixed(2)} {getTokenSymbol(pool.tokenMintY.toBase58())}
+              ${valueQuote < 0.01 ? valueQuote.toFixed(6) : valueQuote.toFixed(2)}
             </div>
           </div>
           <div className="flex gap-4 text-xs text-m-text-secondary font-mono">
