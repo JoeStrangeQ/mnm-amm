@@ -6,15 +6,19 @@ use crate::events::{PoolPausedEvent, ProtocolFeesClaimed, ShiftConfigured};
 use crate::state::PoolState;
 use crate::token_utils;
 
+/// Accounts required to pause or unpause a pool (authority only).
 #[derive(Accounts)]
 pub struct PausePool<'info> {
+    /// The pool to pause or unpause.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The pool authority who is allowed to toggle pause state.
     #[account(constraint = authority.key() == pool.load()?.authority)]
     pub authority: Signer<'info>,
 }
 
+/// Pause the pool, preventing swaps and liquidity changes.
 pub fn pause_handler(ctx: Context<PausePool>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     pool.is_paused = 1;
@@ -27,6 +31,7 @@ pub fn pause_handler(ctx: Context<PausePool>) -> Result<()> {
     Ok(())
 }
 
+/// Unpause the pool, re-enabling swaps and liquidity changes.
 pub fn unpause_handler(ctx: Context<PausePool>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     pool.is_paused = 0;
@@ -39,56 +44,69 @@ pub fn unpause_handler(ctx: Context<PausePool>) -> Result<()> {
     Ok(())
 }
 
+/// Accounts required to claim accumulated protocol fees (authority only).
 #[derive(Accounts)]
 pub struct ClaimProtocolFees<'info> {
+    /// The pool from which to claim protocol fees.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// Mint of token X.
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y.
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
+    /// Pool's token X vault PDA holding the fees.
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Pool's token Y vault PDA holding the fees.
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Authority's token X account to receive claimed fees.
     #[account(
         mut,
         constraint = recipient_x.owner == authority.key() @ MnmError::Unauthorized,
     )]
     pub recipient_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Authority's token Y account to receive claimed fees.
     #[account(
         mut,
         constraint = recipient_y.owner == authority.key() @ MnmError::Unauthorized,
     )]
     pub recipient_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The pool authority claiming the fees.
     #[account(constraint = authority.key() == pool.load()?.authority)]
     pub authority: Signer<'info>,
 
-    /// Token program for mint X
+    /// Token program for mint X (Token or Token-2022).
     pub token_program_x: Interface<'info, TokenInterface>,
-    /// Token program for mint Y
+    /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
 }
 
+/// Accounts required to configure bin shifting parameters (authority only).
 #[derive(Accounts)]
 pub struct ConfigureShift<'info> {
+    /// The pool to configure shift parameters for.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The pool authority allowed to configure shifting.
     #[account(constraint = authority.key() == pool.load()?.authority)]
     pub authority: Signer<'info>,
 }
 
+/// Configure bin shifting parameters for a pool (authority only).
 pub fn configure_shift_handler(
     ctx: Context<ConfigureShift>,
     shift_enabled: u8,
@@ -118,6 +136,7 @@ pub fn configure_shift_handler(
     Ok(())
 }
 
+/// Claim accumulated protocol fees from the pool vaults (authority only).
 pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     let fees_x = pool.protocol_fees_x;
@@ -148,7 +167,9 @@ pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()
         &ctx.accounts.recipient_x.to_account_info(),
         &ctx.accounts.token_mint_x.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        fees_x, decimals_x, signer_seeds,
+        fees_x,
+        decimals_x,
+        signer_seeds,
     )?;
 
     token_utils::transfer_from_vault(
@@ -157,7 +178,9 @@ pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()
         &ctx.accounts.recipient_y.to_account_info(),
         &ctx.accounts.token_mint_y.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        fees_y, decimals_y, signer_seeds,
+        fees_y,
+        decimals_y,
+        signer_seeds,
     )?;
 
     emit!(ProtocolFeesClaimed {

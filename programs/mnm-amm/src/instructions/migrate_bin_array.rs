@@ -19,13 +19,13 @@ const BINS_OFFSET: usize = 40;
 /// Account discriminator size for Anchor zero_copy accounts.
 const DISCRIMINATOR_SIZE: usize = 8;
 
+/// Accounts required to migrate a BinArray to the new layout with per-bin total_shares.
 #[derive(Accounts)]
 pub struct MigrateBinArray<'info> {
-    /// Pool that owns this bin array. Authority check uses pool authority OR
-    /// we validate via the bin_array's embedded pool key.
+    /// Pool that owns this bin array. Used for authority validation.
     pub pool: AccountLoader<'info, PoolState>,
 
-    /// The BinArray account to migrate. Must belong to this pool.
+    /// The BinArray account to migrate from old (64-byte bins) to new (80-byte bins) layout.
     /// CHECK: We manually validate and reallocate this account.
     #[account(
         mut,
@@ -38,9 +38,7 @@ pub struct MigrateBinArray<'info> {
     )]
     pub bin_array: AccountInfo<'info>,
 
-    /// Must be either pool authority or program upgrade authority (deploy key).
-    /// This allows schema migrations by the deployer without needing every pool
-    /// authority to sign.
+    /// The signer authorized to run migrations (pool authority or deploy authority).
     #[account(
         mut,
         constraint = {
@@ -53,9 +51,11 @@ pub struct MigrateBinArray<'info> {
     )]
     pub authority: Signer<'info>,
 
+    /// Solana system program for rent transfer.
     pub system_program: Program<'info, System>,
 }
 
+/// Migrate a BinArray to the new layout with per-bin total_shares (authority only).
 pub fn handler(ctx: Context<MigrateBinArray>) -> Result<()> {
     let bin_array_info = &ctx.accounts.bin_array;
     let current_data_len = bin_array_info.data_len();

@@ -4,14 +4,19 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::errors::MnmError;
 use crate::state::PoolState;
 
+/// Accounts required to initialize token vaults for a pool.
 #[derive(Accounts)]
 pub struct InitializeVaults<'info> {
+    /// The pool to create vaults for.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// Mint of token X (must match pool's token_mint_x).
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y (must match pool's token_mint_y).
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
+    /// Token X vault PDA (seeded by pool, authority = pool PDA).
     #[account(
         init,
         payer = authority,
@@ -23,6 +28,7 @@ pub struct InitializeVaults<'info> {
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Token Y vault PDA (seeded by pool, authority = pool PDA).
     #[account(
         init,
         payer = authority,
@@ -34,20 +40,23 @@ pub struct InitializeVaults<'info> {
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The pool authority paying for vault account rent.
     #[account(
         mut,
         constraint = authority.key() == pool.load()?.authority,
     )]
     pub authority: Signer<'info>,
 
-    /// Token program for mint X (Token or Token-2022)
+    /// Token program for mint X (Token or Token-2022).
     pub token_program_x: Interface<'info, TokenInterface>,
-    /// Token program for mint Y (Token or Token-2022)
+    /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
 
+    /// Solana system program for account creation.
     pub system_program: Program<'info, System>,
 }
 
+/// Initialize token vaults for a pool (called after initialize_pool).
 pub fn handler(ctx: Context<InitializeVaults>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;
     // Validate mints match pool configuration

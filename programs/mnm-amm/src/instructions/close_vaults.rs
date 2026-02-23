@@ -41,20 +41,23 @@ pub fn handler(ctx: Context<CloseVaults>) -> Result<()> {
 
     // Pool must still exist for PDA signing on vault close CPI
     let pool_data = ctx.accounts.pool.try_borrow_data()?;
-    require!(pool_data.len() >= 8 + std::mem::size_of::<PoolState>(), MnmError::PoolAlreadyClosed);
+    require!(
+        pool_data.len() >= 8 + std::mem::size_of::<PoolState>(),
+        MnmError::PoolAlreadyClosed
+    );
 
     // Read fields from pool data (Anchor discriminator = 8 bytes, then PoolState)
     // PoolState layout: authority(32) + mint_x(32) + mint_y(32) + vault_x(32) + vault_y(32) + active_bin_id(4) + bin_step(2) + ...
     let disc = 8usize;
     // authority at disc+0
-    let pool_authority = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc..disc+32]).unwrap());
+    let pool_authority = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc..disc + 32]).unwrap());
     require!(authority_key == pool_authority, MnmError::Unauthorized);
     // token_mint_x at disc+32
-    let mint_x = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc+32..disc+64]).unwrap());
+    let mint_x = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc + 32..disc + 64]).unwrap());
     // token_mint_y at disc+64
-    let mint_y = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc+64..disc+96]).unwrap());
+    let mint_y = Pubkey::from(<[u8; 32]>::try_from(&pool_data[disc + 64..disc + 96]).unwrap());
     // active_bin_id(i32) at disc+160, bin_step(u16) at disc+164
-    let bin_step = u16::from_le_bytes(pool_data[disc+164..disc+166].try_into().unwrap());
+    let bin_step = u16::from_le_bytes(pool_data[disc + 164..disc + 166].try_into().unwrap());
     // bump: find offset — after _padding1, we have various u64/u128 fields... need exact offset
     // For now, derive bump from PDA instead
     drop(pool_data);
@@ -66,8 +69,14 @@ pub fn handler(ctx: Context<CloseVaults>) -> Result<()> {
     );
 
     // Both vaults must have 0 balance
-    require!(ctx.accounts.token_vault_x.amount == 0, MnmError::VaultNotEmpty);
-    require!(ctx.accounts.token_vault_y.amount == 0, MnmError::VaultNotEmpty);
+    require!(
+        ctx.accounts.token_vault_x.amount == 0,
+        MnmError::VaultNotEmpty
+    );
+    require!(
+        ctx.accounts.token_vault_y.amount == 0,
+        MnmError::VaultNotEmpty
+    );
 
     let pool_seeds: &[&[u8]] = &[
         b"pool",

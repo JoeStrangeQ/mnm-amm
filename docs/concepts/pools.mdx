@@ -7,46 +7,94 @@ description: "How MnM pools work — token pairs, pricing, and configuration."
 
 A pool is the foundation of trading on MnM. Each pool represents a single token pair and defines the rules for pricing, fees, and how liquidity behaves.
 
-## What makes up a pool
+## What Makes Up a Pool
 
 Every MnM pool has:
 
-- **A token pair** — the two assets being traded (e.g. SOL/USDC)
-- **A bin step** — the price increment between adjacent bins, controlling precision
-- **Fee parameters** — how much traders pay per swap, split between LPs and the protocol
-- **Shift configuration** — whether liquidity automatically follows the market price
+- **A token pair** — the two assets being traded (e.g., SOL/USDC). Both SPL Token and Token-2022 mints are supported.
+- **A bin step** — the price increment between adjacent bins, controlling precision (1–500 basis points).
+- **Fee parameters** — how much traders pay per swap, split between LPs and the protocol. Fixed at creation.
+- **Shift configuration** — whether liquidity automatically follows the market price, and the parameters governing that behavior.
+- **An active bin** — the bin at the current market price, updated on every swap.
 
-## Price granularity
+## Price Granularity
 
 The **bin step** determines how finely the pool slices up the price range. Smaller steps give more precise pricing but require more bins to cover the same range.
 
-| Bin Step | Price Increment | Best for |
+| Bin Step | Price Increment | Best For |
 |----------|----------------|----------|
-| 0.01% | Very fine | Stablecoin pairs (USDC/USDT) |
-| 0.10% | Fine | Major pairs (SOL/USDC) |
-| 0.50% | Medium | Moderately volatile pairs |
-| 1.00% | Coarse | High-volatility / long-tail pairs |
+| 1 bp (0.01%) | Very fine | Stablecoin pairs (USDC/USDT) |
+| 10 bp (0.10%) | Fine | Major pairs (SOL/USDC) |
+| 50 bp (0.50%) | Medium | Moderately volatile pairs |
+| 100 bp (1.00%) | Coarse | High-volatility / long-tail pairs |
 
-## The active bin
+The bin step is immutable after pool creation.
 
-Every pool has an **active bin** that represents the current market price. When a trade happens:
+## The Active Bin
+
+Every pool has an **active bin** (`active_bin_id`) that represents the current market price. When a trade happens:
 
 1. The swap fills against liquidity in the active bin
-2. If that bin runs out of liquidity, the swap moves to the next bin
+2. If that bin is exhausted, the swap moves to the next bin with liquidity (found via bitmap lookup)
 3. The active bin updates to reflect the new price
 
-This is similar to how order books work — price moves through discrete levels as orders are filled.
+The active bin is the only bin that may hold both token X and token Y simultaneously. Bins above it hold only token X; bins below hold only token Y — just like a limit order book.
 
-## Shift configuration
+## Shift Configuration
 
-Pool creators can enable **Dynamic Bin Shifting**, which lets liquidity automatically reposition during swaps. This is MnM's core innovation. See [Shift Modes](/concepts/shift-modes) for a detailed explanation.
+Pool creators can enable **Dynamic Bin Shifting** through the `configure_shift` instruction. Parameters include:
 
-Key settings include:
-- **Enabled / disabled** — master switch for shifting
-- **Default mode** — how new positions behave (Static, Right, Left, or Both)
-- **Max shift range** — how far liquidity can move per swap
-- **Cooldown** — optional delay between shifts for additional safety
+| Parameter | Description |
+|-----------|-------------|
+| `shift_enabled` | Master switch (0=disabled, 1=enabled) |
+| `shift_default_mode` | Default mode for new positions (0–3) |
+| `max_shift_bins` | Maximum bins shifted per crossing (default: 4) |
+| `shift_cooldown_slots` | Minimum Solana slots between shift operations (0=no cooldown) |
 
-## One pool per pair + step
+See [Shift Modes](/concepts/shift-modes) for how shifting works during swaps.
 
-Each unique combination of token pair and bin step produces exactly one pool. This prevents fragmented liquidity — all traders and LPs for a given pair and precision level share the same pool.
+## One Pool Per Pair + Step
+
+Each unique combination of token pair and bin step produces exactly one pool (enforced by PDA derivation). This prevents fragmented liquidity — all traders and LPs for a given pair and precision level share the same pool.
+
+## Pool Lifecycle
+
+### Creation
+
+Pool creation is a multi-step process:
+
+1. **`initialize_pool`** — creates the PoolState account with fee and pricing parameters
+2. **`initialize_tick_map`** — creates the TickMap bitmap for bin lookups
+3. **`initialize_vaults`** — creates PDA-controlled token vault accounts for both tokens
+
+### Operation
+
+Once initialized, a pool supports:
+- Adding/removing liquidity via positions
+- Swaps between the two tokens
+- Fee claiming by LPs
+- Protocol fee claiming by the pool authority
+- Shift configuration changes by the pool authority
+
+### Closure
+
+A pool can be fully closed when it has no remaining liquidity, no unclaimed protocol fees, and both vaults are empty. The closure process reclaims all rent:
+
+1. Close all positions (LPs remove liquidity and claim fees first)
+2. Close all bin arrays (`close_bin_array`)
+3. Close the tick map (`close_tick_map`)
+4. Close the vaults (`close_vaults`)
+5. Close the pool (`close_pool`)
+
+### Reconciliation
+
+The `reconcile_pool` instruction (authority-only) recalculates `total_liquidity_x` and `total_liquidity_y` by summing actual bin contents in a given BinArray. This is a maintenance tool for correcting any drift between tracked totals and actual state.
+
+## Emergency Pause
+
+The pool authority can pause a pool at any time. When paused:
+
+- **Blocked:** `add_liquidity`, `swap`, `move_liquidity`
+- **Allowed:** `remove_liquidity`, `claim_fees` — LPs can always exit
+
+This asymmetric design ensures LPs are never locked in during an emergency.

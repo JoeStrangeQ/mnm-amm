@@ -1,13 +1,16 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::MnmError;
-use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
+use crate::state::{BinArray, PoolState, Position, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
 
+/// Accounts required to set or change the shift mode for a position.
 #[derive(Accounts)]
 #[instruction(mode: u8)]
 pub struct SetShiftMode<'info> {
+    /// The pool this position belongs to.
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The position whose shift mode is being changed.
     #[account(
         mut,
         has_one = pool,
@@ -15,15 +18,18 @@ pub struct SetShiftMode<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    /// The bin array covering this position's bins (for updating shift liquidity).
     #[account(
         mut,
         has_one = pool,
     )]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    /// The position owner changing the shift mode.
     pub owner: Signer<'info>,
 }
 
+/// Set or change the shift mode for a position (0=static, 1=right, 2=left, 3=both).
 pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
     require!(mode <= 3, MnmError::InvalidShiftMode);
 
@@ -108,10 +114,15 @@ pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
     Ok(())
 }
 
+/// Emitted when a position's shift mode is changed.
 #[event]
 pub struct ShiftModeChanged {
+    /// The pool this position belongs to.
     pub pool: Pubkey,
+    /// The position whose shift mode was changed.
     pub position: Pubkey,
+    /// The previous shift mode value.
     pub old_mode: u8,
+    /// The new shift mode value (0=static, 1=right, 2=left, 3=both).
     pub new_mode: u8,
 }

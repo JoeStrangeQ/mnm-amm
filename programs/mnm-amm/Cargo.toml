@@ -1,7 +1,7 @@
 [package]
 name = "mnm-amm"
-version = "0.1.0"
-description = "MnM: Dynamic Bin Shifting AMM on Solana"
+version = "1.0.0"
+description = "MnM AMM — Dynamic Bin Shifting Concentrated Liquidity Market Maker on Solana"
 edition = "2021"
 
 [lib]

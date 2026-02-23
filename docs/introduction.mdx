@@ -10,36 +10,36 @@ description: "Dynamic Bin Shifting AMM on Solana. Liquidity that moves."
 
 MnM is a concentrated liquidity AMM on Solana where liquidity shifts automatically with the market price. Instead of sitting idle when the market moves away, your capital follows the action — earning fees continuously without manual rebalancing.
 
-## The problem
+## The Problem
 
 Concentrated liquidity AMMs changed DeFi by letting LPs focus their capital in specific price ranges. But there's a catch: that liquidity stays fixed. When the market price moves outside your range, your position stops earning and you're left with two options — manually rebalance (paying gas and eating slippage) or rely on third-party vault managers who take a cut.
 
 Either way, the LP loses time, money, or both.
 
-## How MnM solves it
+## How MnM Solves It
 
 MnM introduces **Dynamic Bin Shifting** — a protocol-native mechanism that repositions a portion of your liquidity to follow the market price in real time, directly within swap execution. No keepers, no bots, no off-chain infrastructure.
 
 When the market price moves, your liquidity moves with it. Automatically.
 
-## Why it matters
+## Why It Matters
 
 <CardGroup cols={2}>
-  <Card title="Always earning" icon="chart-line">
+  <Card title="Always Earning" icon="chart-line">
     Your liquidity tracks the active price range, so you stay in the game even during trends.
   </Card>
-  <Card title="No manual rebalancing" icon="rotate">
+  <Card title="No Manual Rebalancing" icon="rotate">
     Set your shift mode once and your position adapts automatically. Come back to collected fees, not stale positions.
   </Card>
-  <Card title="Zero external dependencies" icon="shield-check">
+  <Card title="Zero External Dependencies" icon="shield-check">
     Shifting happens on-chain during swap execution. No keeper bots, no off-chain infra, no third-party risk.
   </Card>
-  <Card title="Capital efficient" icon="bullseye-arrow">
+  <Card title="Capital Efficient" icon="bullseye-arrow">
     Discrete bin pricing lets you concentrate liquidity precisely where it's needed.
   </Card>
 </CardGroup>
 
-## How it works
+## How It Works
 
 MnM organizes liquidity into discrete **bins**, each representing a specific price point. LPs deposit into a range of bins around the current price. When swaps move the price, MnM can automatically shift a portion of your liquidity forward to the new active price — all within the same transaction.
 
@@ -52,7 +52,34 @@ You choose how your liquidity behaves:
 | **Left** | Follows price decreases — useful for downside hedging |
 | **Both** | Tracks price in either direction — maximum fee capture |
 
-## Get started
+## Architecture Overview
+
+MnM's on-chain state is organized in a hierarchy:
+
+```
+Pool
+├── TickMap (bitmap index of active bins)
+├── Token Vault X (PDA-controlled token account)
+├── Token Vault Y (PDA-controlled token account)
+├── BinArray 0 (bins 0–63)
+│   ├── Bin 0: { liquidity_x, liquidity_y, fees, shift_liquidity, total_shares }
+│   ├── Bin 1 ...
+│   └── Bin 63 ...
+├── BinArray 1 (bins 64–127)
+│   └── ...
+└── Positions
+    ├── Position A (owner, bin range, per-bin shares, fee checkpoints, shift mode)
+    └── Position B ...
+```
+
+- **Pool** — the top-level account holding configuration, fee accumulators, and the active bin ID.
+- **BinArrays** — groups of 64 bins stored in fixed-size accounts. Each bin tracks liquidity, fees, shift amounts, and total LP shares.
+- **TickMap** — a 896-bit bitmap for fast lookup of non-empty bins during swaps.
+- **Positions** — per-LP accounts tracking deposited amounts, fee checkpoints, and shift mode preference.
+
+For full details, see the [Architecture](/concepts/architecture) page.
+
+## Get Started
 
 <CardGroup cols={2}>
   <Card title="Understand Pools" icon="water" href="/concepts/pools">

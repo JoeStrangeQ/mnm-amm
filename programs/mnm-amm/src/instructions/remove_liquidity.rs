@@ -4,23 +4,28 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::errors::MnmError;
 use crate::events::LiquidityRemoved;
 use crate::math::{bitmap, fee_math};
-use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
+use crate::state::{BinArray, PoolState, Position, TickMap, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
 use crate::token_utils;
 
+/// Accounts required to remove liquidity from a position.
 #[derive(Accounts)]
 pub struct RemoveLiquidity<'info> {
+    /// The pool to withdraw liquidity from.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The tick map tracking active bins (updated when bins become empty).
     #[account(
         mut,
         has_one = pool,
     )]
     pub tick_map: AccountLoader<'info, TickMap>,
 
+    /// The bin array containing the bins to withdraw from.
     #[account(mut)]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    /// The LP's position to withdraw liquidity from.
     #[account(
         mut,
         has_one = pool,
@@ -28,48 +33,58 @@ pub struct RemoveLiquidity<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    /// Mint of token X.
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y.
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
+    /// Pool's token X vault PDA to transfer withdrawn tokens from.
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Pool's token Y vault PDA to transfer withdrawn tokens from.
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's token X account to receive withdrawn tokens.
     #[account(
         mut,
         constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's token Y account to receive withdrawn tokens.
     #[account(
         mut,
         constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The LP owner withdrawing liquidity.
     pub owner: Signer<'info>,
 
-    /// Token program for mint X
+    /// Token program for mint X (Token or Token-2022).
     pub token_program_x: Interface<'info, TokenInterface>,
-    /// Token program for mint Y
+    /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
 }
 
-pub fn handler(
-    ctx: Context<RemoveLiquidity>,
-    bin_ids: Vec<i32>,
-    amounts: Vec<u64>,
-) -> Result<()> {
-    require!(bin_ids.len() == amounts.len(), MnmError::MismatchedBinCounts);
-    require!(bin_ids.len() <= MAX_BINS_PER_POSITION, MnmError::MaxBinsExceeded);
+/// Remove liquidity from a position.
+pub fn handler(ctx: Context<RemoveLiquidity>, bin_ids: Vec<i32>, amounts: Vec<u64>) -> Result<()> {
+    require!(
+        bin_ids.len() == amounts.len(),
+        MnmError::MismatchedBinCounts
+    );
+    require!(
+        bin_ids.len() <= MAX_BINS_PER_POSITION,
+        MnmError::MaxBinsExceeded
+    );
     require!(!bin_ids.is_empty(), MnmError::EmptyPosition);
 
     let pool_key = ctx.accounts.pool.key();
@@ -92,12 +107,18 @@ pub fn handler(
         let share_amount = amounts[i];
 
         let expected_array_index = bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(expected_array_index == array_index, MnmError::InvalidBinArrayIndex);
+        require!(
+            expected_array_index == array_index,
+            MnmError::InvalidBinArrayIndex
+        );
 
         let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
         let pos_index = (bin_id - position.lower_bin_id) as usize;
-        require!(pos_index < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
+        require!(
+            pos_index < MAX_BINS_PER_POSITION,
+            MnmError::BinIndexOutOfRange
+        );
         let pos_liq_x = position.liquidity_x[pos_index];
         let pos_liq_y = position.liquidity_y[pos_index];
         let total_shares = pos_liq_x.saturating_add(pos_liq_y);
@@ -170,14 +191,18 @@ pub fn handler(
         // ensure clean zeroing on full withdrawal.
         let pos_remove_x = if fraction_den > 0 {
             ((pos_liq_x as u128 * fraction_num) / fraction_den) as u64
-        } else { 0 };
+        } else {
+            0
+        };
         let pos_remove_y = if fraction_den > 0 {
             ((pos_liq_y as u128 * fraction_num) / fraction_den) as u64
-        } else { 0 };
-        position.liquidity_x[pos_index] = position.liquidity_x[pos_index]
-            .saturating_sub(pos_remove_x);
-        position.liquidity_y[pos_index] = position.liquidity_y[pos_index]
-            .saturating_sub(pos_remove_y);
+        } else {
+            0
+        };
+        position.liquidity_x[pos_index] =
+            position.liquidity_x[pos_index].saturating_sub(pos_remove_x);
+        position.liquidity_y[pos_index] =
+            position.liquidity_y[pos_index].saturating_sub(pos_remove_y);
 
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
@@ -230,7 +255,9 @@ pub fn handler(
         &ctx.accounts.user_token_x.to_account_info(),
         &ctx.accounts.token_mint_x.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        capped_x, decimals_x, signer_seeds,
+        capped_x,
+        decimals_x,
+        signer_seeds,
     )?;
 
     token_utils::transfer_from_vault(
@@ -239,7 +266,9 @@ pub fn handler(
         &ctx.accounts.user_token_y.to_account_info(),
         &ctx.accounts.token_mint_y.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        capped_y, decimals_y, signer_seeds,
+        capped_y,
+        decimals_y,
+        signer_seeds,
     )?;
 
     emit!(LiquidityRemoved {

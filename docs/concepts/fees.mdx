@@ -1,39 +1,96 @@
 ---
-title: "Fee Structure"
-description: "How swap fees work on MnM — what traders pay and what LPs earn."
+title: "Fees"
+description: "How trading fees work — LP earnings, protocol revenue, and the math behind it."
 ---
 
-# Fee Structure
+# Fees
 
-MnM charges a simple, transparent fee on every swap. The fee is split between liquidity providers (who earn it) and the protocol treasury.
+MnM charges a fee on every swap, split between liquidity providers and the protocol. Fees are configured at pool creation and cannot be changed afterward.
 
-## Fee breakdown
+## Fee Structure
 
-| Component | Amount | Recipient |
-|-----------|--------|-----------|
-| LP fee | **25 bps** (0.25%) | Liquidity providers, proportional to their bin share |
-| Protocol fee | **5 bps** (0.05%) | Protocol treasury |
-| **Total** | **30 bps** (0.30%) | |
+Each swap pays two fees, both deducted from the **input** amount:
 
-The protocol retains roughly **2%** of total swap fees — one of the lowest takes of any AMM on Solana.
+| Fee | Destination | Purpose |
+|-----|-------------|---------|
+| **LP Fee** (`lp_fee_bps`) | Distributed to LPs proportional to their liquidity in the active bins | Incentivizes liquidity provision |
+| **Protocol Fee** (`protocol_fee_bps`) | Accumulated in PoolState for protocol revenue | Sustains protocol development |
 
-## How LPs earn
+Both are specified in **basis points** (1 bp = 0.01%). The maximum total fee is 10,000 bps (100%), though individual components are each capped below 1,000 bps.
 
-When a swap passes through a bin where you have liquidity, you earn a share of the LP fee proportional to your liquidity in that bin.
+**Example:** A pool with 20 bp LP fee and 5 bp protocol fee charges 0.25% total on each swap.
 
-**Example:** A bin has $10,000 of total liquidity. You provided $3,000 of it (30%). A swap generates $25 in LP fees through this bin. You earn $7.50.
+## Fee Calculation: Ceiling Division
 
-Key properties:
-- **Passive accumulation** — fees build up automatically with every swap through your bins
-- **No claiming penalty** — claim whenever you want; there's no advantage to claiming frequently
-- **Per-bin tracking** — higher-volume bins earn more; concentrate your liquidity where the action is
+Fees are computed using **ceiling division** to ensure the protocol always collects at minimum 1 unit on any non-zero swap:
 
-## For traders
+```
+fee = ceil(amount × fee_bps / 10,000)
+    = (amount × fee_bps + 9,999) / 10,000
+```
 
-The total cost of a swap on MnM is **0.30%** of the input amount. This is competitive with other Solana AMMs and includes both the LP fee and protocol fee.
+This means:
+- A 1-token swap with any non-zero fee rate pays 1 token in fees
+- A 9,999-token swap with 1 bp fee rate pays 1 token (not 0)
+- A 10,000-token swap with 1 bp fee rate pays 1 token (exact)
+- A 10,001-token swap with 30 bp fee rate pays 31 tokens (ceiling of 30.003)
 
-Fees are deducted from the input token before the swap executes, so the quoted output amount is what you actually receive (subject to slippage from price movement during execution).
+Ceiling division prevents economic attacks where an attacker could swap dust amounts with zero effective fee.
 
-## Fee parameters
+## Fee Distribution Mechanics
 
-Fee rates are set when a pool is created and remain fixed for the lifetime of the pool. This gives LPs and traders certainty about the economics of any pool they interact with.
+### Per-Bin Fee Growth Accumulators
+
+Each bin maintains its own Q64.64 fixed-point fee growth accumulators (`fee_growth_x`, `fee_growth_y`). When a swap consumes liquidity in a bin, LP fees are distributed proportionally:
+
+```
+delta = (lp_fee << 64) / total_bin_liquidity
+bin.fee_growth_x += delta    (for X-to-Y swaps, fee is in token X)
+bin.fee_growth_y += delta    (for Y-to-X swaps, fee is in token Y)
+```
+
+### Position Fee Checkpoints
+
+Each position stores per-bin fee checkpoints — the fee growth value at the time the position's liquidity was last modified or fees were claimed. Owed fees are:
+
+```
+your_fees = (bin.fee_growth - your_checkpoint) × your_shares >> 64
+```
+
+Checkpoints are updated whenever:
+- You add liquidity to a bin (fees settled first, then checkpoint updated)
+- You remove liquidity from a bin
+- You move liquidity between bins
+- You call `claim_fees`
+
+### Wrapping Arithmetic
+
+Fee accumulators use `wrapping_add` and `wrapping_sub` on u128. This means the accumulator can wrap around `u128::MAX` without loss — the subtraction still produces the correct delta. In practice, reaching a wrap would require more fee events than atoms in the observable universe.
+
+## Protocol Fees
+
+Protocol fees accumulate in `pool.protocol_fees_x` and `pool.protocol_fees_y`. They can only be withdrawn by the pool authority via `claim_protocol_fees`.
+
+Protocol fees are tracked separately from LP fees and do not affect LP earnings. They are not distributed through the fee growth accumulators.
+
+## Fee Split During Swaps
+
+When a swap crosses multiple bins, fees are calculated and distributed per bin:
+
+1. Compute fee on remaining input: `fee = ceil(remaining × total_fee_bps / 10,000)`
+2. Split fee: `lp_fee = fee × lp_fee_bps / total_fee_bps`
+3. Protocol gets the remainder: `protocol_fee = fee - lp_fee`
+4. LP fee updates the bin's fee growth accumulator
+5. Protocol fee adds to pool protocol fee counters
+6. Swap math uses `remaining - fee` as the effective input for that bin
+
+If the bin is not fully consumed, fees are recalculated based on actual consumption (not the full remaining amount).
+
+## Global vs Per-Bin Fee Growth
+
+MnM maintains fee accumulators at two levels:
+
+- **Per-bin** (`bin.fee_growth_x/y`) — used for position fee calculations. Updated during swaps for the specific bins touched.
+- **Global** (`pool.fee_growth_global_x/y`) — updated for aggregate tracking. Uses total pool liquidity as the denominator.
+
+Position fee claims use the **per-bin** accumulators, ensuring precision per-bin rather than averaging across the entire pool.

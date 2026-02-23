@@ -1,0 +1,136 @@
+---
+title: "Architecture"
+description: "On-chain account structure: Pool → BinArrays → Bins → Positions."
+---
+
+# Architecture
+
+MnM's on-chain state follows a clear hierarchy. Understanding this structure helps when building integrations or reasoning about how the protocol works.
+
+## Account Hierarchy
+
+```
+Pool (PoolState)
+│
+├── TickMap — 896-bit bitmap indexing which bins have liquidity
+│
+├── Token Vault X — PDA-controlled token account for token X
+├── Token Vault Y — PDA-controlled token account for token Y
+│
+├── BinArray[-2] — bins for negative bin IDs
+├── BinArray[-1] — bins -64 to -1
+├── BinArray[0]  — bins 0 to 63
+│   ├── Bin { liquidity_x, liquidity_y, fee_growth_x, fee_growth_y, shift_liquidity_x, shift_liquidity_y, total_shares }
+│   ├── Bin ...
+│   └── (64 bins per array)
+├── BinArray[1]  — bins 64 to 127
+├── BinArray[2]  — ...
+│
+├── Position (LP A) — per-bin liquidity_x[], liquidity_y[], fee checkpoints, shift_mode
+├── Position (LP B) — ...
+└── Position (LP C) — ...
+```
+
+## Pool (PoolState)
+
+The top-level account for a token pair. Stores:
+
+- **Token pair** — mint addresses and their respective token programs (supports Token-2022)
+- **Active bin ID** — the current market price bin
+- **Fee parameters** — LP fee and protocol fee in basis points (immutable after creation)
+- **Global totals** — aggregate liquidity across all bins
+- **Fee growth accumulators** — global Q64.64 fee-per-unit-liquidity counters
+- **Protocol fees** — accumulated protocol revenue awaiting withdrawal
+- **Shift configuration** — whether shifting is enabled, default mode, max shift range, cooldown
+- **Pause flag** — emergency kill switch
+
+**PDA seeds:** `["pool", token_mint_x, token_mint_y, &bin_step.to_le_bytes()]`
+
+One pool per unique (token_pair, bin_step) combination — no liquidity fragmentation.
+
+## BinArray
+
+Fixed-size accounts holding **64 contiguous bins** each. A bin at global `bin_id` maps to:
+
+```
+array_index = bin_id.div_euclid(64)
+inner_index = bin_id.rem_euclid(64)
+```
+
+Each BinArray includes an `active_bins` bitmap (u64, 1 bit per bin) for fast intra-array lookups during swap traversal.
+
+**PDA seeds:** `["bin_array", pool.key(), &index.to_le_bytes()]`
+
+BinArrays must be initialized before liquidity can be added to their bin range.
+
+### Bin Structure
+
+Each bin (80 bytes) contains:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `liquidity_x` | u64 | Token X liquidity in this bin |
+| `liquidity_y` | u64 | Token Y liquidity in this bin |
+| `fee_growth_x` | u128 | Per-bin fee accumulator for token X (Q64.64) |
+| `fee_growth_y` | u128 | Per-bin fee accumulator for token Y (Q64.64) |
+| `shift_liquidity_x` | u64 | Token X liquidity participating in shifting (≤ liquidity_x) |
+| `shift_liquidity_y` | u64 | Token Y liquidity participating in shifting (≤ liquidity_y) |
+| `total_shares` | u64 | Total LP shares outstanding in this bin |
+
+The `total_shares` field enables **multi-LP fairness**: when multiple LPs deposit into the same bin, withdrawals are proportional to each LP's share of the total, not to raw token amounts.
+
+## TickMap
+
+A 896-bit bitmap (`[u64; 14]`) that tracks which bins globally have non-zero liquidity. Used for cross-array bin traversal during swaps. Each bit corresponds to a bin_id modulo 896.
+
+**PDA seeds:** `["tick_map", pool.key()]`
+
+<Note>
+  The TickMap provides a coarse global index. The BinArray's `active_bins` field provides the precise intra-array index used during swap execution.
+</Note>
+
+## Position
+
+Each LP's stake in a pool. A position spans up to **64 contiguous bins** and tracks:
+
+| Field | Description |
+|-------|-------------|
+| `liquidity_x[64]` | Per-bin token X deposited by this LP |
+| `liquidity_y[64]` | Per-bin token Y deposited by this LP |
+| `fee_checkpoint_x[64]` | Per-bin fee growth X snapshot at last update |
+| `fee_checkpoint_y[64]` | Per-bin fee growth Y snapshot at last update |
+| `fees_owed_x`, `fees_owed_y` | Accumulated unclaimed fees |
+| `shift_mode` | 0=static, 1=right, 2=left, 3=both |
+
+**PDA seeds:** `["position", pool.key(), owner.key(), &lower_bin_id.to_le_bytes()]`
+
+Per-bin fee checkpoints ensure accurate fee accounting even when LPs modify individual bins at different times.
+
+## Token Vaults
+
+PDA-controlled token accounts that hold all deposited assets:
+
+- **Vault X:** `["vault_x", pool.key()]`
+- **Vault Y:** `["vault_y", pool.key()]`
+
+Only the program can sign transfers from vaults (via PDA signing with pool seeds). This ensures funds are only moved by protocol logic.
+
+## Account Lifecycle
+
+Accounts are created and closed in a specific order:
+
+**Creation order:**
+1. `initialize_pool` — creates PoolState
+2. `initialize_tick_map` — creates TickMap
+3. `initialize_vaults` — creates token vault accounts
+4. `initialize_bin_array` — creates BinArray (one per needed range)
+5. `initialize_position` — creates Position for an LP
+
+**Closure order (reverse):**
+1. LP removes all liquidity and claims fees, then `close_position`
+2. Authority `close_bin_array` for each empty array
+3. Authority `close_tick_map`
+4. Authority `close_vaults` (vaults must be empty)
+5. Authority `close_pool` (pool must have zero liquidity and zero protocol fees)
+
+All rent lamports are returned to the closing authority.

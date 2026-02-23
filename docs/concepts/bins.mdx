@@ -7,47 +7,100 @@ description: "How MnM organizes liquidity into discrete price bins."
 
 MnM uses a **bin-based** liquidity model. Instead of spreading liquidity across a continuous price curve, LPs deposit into discrete bins — each one representing a specific price point.
 
-## What is a bin?
+## What Is a Bin?
 
-A bin is a single price level in the AMM. Think of it like a shelf on an order book — liquidity sits at that exact price, ready to be filled when a swap passes through.
+A bin is a single price level in the AMM. Think of it like a level on an order book — liquidity sits at that exact price, ready to be filled when a swap passes through.
 
-Each bin holds:
-- Token X and Token Y balances deposited by LPs
-- Fee earnings accumulated from swaps passing through this price
-- Shift liquidity — the portion that can automatically follow the market (see [Shift Modes](/concepts/shift-modes))
+Each bin stores:
 
-## How bin pricing works
+| Field | Description |
+|-------|-------------|
+| `liquidity_x` | Token X balance deposited by LPs |
+| `liquidity_y` | Token Y balance deposited by LPs |
+| `fee_growth_x` | Fee accumulator for token X (Q64.64 per unit liquidity) |
+| `fee_growth_y` | Fee accumulator for token Y (Q64.64 per unit liquidity) |
+| `shift_liquidity_x` | Portion of liquidity_x that participates in shifting |
+| `shift_liquidity_y` | Portion of liquidity_y that participates in shifting |
+| `total_shares` | Total LP shares outstanding for multi-LP fairness |
 
-Bin prices follow a simple formula based on the pool's **bin step**. Each bin is a fixed percentage higher than the one before it.
+## Bin Pricing
 
-For example, in a pool with 0.10% bin step:
+Bin prices follow a geometric progression based on the pool's **bin step**:
 
-| Bin | Price | Description |
-|-----|-------|-------------|
-| -2 | 0.9980 | 0.20% below the base |
-| -1 | 0.9990 | 0.10% below the base |
-| 0 | 1.0000 | The base price |
-| 1 | 1.0010 | 0.10% above the base |
-| 2 | 1.0020 | 0.20% above the base |
-| 10 | 1.0100 | 1.00% above the base |
+```
+price(bin_id) = (1 + bin_step / 10_000) ^ bin_id
+```
 
-The spacing between prices is always consistent — this is what makes bin-based AMMs predictable and easy to reason about.
+For example, in a pool with 10 bp (0.10%) bin step:
 
-## Bin arrays
+| Bin ID | Price | Description |
+|--------|-------|-------------|
+| -2 | 0.9980 | 0.20% below base |
+| -1 | 0.9990 | 0.10% below base |
+| 0 | 1.0000 | Base price |
+| +1 | 1.0010 | 0.10% above base |
+| +2 | 1.0020 | 0.20% above base |
+| +10 | 1.0100 | ~1.00% above base |
 
-Bins are grouped into **arrays** of 64 for efficient on-chain storage. When you provide liquidity, you're depositing into bins within an array.
+The spacing is always consistent and predictable. Prices are computed on-chain using Q64.64 fixed-point binary exponentiation (see [Math Reference](/MATH)).
 
-For most use cases, you don't need to think about arrays directly — the app handles this for you. Just choose your price range and the system takes care of the rest.
+### Safe Bin Range
 
-## Why bins instead of curves?
+The bin ID range is bounded to prevent arithmetic overflow. The maximum safe bin ID depends on the bin step:
 
-Bin-based pricing offers several advantages over continuous curve AMMs:
+```
+max_bin_id ≈ 440,000 / bin_step
+```
 
-- **Precise positioning** — deposit at exactly the prices you want, not along a curve
-- **Predictable fill prices** — each bin has a known, deterministic price
-- **Efficient swaps** — the protocol quickly finds the next active price level using bitmap lookups
-- **Composable strategies** — different LPs can target different bins with different shift modes in the same pool
+For a 10 bp step, this gives ±44,000 bins — covering an enormous price range.
 
-## Active bin tracking
+## BinArrays
 
-During swaps, MnM uses bitmap-based lookups to instantly find the next bin with liquidity. This keeps swap execution fast and gas-efficient — the protocol doesn't need to scan through empty bins.
+Bins are grouped into **BinArray** accounts of 64 contiguous bins each for efficient on-chain storage. A bin at global `bin_id` maps to:
+
+```
+array_index = bin_id.div_euclid(64)
+inner_index = bin_id.rem_euclid(64)
+```
+
+BinArrays must be initialized before liquidity can be added. Each BinArray also contains an `active_bins` bitmap (u64) for fast intra-array traversal during swaps.
+
+## Multi-LP Fairness: total_shares
+
+When multiple LPs deposit into the same bin, the `total_shares` field tracks the aggregate LP share count. Each LP's position records their individual contribution. On withdrawal, tokens are distributed proportionally:
+
+```
+lp_token_x = bin.liquidity_x × (lp_shares / bin.total_shares)
+lp_token_y = bin.liquidity_y × (lp_shares / bin.total_shares)
+```
+
+This ensures that when swaps change the X/Y composition of a bin, all LPs share the change proportionally — no LP can be unfairly diluted by another's deposit or withdrawal.
+
+## Active Bin Rules
+
+The active bin (`pool.active_bin_id`) is the current market price:
+
+- **Active bin** — may hold both token X and token Y
+- **Bins above active** — hold only token X (asks)
+- **Bins below active** — hold only token Y (bids)
+
+This creates a natural **bid-ask structure**: token Y liquidity below the active price acts as buy-side depth, while token X liquidity above acts as sell-side depth. The distribution shape resembles a limit order book.
+
+## Bitmap Lookups
+
+MnM uses two levels of bitmap indexing for fast bin discovery:
+
+1. **BinArray `active_bins`** (u64) — 1 bit per bin within the array, for O(1) next-bin lookup during swap traversal
+2. **TickMap `bitmap`** ([u64; 14], 896 bits) — global index for cross-array traversal
+
+Hardware intrinsics (`trailing_zeros`, `leading_zeros`) make finding the next active bin a constant-time operation per 64-bit word.
+
+## Why Bins Instead of Curves?
+
+| Property | Bin-Based (MnM) | Curve-Based (Uniswap V3) |
+|----------|-----------------|--------------------------|
+| Price precision | Exact — each bin is a specific price | Approximate — ticks define range boundaries |
+| Fill price | Deterministic per bin | Varies within tick range |
+| Composability | Different LPs can use different strategies per bin | All LPs in a tick range behave identically |
+| Shifting | Natural — move discrete amounts between bins | Requires full withdrawal and redeposit |
+| Swap efficiency | Bitmap lookup, O(1) per bin | Similar tick traversal |

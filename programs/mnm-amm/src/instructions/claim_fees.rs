@@ -4,13 +4,16 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::errors::MnmError;
 use crate::events::FeesClaimed;
 use crate::math::fee_math;
-use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, MAX_BINS_PER_POSITION};
+use crate::state::{BinArray, PoolState, Position, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
 use crate::token_utils;
 
+/// Accounts required to claim accumulated trading fees from a position.
 #[derive(Accounts)]
 pub struct ClaimFees<'info> {
+    /// The pool this position belongs to.
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The LP's position with accumulated fees to claim.
     #[account(
         mut,
         has_one = pool,
@@ -18,46 +21,55 @@ pub struct ClaimFees<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    /// The bin array containing this position's bins (for fee growth lookup).
     #[account(
         has_one = pool,
     )]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    /// Mint of token X.
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y.
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
+    /// Pool's token X vault PDA to transfer fees from.
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Pool's token Y vault PDA to transfer fees from.
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's token X account to receive claimed fees.
     #[account(
         mut,
         constraint = user_token_x.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's token Y account to receive claimed fees.
     #[account(
         mut,
         constraint = user_token_y.owner == owner.key() @ MnmError::Unauthorized,
     )]
     pub user_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The position owner claiming the fees.
     pub owner: Signer<'info>,
 
-    /// Token program for mint X
+    /// Token program for mint X (Token or Token-2022).
     pub token_program_x: Interface<'info, TokenInterface>,
-    /// Token program for mint Y
+    /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
 }
 
+/// Claim accumulated trading fees from a position.
 pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
     let pool = ctx.accounts.pool.load()?;
     let mut position = ctx.accounts.position.load_mut()?;
@@ -65,14 +77,16 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
 
     let pos_lower = position.lower_bin_id;
     let expected_array_index = pos_lower.div_euclid(BINS_PER_ARRAY as i32);
-    require!(bin_array.index == expected_array_index, MnmError::InvalidBinArrayIndex);
+    require!(
+        bin_array.index == expected_array_index,
+        MnmError::InvalidBinArrayIndex
+    );
 
     let mut total_fees_x: u64 = 0;
     let mut total_fees_y: u64 = 0;
 
     for i in 0..MAX_BINS_PER_POSITION {
-        let total_shares = position.liquidity_x[i]
-            .saturating_add(position.liquidity_y[i]);
+        let total_shares = position.liquidity_x[i].saturating_add(position.liquidity_y[i]);
         if total_shares > 0 {
             let bin_id = pos_lower + i as i32;
             let inner_index = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
@@ -127,7 +141,9 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
         &ctx.accounts.user_token_x.to_account_info(),
         &ctx.accounts.token_mint_x.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        total_fees_x, decimals_x, signer_seeds,
+        total_fees_x,
+        decimals_x,
+        signer_seeds,
     )?;
 
     token_utils::transfer_from_vault(
@@ -136,7 +152,9 @@ pub fn handler(ctx: Context<ClaimFees>) -> Result<()> {
         &ctx.accounts.user_token_y.to_account_info(),
         &ctx.accounts.token_mint_y.to_account_info(),
         &ctx.accounts.pool.to_account_info(),
-        total_fees_y, decimals_y, signer_seeds,
+        total_fees_y,
+        decimals_y,
+        signer_seeds,
     )?;
 
     emit!(FeesClaimed {

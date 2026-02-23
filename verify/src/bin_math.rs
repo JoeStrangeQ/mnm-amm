@@ -116,7 +116,9 @@ pub fn q64_div(a: u128, b: u128) -> u128 {
 
     // a_hi * floor((2^128-1)/b) + a_hi * adjustment
     let hi_quotient = a_hi.checked_mul(q_unit).unwrap_or(u128::MAX);
-    let hi_remainder = a_hi.checked_mul(r_unit.saturating_add(1)).unwrap_or(u128::MAX);
+    let hi_remainder = a_hi
+        .checked_mul(r_unit.saturating_add(1))
+        .unwrap_or(u128::MAX);
 
     // For the low part: a_lo << 64 fits in u128 since a_lo < 2^64
     let lo_result = (a_lo << 64) / b;
@@ -133,7 +135,9 @@ pub fn q64_div(a: u128, b: u128) -> u128 {
             q1.saturating_add(q2)
         }
     };
-    hi_quotient.saturating_add(lo_result).saturating_add(carry_result)
+    hi_quotient
+        .saturating_add(lo_result)
+        .saturating_add(carry_result)
 }
 
 /// Compute swap output for a single bin.
@@ -209,7 +213,13 @@ mod tests {
             expected - price
         };
         // Rounding error should be < 2
-        assert!(diff < 2, "price={}, expected={}, diff={}", price, expected, diff);
+        assert!(
+            diff < 2,
+            "price={}, expected={}, diff={}",
+            price,
+            expected,
+            diff
+        );
     }
 
     #[test]
@@ -344,9 +354,8 @@ mod kani_proofs {
         let swap_x_to_y: bool = kani::any();
         kani::assume(price > 0);
         kani::assume(price < (u128::MAX >> 1));
-        let (_amount_out, amount_consumed) = compute_swap_amount(
-            amount_in, liquidity_x, liquidity_y, price, swap_x_to_y,
-        );
+        let (_amount_out, amount_consumed) =
+            compute_swap_amount(amount_in, liquidity_x, liquidity_y, price, swap_x_to_y);
         assert!(amount_consumed <= amount_in);
     }
 

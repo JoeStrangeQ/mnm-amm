@@ -5,20 +5,25 @@ use crate::events::LiquidityMoved;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, PoolState, Position, TickMap, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
 
+/// Accounts required to move liquidity between bins within a position.
 #[derive(Accounts)]
 pub struct MoveLiquidity<'info> {
+    /// The pool containing the bins.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The tick map tracking active bins (updated on source/dest changes).
     #[account(
         mut,
         has_one = pool,
     )]
     pub tick_map: AccountLoader<'info, TickMap>,
 
+    /// The bin array containing both source and destination bins.
     #[account(mut)]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    /// The LP's position whose liquidity is being moved.
     #[account(
         mut,
         has_one = pool,
@@ -26,9 +31,11 @@ pub struct MoveLiquidity<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    /// The position owner initiating the move.
     pub owner: Signer<'info>,
 }
 
+/// Move liquidity between bins within a position (the dynamic shifting engine).
 pub fn handler(
     ctx: Context<MoveLiquidity>,
     source_bins: Vec<i32>,

@@ -1,74 +1,112 @@
 ---
-title: "Dynamic Bin Shifting"
-sidebarTitle: "Shift Modes"
-description: "How MnM automatically repositions liquidity to follow the market price."
+title: "Shift Modes"
+description: "Dynamic Bin Shifting — how liquidity automatically follows the market price."
 ---
 
-# Dynamic Bin Shifting
+# Shift Modes
 
-Dynamic Bin Shifting is MnM's defining feature. It lets your liquidity follow the market price automatically — without keepers, bots, or manual rebalancing.
+Dynamic Bin Shifting is MnM's core innovation. It allows liquidity to automatically reposition during swaps, following the market price without manual intervention.
 
-## The problem with static liquidity
+## How Shifting Works
 
-In a traditional concentrated liquidity AMM, you deposit into a price range and hope the market stays there. When it doesn't, your position goes idle — earning nothing while you scramble to rebalance.
+When a swap exhausts the active bin and crosses to the next bin, MnM checks if there's shift-eligible liquidity in the old bin. If there is, it **moves that liquidity forward** to the new active bin — all within the same swap transaction.
 
-**Example:** You provide SOL/USDC liquidity around $100. SOL rallies to $120.
+```
+Swap crosses from bin 5 → bin 6:
 
-- **Static AMM:** Your position is fully converted to USDC at ~$100. It earns zero fees at the new price. You have to manually withdraw, re-deposit around $120, and pay gas + slippage both ways.
-- **MnM with shifting:** As the price moved through each bin, your liquidity automatically shifted forward. Your capital tracked the rally and kept earning fees the entire way.
+Before:  bin 5: [100 shift_liq_x, 50 shift_liq_y]  |  bin 6: [200, 0]
+After:   bin 5: [0, 0 shift_liq]                     |  bin 6: [300, 50] + shift amounts
+```
 
-## How it works
+This means positions with shifting enabled stay concentrated around the active price even during sustained trends.
 
-Shifting happens **during swaps**, at the moment the price crosses from one bin to the next:
+## The Four Modes
 
-1. A swap consumes liquidity in the current bin
-2. When that bin is exhausted, the price needs to move to the next bin
-3. MnM checks if shift conditions are met
-4. If yes, shift liquidity moves from the exhausted bin to the next active bin
-5. The swap continues with refreshed liquidity
+Each position has a `shift_mode` that controls its behavior:
 
-This all happens atomically in a single transaction. There's no delay, no separate rebalancing step, and no external infrastructure involved.
+| Mode | Value | Behavior |
+|------|-------|----------|
+| **Static** | 0 | No shifting. Traditional CLMM behavior. |
+| **Right** | 1 | Liquidity shifts when price moves right (increasing bin IDs). |
+| **Left** | 2 | Liquidity shifts when price moves left (decreasing bin IDs). |
+| **Both** | 3 | Liquidity shifts in either direction. |
 
-## The four shift modes
+Set your mode with `set_shift_mode`. You can change it at any time without withdrawing liquidity.
 
-Every position has a shift mode that controls when and how its liquidity moves:
+## What Gets Shifted
 
-### Static (Mode 0)
-Liquidity stays where you put it. Traditional CLMM behavior. Best for range-bound pairs like stablecoins where you want full control.
+Not all liquidity in a bin shifts — only the **shift-eligible portion**. This is tracked per-bin via `shift_liquidity_x` and `shift_liquidity_y`, which are always ≤ the bin's total liquidity.
 
-### Right (Mode 1)
-Liquidity follows the price **upward**. When the price increases, your capital shifts to higher bins. Best for bullish positions — stay in the action during uptrends.
+Shift-eligible liquidity is determined by:
+- **Which positions opted in:** When you set `shift_mode ≠ 0`, your entire liquidity in each bin is added to the bin's shift tracking
+- **Swap-deposited inheritance:** When new tokens enter a bin during a swap (the input side), they inherit the bin's current shift participation ratio. This prevents shift liquidity from being diluted by swap flows.
+- **Withdrawal proportionality:** When tokens leave a bin (the output side of a swap), shift liquidity decreases proportionally.
 
-### Left (Mode 2)
-Liquidity follows the price **downward**. When the price decreases, your capital shifts to lower bins. Useful for downside hedging or mean-reversion strategies.
+The protocol maintains the invariant: `shift_liquidity ≤ liquidity` at all times (enforced with a safety cap after every swap).
 
-### Both (Mode 3)
-Liquidity follows the price in **either direction**. Every bin crossing triggers a shift. Maximum fee capture, but also maximum exposure to impermanent loss.
+## Shift Parameters
 
-## Choosing the right mode
+The pool authority configures shifting behavior:
 
-| Scenario | Recommended Mode | Why |
-|----------|-----------------|-----|
-| Stablecoin pair (USDC/USDT) | Static | Price stays tight; shifting adds no value |
-| Bullish conviction (SOL/USDC) | Right | Track upside, keep earning on the way up |
-| Hedging downside risk | Left | Protect against price drops |
-| Active market making | Both | Capture fees in any direction |
-| Low-liquidity volatile pair | Static | Avoid shifting into adversarial price moves |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `shift_enabled` | Master switch — must be 1 for any shifting to occur | 0 (disabled) |
+| `shift_default_mode` | Default shift mode for new positions | 0 (static) |
+| `max_shift_bins` | Max bins shifted per crossing event | 4 |
+| `shift_cooldown_slots` | Minimum Solana slots between shift operations | 0 (no cooldown) |
 
-## How MnM compares
+### Cooldowns
 
-| Approach | Rebalancing | Latency | Cost | Trust assumption |
-|----------|-------------|---------|------|-----------------|
-| Manual rebalance | You do it | Minutes to hours | Multiple transactions | Yourself |
-| Keeper bots | Off-chain bot | Seconds to minutes | Separate transaction | Bot operator |
-| Vault managers (Kamino, etc.) | Strategy-driven | Minutes | Strategy fees | Vault protocol |
-| **MnM shifting** | **Inline in swap** | **Zero** | **Negligible** | **Solana runtime** |
+Shift cooldowns prevent excessive repositioning during volatile periods. If a cooldown is set, shifts during swaps and manual `move_liquidity` calls are both rate-limited. The last shift slot is tracked in `pool.last_shift_slot`.
 
-MnM eliminates rebalancing latency entirely. Your liquidity moves at the exact moment the price crosses a bin — in the same transaction.
+## Shifting During Swaps — Step by Step
 
-## Important considerations
+1. Swap starts at the active bin
+2. Swap consumes liquidity; fee accumulators update
+3. If the bin is exhausted:
+   a. Find the next active bin via bitmap lookup
+   b. Check if cooldown has expired
+   c. If yes, move all `shift_liquidity_x` and `shift_liquidity_y` from the old bin to the new bin
+   d. Update both bins' liquidity and active_bins bitmap
+   e. Record `last_shift_slot`
+4. Continue swap in the new bin
+5. Repeat until input is consumed or max crossings reached
 
-- **Impermanent loss:** Shifted liquidity follows the price, including reversals. In a sharp move followed by a reversal, shifted positions may underperform static ones. The trade-off is more fee capture during trending periods.
-- **Partial shifting:** Only the "shift liquidity" portion of each bin moves. Non-shifting LPs in the same bin are unaffected. Multiple strategies can coexist in one pool.
-- **Cooldown protection:** Pools can configure a cooldown period between shifts to prevent adversarial manipulation from rapid swap sequences.
-- **Set once, earn forever:** Choose your shift mode when you create a position. Your liquidity adapts automatically from there — no ongoing management required.
+## Example: Trending Market
+
+Consider an LP with a 5-bin wide position around the active price, with Both shift mode:
+
+```
+Initial state (active bin = 10):
+  Bin 8:  [0, 50 Y]  shift: [0, 50]
+  Bin 9:  [0, 100 Y] shift: [0, 100]
+  Bin 10: [50 X, 50 Y] shift: [50, 50]  ← active
+  Bin 11: [100 X, 0]  shift: [100, 0]
+  Bin 12: [50 X, 0]   shift: [50, 0]
+
+After price moves up (active → 11):
+  Bin 8:  [0, 50]    shift: [0, 50]
+  Bin 9:  [0, 100]   shift: [0, 100]
+  Bin 10: [0, 0]     shift: [0, 0]     ← drained, shift liq moved to 11
+  Bin 11: [150 X + shifted, 50 Y shifted] shift: [150, 50]  ← new active
+  Bin 12: [50 X, 0]  shift: [50, 0]
+```
+
+The liquidity that was at the old price didn't go to waste — it followed the market.
+
+## When Not to Shift
+
+Shifting isn't always optimal:
+
+- **Stablecoin pairs**: Price barely moves. Static positions with tight ranges earn the most.
+- **Range-bound markets**: If price oscillates within your range, shifting might move liquidity away unnecessarily.
+- **Highly concentrated single-bin positions**: The shift behavior is most useful when you have liquidity across multiple bins.
+
+## Shift Mode Transitions
+
+Changing shift modes updates the bin-level shift tracking atomically:
+
+- **Static → Shift**: All your liquidity in each bin is added to `shift_liquidity_x/y`
+- **Shift → Static**: All your liquidity is removed from `shift_liquidity_x/y`
+
+No tokens are moved. No fees are lost. The change takes effect immediately.

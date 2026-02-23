@@ -40,7 +40,11 @@ pub struct QuoteOutput {
 ///
 /// For single-array swaps, use `simulate_swap`. For swaps that may cross
 /// array boundaries, use `simulate_swap_multi` with all relevant arrays.
-pub fn simulate_swap(pool: &PoolState, bin_array: &BinArray, input: &QuoteInput) -> Option<QuoteOutput> {
+pub fn simulate_swap(
+    pool: &PoolState,
+    bin_array: &BinArray,
+    input: &QuoteInput,
+) -> Option<QuoteOutput> {
     simulate_swap_multi(pool, &[bin_array], input)
 }
 
@@ -48,7 +52,11 @@ pub fn simulate_swap(pool: &PoolState, bin_array: &BinArray, input: &QuoteInput)
 ///
 /// `bin_arrays` should contain the arrays covering the active bin and adjacent
 /// arrays in the swap direction. Order doesn't matter — they're looked up by index.
-pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &QuoteInput) -> Option<QuoteOutput> {
+pub fn simulate_swap_multi(
+    pool: &PoolState,
+    bin_arrays: &[&BinArray],
+    input: &QuoteInput,
+) -> Option<QuoteOutput> {
     let swap_x_to_y = input.direction == SwapDirection::XtoY;
     let total_fee_bps = pool.lp_fee_bps + pool.protocol_fee_bps;
 
@@ -63,9 +71,18 @@ pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &Q
         bins: [Bin; BINS_PER_ARRAY],
         active_bins: u64,
     }
-    let mut sim_arrays: Vec<(i32, SimArray)> = bin_arrays.iter().map(|ba| {
-        (ba.index, SimArray { bins: ba.bins, active_bins: ba.active_bins })
-    }).collect();
+    let mut sim_arrays: Vec<(i32, SimArray)> = bin_arrays
+        .iter()
+        .map(|ba| {
+            (
+                ba.index,
+                SimArray {
+                    bins: ba.bins,
+                    active_bins: ba.active_bins,
+                },
+            )
+        })
+        .collect();
 
     // Helper: find sim array by index
     fn find_array(arrays: &mut [(i32, SimArray)], idx: i32) -> Option<&mut SimArray> {
@@ -76,7 +93,7 @@ pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &Q
         let arr_idx = cur_bin.div_euclid(BINS_PER_ARRAY as i32);
         let arr = match find_array(&mut sim_arrays, arr_idx) {
             Some(a) => a as *mut SimArray, // Need raw pointer to avoid borrow issues in loop
-            None => break, // Don't have this array — can't continue
+            None => break,                 // Don't have this array — can't continue
         };
         let arr = unsafe { &mut *arr };
 
@@ -88,7 +105,11 @@ pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &Q
         let after_fee = remaining.saturating_sub(fee);
 
         let (out, consumed) = math::compute_swap_amount(
-            after_fee, bin.liquidity_x, bin.liquidity_y, price, swap_x_to_y,
+            after_fee,
+            bin.liquidity_x,
+            bin.liquidity_y,
+            price,
+            swap_x_to_y,
         );
 
         if swap_x_to_y {
@@ -110,10 +131,16 @@ pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &Q
         total_out = total_out.saturating_add(out);
         remaining = remaining.saturating_sub(consumed_with_fee);
 
-        let exhausted = if swap_x_to_y { bin.liquidity_y == 0 } else { bin.liquidity_x == 0 };
+        let exhausted = if swap_x_to_y {
+            bin.liquidity_y == 0
+        } else {
+            bin.liquidity_x == 0
+        };
         if exhausted && remaining > 0 {
             crossings += 1;
-            if crossings > MAX_BIN_CROSSINGS { break; }
+            if crossings > MAX_BIN_CROSSINGS {
+                break;
+            }
 
             let idx = cur_bin.rem_euclid(BINS_PER_ARRAY as i32) as u32;
             let dir = !swap_x_to_y;
@@ -155,7 +182,11 @@ pub fn simulate_swap_multi(pool: &PoolState, bin_arrays: &[&BinArray], input: &Q
         out_amount: total_out,
         fee_amount: total_fee,
         not_enough_liquidity: remaining > 0,
-        fee_pct: if input.amount_in > 0 { total_fee as f64 / input.amount_in as f64 } else { 0.0 },
+        fee_pct: if input.amount_in > 0 {
+            total_fee as f64 / input.amount_in as f64
+        } else {
+            0.0
+        },
         final_active_bin: cur_bin,
         crossings,
     })
@@ -188,7 +219,10 @@ mod tests {
         ba.bins[0].liquidity_y = 1_000_000;
         ba.active_bins = 1; // bit 0 set
 
-        let input = QuoteInput { amount_in: 1000, direction: SwapDirection::XtoY };
+        let input = QuoteInput {
+            amount_in: 1000,
+            direction: SwapDirection::XtoY,
+        };
         let q = simulate_swap(&pool, &ba, &input).unwrap();
 
         assert!(q.out_amount > 0);
@@ -203,7 +237,10 @@ mod tests {
         ba.bins[0].liquidity_y = 10; // Very little Y
         ba.active_bins = 1;
 
-        let input = QuoteInput { amount_in: 1_000_000, direction: SwapDirection::XtoY };
+        let input = QuoteInput {
+            amount_in: 1_000_000,
+            direction: SwapDirection::XtoY,
+        };
         let q = simulate_swap(&pool, &ba, &input).unwrap();
 
         assert!(q.not_enough_liquidity);
@@ -222,7 +259,10 @@ mod tests {
         ba1.bins[63].liquidity_y = 100_000; // Lots in adjacent array
         ba1.active_bins = 1u64 << 63;
 
-        let input = QuoteInput { amount_in: 1000, direction: SwapDirection::XtoY };
+        let input = QuoteInput {
+            amount_in: 1000,
+            direction: SwapDirection::XtoY,
+        };
 
         // Single array: should have insufficient liquidity
         let q1 = simulate_swap(&pool, &ba0, &input).unwrap();
@@ -230,7 +270,10 @@ mod tests {
 
         // Multi array: should fill from both
         let q2 = simulate_swap_multi(&pool, &[&ba0, &ba1], &input).unwrap();
-        assert!(q2.out_amount > q1.out_amount, "multi-array should get more output");
+        assert!(
+            q2.out_amount > q1.out_amount,
+            "multi-array should get more output"
+        );
     }
 
     #[test]
@@ -238,7 +281,10 @@ mod tests {
         let pool = zero_pool(100, 10, 30); // active_bin 100 → array index 1
         let ba = zero_bin_array(0); // but we have array 0
 
-        let input = QuoteInput { amount_in: 1000, direction: SwapDirection::XtoY };
+        let input = QuoteInput {
+            amount_in: 1000,
+            direction: SwapDirection::XtoY,
+        };
         let q = simulate_swap(&pool, &ba, &input).unwrap();
         // Should get zero output since array doesn't match
         assert_eq!(q.out_amount, 0);

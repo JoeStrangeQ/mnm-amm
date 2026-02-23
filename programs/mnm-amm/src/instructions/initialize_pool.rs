@@ -5,9 +5,11 @@ use crate::errors::MnmError;
 use crate::events::PoolCreated;
 use crate::state::PoolState;
 
+/// Accounts required to initialize a new liquidity pool.
 #[derive(Accounts)]
 #[instruction(bin_step: u16)]
 pub struct InitializePool<'info> {
+    /// The pool PDA to initialize (seeded by mint_x + mint_y + bin_step).
     #[account(
         init,
         payer = authority,
@@ -17,20 +19,25 @@ pub struct InitializePool<'info> {
     )]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// Mint of token X.
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y.
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
-    /// Token program for mint X (Token or Token-2022)
+    /// Token program for mint X (Token or Token-2022).
     pub token_program_x: Interface<'info, TokenInterface>,
-    /// Token program for mint Y (Token or Token-2022)
+    /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
 
+    /// The pool creator/admin who pays for account rent and becomes the authority.
     #[account(mut)]
     pub authority: Signer<'info>,
 
+    /// Solana system program for account creation.
     pub system_program: Program<'info, System>,
 }
 
+/// Initialize a new liquidity pool with the specified parameters.
 pub fn handler(
     ctx: Context<InitializePool>,
     bin_step: u16,

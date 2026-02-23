@@ -7,37 +7,90 @@ description: "How LP positions work — providing liquidity, earning fees, and m
 
 A position represents your liquidity in a MnM pool. It tracks which bins you've deposited into, how much you've earned, and how your liquidity behaves during price movements.
 
-## Creating a position
+## Creating a Position
 
-To provide liquidity on MnM, you:
+Providing liquidity on MnM follows these steps:
 
-1. **Choose a pool** — pick the token pair and bin step that matches your strategy
-2. **Select a bin range** — decide the price range where you want to concentrate your capital
-3. **Deposit tokens** — add Token X and Token Y into your chosen bins
-4. **Pick a shift mode** — decide whether your liquidity should follow the market (see [Shift Modes](/concepts/shift-modes))
+1. **Initialize the position** — call `initialize_position` with your desired `lower_bin_id`. This creates a Position PDA that spans up to 64 contiguous bins.
+2. **Ensure BinArrays exist** — call `initialize_bin_array` for any arrays covering your bin range that don't exist yet.
+3. **Add liquidity** — call `add_liquidity` with per-bin deposit amounts (`bin_id`, `amount_x`, `amount_y`).
+4. **Set shift mode** (optional) — call `set_shift_mode` to choose how your liquidity responds to price movement (default: static).
 
-The MnM app handles all of this in a single flow.
+## Position Structure
 
-## Earning fees
+Each position tracks per-bin data across up to 64 bins:
 
-Every swap that passes through one of your bins earns you a share of the trading fees. The more liquidity you have in active bins (bins where trading is happening), the more fees you earn.
+| Field | Description |
+|-------|-------------|
+| `liquidity_x[64]` | Your token X deposited in each bin |
+| `liquidity_y[64]` | Your token Y deposited in each bin |
+| `fee_checkpoint_x[64]` | Per-bin fee growth snapshot for token X |
+| `fee_checkpoint_y[64]` | Per-bin fee growth snapshot for token Y |
+| `fees_owed_x` | Accumulated unclaimed token X fees |
+| `fees_owed_y` | Accumulated unclaimed token Y fees |
+| `shift_mode` | 0=static, 1=right, 2=left, 3=both |
 
-Key points:
-- Fees accumulate automatically — no need to claim after every trade
-- Your earnings are proportional to your share of liquidity in each bin
-- You can claim accumulated fees at any time with no penalty
+The per-bin fee checkpoints are critical for accurate fee accounting. When you modify liquidity in a single bin, fees are settled for that bin before the modification — ensuring you receive exactly what you've earned.
 
-## Managing your position
+## Earning Fees
 
-Once your position is live, you can:
+Every swap that passes through one of your bins earns you a share of the trading fees. Your share is proportional to your liquidity in that bin relative to the bin's `total_shares`:
 
-- **Add more liquidity** — deposit additional tokens into your existing bin range
-- **Remove liquidity** — withdraw some or all of your capital at any time
-- **Claim fees** — collect your accumulated trading fee earnings
-- **Change shift mode** — switch between Static, Right, Left, or Both to adapt to market conditions
-- **Close position** — remove all liquidity and reclaim your account rent
+```
+your_fees = (fee_growth_current - your_checkpoint) × your_shares >> 64
+```
 
-## Position strategy tips
+Key properties:
+- **Passive accumulation** — fees build up automatically with every swap through your bins
+- **Per-bin precision** — each bin has its own fee accumulator, so high-volume bins earn more
+- **No claiming penalty** — claim whenever you want; there's no advantage to claiming frequently or infrequently
+- **Wrapping arithmetic** — fee accumulators use Q64.64 with wrapping add/sub, so they never overflow destructively
+
+## Managing Your Position
+
+### Add More Liquidity
+
+Call `add_liquidity` with additional deposits. Pending fees on affected bins are automatically settled before the deposit to prevent fee dilution.
+
+### Remove Liquidity
+
+Call `remove_liquidity` with the bin IDs and share amounts to withdraw. Tokens are returned proportional to your share of each bin's current composition:
+
+```
+your_token_x = bin.liquidity_x × (your_shares / bin.total_shares)
+your_token_y = bin.liquidity_y × (your_shares / bin.total_shares)
+```
+
+Pending fees are settled before withdrawal.
+
+### Claim Fees
+
+Call `claim_fees` to collect accumulated trading fee earnings. This updates your fee checkpoints and transfers owed tokens from the pool vaults to your wallet.
+
+### Change Shift Mode
+
+Call `set_shift_mode` to switch between Static (0), Right (1), Left (2), or Both (3). When transitioning:
+- **Static → Shift:** Your liquidity in each bin is added to the bin's `shift_liquidity` tracking
+- **Shift → Static:** Your liquidity is removed from `shift_liquidity` tracking
+
+This happens atomically — no withdrawal/redeposit needed.
+
+### Move Liquidity
+
+Call `move_liquidity` to manually reposition liquidity between bins within the same BinArray. Up to 10 bin pairs can be moved per instruction. Useful for:
+- Manual rebalancing strategies
+- Repositioning after large price moves
+- Keeper-driven automation
+
+Shift cooldowns apply to `move_liquidity` as well — if a cooldown is configured and active, the instruction will reject.
+
+### Close Position
+
+Once all liquidity is withdrawn and all fees are claimed, call `close_position` to reclaim the account's rent (~0.02 SOL). The instruction verifies:
+- All `liquidity_x` and `liquidity_y` entries are zero
+- `fees_owed_x` and `fees_owed_y` are zero
+
+## Position Strategy Tips
 
 **Narrow ranges** concentrate your capital in fewer bins around the current price. This earns more fees per dollar when the price stays in range, but goes idle faster if it moves away.
 
@@ -45,13 +98,15 @@ Once your position is live, you can:
 
 **Shift modes** add a third dimension. With shifting enabled, even a narrow range can stay productive during trends — your liquidity moves to follow the action.
 
-| Strategy | Range | Shift Mode | Best for |
+| Strategy | Range | Shift Mode | Best For |
 |----------|-------|------------|----------|
 | Conservative LP | Wide | Static | Set-and-forget, low maintenance |
-| Active LP | Narrow | Both | Maximum fee capture, active monitoring |
+| Active LP | Narrow | Both | Maximum fee capture |
 | Trend follower | Medium | Right or Left | Directional conviction |
 | Stablecoin LP | Very narrow | Static | Tight-range stable pairs |
 
-## Multiple positions
+## Multiple Positions
 
-You can have multiple positions in the same pool at different price ranges. This lets you implement layered strategies — for example, a tight Static position at the current price plus a wider Right-shifting position to capture upside.
+You can have multiple positions in the same pool at different `lower_bin_id` values. This lets you implement layered strategies — for example, a tight Static position at the current price plus a wider Right-shifting position to capture upside.
+
+Each position is a separate PDA: `["position", pool, owner, &lower_bin_id.to_le_bytes()]`.

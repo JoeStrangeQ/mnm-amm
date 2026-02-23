@@ -4,60 +4,72 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::errors::MnmError;
 use crate::events::SwapExecuted;
 use crate::math::{bin_math, bitmap, fee_math};
-use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, TickMap};
+use crate::state::{BinArray, PoolState, TickMap, BINS_PER_ARRAY};
 use crate::token_utils;
 
 const MAX_BIN_CROSSINGS: u8 = 4;
 
+/// Accounts required to execute a swap through the pool.
 #[derive(Accounts)]
 pub struct Swap<'info> {
+    /// The pool to swap through.
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The tick map for active bin traversal during the swap.
     #[account(
         mut,
         has_one = pool,
     )]
     pub tick_map: AccountLoader<'info, TickMap>,
 
+    /// The bin array containing the active bins for this swap.
     #[account(mut)]
     pub bin_array: AccountLoader<'info, BinArray>,
 
+    /// Mint of token X.
     pub token_mint_x: Box<InterfaceAccount<'info, Mint>>,
+    /// Mint of token Y.
     pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
 
+    /// Pool's token X vault PDA.
     #[account(
         mut,
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Pool's token Y vault PDA.
     #[account(
         mut,
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's input token account (sends tokens to the pool).
     #[account(
         mut,
         constraint = user_token_in.owner == user.key() @ MnmError::Unauthorized,
     )]
     pub user_token_in: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// User's output token account (receives tokens from the pool).
     #[account(
         mut,
         constraint = user_token_out.owner == user.key() @ MnmError::Unauthorized,
     )]
     pub user_token_out: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The user initiating the swap.
     pub user: Signer<'info>,
 
-    /// Token program for the input token
+    /// Token program for the input token (Token or Token-2022).
     pub token_program_in: Interface<'info, TokenInterface>,
-    /// Token program for the output token
+    /// Token program for the output token (Token or Token-2022).
     pub token_program_out: Interface<'info, TokenInterface>,
 }
 
+/// Execute a swap through the pool's bins.
 pub fn handler(
     ctx: Context<Swap>,
     amount_in: u64,
@@ -86,8 +98,14 @@ pub fn handler(
     } else {
         (pool.token_program_y, pool.token_program_x)
     };
-    require!(ctx.accounts.token_program_in.key() == expected_tp_in, MnmError::InvalidTokenProgram);
-    require!(ctx.accounts.token_program_out.key() == expected_tp_out, MnmError::InvalidTokenProgram);
+    require!(
+        ctx.accounts.token_program_in.key() == expected_tp_in,
+        MnmError::InvalidTokenProgram
+    );
+    require!(
+        ctx.accounts.token_program_out.key() == expected_tp_out,
+        MnmError::InvalidTokenProgram
+    );
 
     let tick_map = ctx.accounts.tick_map.load()?;
     let mut bin_array = ctx.accounts.bin_array.load_mut()?;
@@ -104,7 +122,10 @@ pub fn handler(
 
     while remaining_in > 0 && crossings <= MAX_BIN_CROSSINGS {
         let expected_array_index = current_bin_id.div_euclid(BINS_PER_ARRAY as i32);
-        require!(expected_array_index == bin_array.index, MnmError::InvalidBinArrayIndex);
+        require!(
+            expected_array_index == bin_array.index,
+            MnmError::InvalidBinArrayIndex
+        );
 
         let inner_index = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
         let bin = &mut bin_array.bins[inner_index];
@@ -135,7 +156,10 @@ pub fn handler(
                     .unwrap_or(0) as u64;
                 bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_add(shift_add);
             }
-            bin.liquidity_x = bin.liquidity_x.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
+            bin.liquidity_x = bin
+                .liquidity_x
+                .checked_add(amount_consumed)
+                .ok_or(MnmError::MathOverflow)?;
             bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
             // Reduce shift on output side proportionally
             if bin.shift_liquidity_y > 0 && amount_out > 0 {
@@ -157,7 +181,10 @@ pub fn handler(
                     .unwrap_or(0) as u64;
                 bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_add(shift_add);
             }
-            bin.liquidity_y = bin.liquidity_y.checked_add(amount_consumed).ok_or(MnmError::MathOverflow)?;
+            bin.liquidity_y = bin
+                .liquidity_y
+                .checked_add(amount_consumed)
+                .ok_or(MnmError::MathOverflow)?;
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
             if bin.shift_liquidity_x > 0 && amount_out > 0 {
                 let old_liq_x = bin.liquidity_x.saturating_add(amount_out);
@@ -190,12 +217,24 @@ pub fn handler(
 
         let total_bin_liquidity = bin.liquidity_x.saturating_add(bin.liquidity_y);
         if swap_x_to_y {
-            bin.fee_growth_x = fee_math::update_fee_growth(bin.fee_growth_x, lp_fee, total_bin_liquidity);
-            pool.fee_growth_global_x = fee_math::update_fee_growth(pool.fee_growth_global_x, lp_fee, pool.total_liquidity_x.saturating_add(pool.total_liquidity_y));
+            bin.fee_growth_x =
+                fee_math::update_fee_growth(bin.fee_growth_x, lp_fee, total_bin_liquidity);
+            pool.fee_growth_global_x = fee_math::update_fee_growth(
+                pool.fee_growth_global_x,
+                lp_fee,
+                pool.total_liquidity_x
+                    .saturating_add(pool.total_liquidity_y),
+            );
             pool.protocol_fees_x = pool.protocol_fees_x.saturating_add(protocol_fee);
         } else {
-            bin.fee_growth_y = fee_math::update_fee_growth(bin.fee_growth_y, lp_fee, total_bin_liquidity);
-            pool.fee_growth_global_y = fee_math::update_fee_growth(pool.fee_growth_global_y, lp_fee, pool.total_liquidity_x.saturating_add(pool.total_liquidity_y));
+            bin.fee_growth_y =
+                fee_math::update_fee_growth(bin.fee_growth_y, lp_fee, total_bin_liquidity);
+            pool.fee_growth_global_y = fee_math::update_fee_growth(
+                pool.fee_growth_global_y,
+                lp_fee,
+                pool.total_liquidity_x
+                    .saturating_add(pool.total_liquidity_y),
+            );
             pool.protocol_fees_y = pool.protocol_fees_y.saturating_add(protocol_fee);
         }
 
@@ -211,7 +250,10 @@ pub fn handler(
 
         if bin_exhausted && remaining_in > 0 {
             crossings += 1;
-            require!(crossings <= MAX_BIN_CROSSINGS, MnmError::MaxCrossingsExceeded);
+            require!(
+                crossings <= MAX_BIN_CROSSINGS,
+                MnmError::MaxCrossingsExceeded
+            );
 
             let inner_idx = current_bin_id.rem_euclid(BINS_PER_ARRAY as i32) as u32;
             let direction = !swap_x_to_y;
@@ -234,7 +276,10 @@ pub fn handler(
                     {
                         let cooldown_active = if pool.shift_cooldown_slots > 0 {
                             let clock = Clock::get()?;
-                            clock.slot < pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots)
+                            clock.slot
+                                < pool
+                                    .last_shift_slot
+                                    .saturating_add(pool.shift_cooldown_slots)
                         } else {
                             false
                         };
@@ -252,19 +297,31 @@ pub fn handler(
                                 if should_shift {
                                     bin_array.bins[old_inner_index].shift_liquidity_x = 0;
                                     bin_array.bins[old_inner_index].shift_liquidity_y = 0;
-                                    bin_array.bins[old_inner_index].liquidity_x =
-                                        bin_array.bins[old_inner_index].liquidity_x.saturating_sub(sx);
-                                    bin_array.bins[old_inner_index].liquidity_y =
-                                        bin_array.bins[old_inner_index].liquidity_y.saturating_sub(sy);
+                                    bin_array.bins[old_inner_index].liquidity_x = bin_array.bins
+                                        [old_inner_index]
+                                        .liquidity_x
+                                        .saturating_sub(sx);
+                                    bin_array.bins[old_inner_index].liquidity_y = bin_array.bins
+                                        [old_inner_index]
+                                        .liquidity_y
+                                        .saturating_sub(sy);
 
-                                    bin_array.bins[new_inner_index].shift_liquidity_x =
-                                        bin_array.bins[new_inner_index].shift_liquidity_x.saturating_add(sx);
-                                    bin_array.bins[new_inner_index].shift_liquidity_y =
-                                        bin_array.bins[new_inner_index].shift_liquidity_y.saturating_add(sy);
-                                    bin_array.bins[new_inner_index].liquidity_x =
-                                        bin_array.bins[new_inner_index].liquidity_x.saturating_add(sx);
-                                    bin_array.bins[new_inner_index].liquidity_y =
-                                        bin_array.bins[new_inner_index].liquidity_y.saturating_add(sy);
+                                    bin_array.bins[new_inner_index].shift_liquidity_x = bin_array
+                                        .bins[new_inner_index]
+                                        .shift_liquidity_x
+                                        .saturating_add(sx);
+                                    bin_array.bins[new_inner_index].shift_liquidity_y = bin_array
+                                        .bins[new_inner_index]
+                                        .shift_liquidity_y
+                                        .saturating_add(sy);
+                                    bin_array.bins[new_inner_index].liquidity_x = bin_array.bins
+                                        [new_inner_index]
+                                        .liquidity_x
+                                        .saturating_add(sx);
+                                    bin_array.bins[new_inner_index].liquidity_y = bin_array.bins
+                                        [new_inner_index]
+                                        .liquidity_y
+                                        .saturating_add(sy);
 
                                     if bin_array.bins[old_inner_index].liquidity_x == 0
                                         && bin_array.bins[old_inner_index].liquidity_y == 0
@@ -310,7 +367,18 @@ pub fn handler(
         &[pool_bump],
     ];
 
-    let (vault_in, vault_out, user_in, user_out, mint_in, mint_out, tp_in, tp_out, decimals_in, decimals_out) = if swap_x_to_y {
+    let (
+        vault_in,
+        vault_out,
+        user_in,
+        user_out,
+        mint_in,
+        mint_out,
+        tp_in,
+        tp_out,
+        decimals_in,
+        decimals_out,
+    ) = if swap_x_to_y {
         (
             ctx.accounts.token_vault_x.to_account_info(),
             ctx.accounts.token_vault_y.to_account_info(),
@@ -352,15 +420,24 @@ pub fn handler(
         effective_consumed.saturating_add(fee)
     };
     token_utils::transfer_from_user(
-        &tp_in, &user_in, &vault_in, &mint_in,
+        &tp_in,
+        &user_in,
+        &vault_in,
+        &mint_in,
         &ctx.accounts.user.to_account_info(),
-        actual_in, decimals_in,
+        actual_in,
+        decimals_in,
     )?;
 
     token_utils::transfer_from_vault(
-        &tp_out, &vault_out, &user_out, &mint_out,
+        &tp_out,
+        &vault_out,
+        &user_out,
+        &mint_out,
         &ctx.accounts.pool.to_account_info(),
-        total_out, decimals_out, signer_seeds,
+        total_out,
+        decimals_out,
+        signer_seeds,
     )?;
 
     emit!(SwapExecuted {
