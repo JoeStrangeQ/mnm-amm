@@ -1314,6 +1314,7 @@ function deserializeBin(raw: any): Bin {
     feeGrowthY: raw.feeGrowthY as BN,
     shiftLiquidityX: raw.shiftLiquidityX as BN,
     shiftLiquidityY: raw.shiftLiquidityY as BN,
+    totalShares: raw.totalShares as BN,
   };
 }
 

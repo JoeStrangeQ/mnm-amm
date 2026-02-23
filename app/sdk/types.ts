@@ -93,6 +93,8 @@ export interface Bin {
   shiftLiquidityX: BN;
   /** Token Y liquidity that shifts with price (subset of liquidityY). */
   shiftLiquidityY: BN;
+  /** Total LP shares outstanding in this bin (for multi-LP support). */
+  totalShares: BN;
 }
 
 /**

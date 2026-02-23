@@ -1,12 +1,12 @@
 import type { Idl } from "@coral-xyz/anchor";
 
 export const MNM_IDL: Idl = {
-  "address": "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5",
+  "address": "AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo",
   "metadata": {
     "name": "mnm_amm",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "spec": "0.1.0",
-    "description": "MnM: Dynamic Bin Shifting AMM on Solana"
+    "description": "MnM AMM \u2014 Dynamic Bin Shifting Concentrated Liquidity Market Maker on Solana"
   },
   "instructions": [
     {
@@ -27,6 +27,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The liquidity pool to deposit into."
+          ],
           "writable": true,
           "relations": [
             "tick_map",
@@ -35,40 +38,70 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "tick_map",
+          "docs": [
+            "The tick map tracking active bins for this pool."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array containing the target bins for deposit."
+          ],
           "writable": true
         },
         {
           "name": "position",
+          "docs": [
+            "The LP's position account to credit liquidity to."
+          ],
           "writable": true
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault PDA receiving deposited tokens."
+          ],
           "writable": true
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault PDA receiving deposited tokens."
+          ],
           "writable": true
         },
         {
           "name": "user_token_x",
+          "docs": [
+            "User's token X account to transfer from."
+          ],
           "writable": true
         },
         {
           "name": "user_token_y",
+          "docs": [
+            "User's token Y account to transfer from."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The LP owner signing the transaction."
+          ],
           "writable": true,
           "signer": true,
           "relations": [
@@ -78,13 +111,13 @@ export const MNM_IDL: Idl = {
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y"
+            "Token program for mint Y (Token or Token-2022)."
           ]
         }
       ],
@@ -119,6 +152,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool this position belongs to."
+          ],
           "relations": [
             "position",
             "bin_array"
@@ -126,35 +162,62 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "position",
+          "docs": [
+            "The LP's position with accumulated fees to claim."
+          ],
           "writable": true
         },
         {
-          "name": "bin_array"
+          "name": "bin_array",
+          "docs": [
+            "The bin array containing this position's bins (for fee growth lookup)."
+          ]
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault PDA to transfer fees from."
+          ],
           "writable": true
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault PDA to transfer fees from."
+          ],
           "writable": true
         },
         {
           "name": "user_token_x",
+          "docs": [
+            "User's token X account to receive claimed fees."
+          ],
           "writable": true
         },
         {
           "name": "user_token_y",
+          "docs": [
+            "User's token Y account to receive claimed fees."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The position owner claiming the fees."
+          ],
           "signer": true,
           "relations": [
             "position"
@@ -163,13 +226,13 @@ export const MNM_IDL: Idl = {
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y"
+            "Token program for mint Y (Token or Token-2022)."
           ]
         }
       ],
@@ -193,44 +256,157 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool from which to claim protocol fees."
+          ],
           "writable": true
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault PDA holding the fees."
+          ],
           "writable": true
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault PDA holding the fees."
+          ],
           "writable": true
         },
         {
           "name": "recipient_x",
+          "docs": [
+            "Authority's token X account to receive claimed fees."
+          ],
           "writable": true
         },
         {
           "name": "recipient_y",
+          "docs": [
+            "Authority's token Y account to receive claimed fees."
+          ],
           "writable": true
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority claiming the fees."
+          ],
           "signer": true
         },
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y"
+            "Token program for mint Y (Token or Token-2022)."
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_bin_array",
+      "docs": [
+        "Close an empty bin array and reclaim rent (pool authority or deploy authority)."
+      ],
+      "discriminator": [
+        68,
+        174,
+        88,
+        80,
+        181,
+        204,
+        19,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "bin_array",
+          "docs": [
+            "The bin array to close."
+          ],
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "docs": [
+            "The pool this bin array belongs to."
+          ]
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Authority receiving rent \u2014 must be pool authority or deploy authority."
+          ],
+          "writable": true,
+          "signer": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_pool",
+      "docs": [
+        "Close an empty pool and reclaim rent (authority only)."
+      ],
+      "discriminator": [
+        140,
+        189,
+        209,
+        23,
+        239,
+        62,
+        239,
+        11
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "docs": [
+            "The pool to close. Must have zero liquidity and zero protocol fees."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault (must be empty)."
+          ]
+        },
+        {
+          "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault (must be empty)."
+          ]
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The pool authority who receives reclaimed rent."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "pool"
           ]
         }
       ],
@@ -254,20 +430,168 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool this position belongs to."
+          ],
           "relations": [
             "position"
           ]
         },
         {
           "name": "position",
+          "docs": [
+            "The position to close. Must have zero liquidity and zero unclaimed fees."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The position owner who receives reclaimed rent."
+          ],
           "writable": true,
           "signer": true,
           "relations": [
             "position"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_tick_map",
+      "docs": [
+        "Close a tick map and reclaim rent (pool authority or deploy authority)."
+      ],
+      "discriminator": [
+        95,
+        189,
+        157,
+        65,
+        127,
+        248,
+        32,
+        205
+      ],
+      "accounts": [
+        {
+          "name": "tick_map",
+          "docs": [
+            "The tick map to close."
+          ],
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "docs": [
+            "The pool this tick map belongs to."
+          ]
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Authority receiving rent \u2014 must be pool authority or deploy authority."
+          ],
+          "writable": true,
+          "signer": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_vaults",
+      "docs": [
+        "Close both vault token accounts and reclaim rent (pool must still exist)."
+      ],
+      "discriminator": [
+        77,
+        80,
+        35,
+        213,
+        54,
+        178,
+        48,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "docs": [
+            "The pool whose vaults are being closed \u2014 must still exist for PDA signing."
+          ]
+        },
+        {
+          "name": "token_vault_x",
+          "docs": [
+            "Token X vault PDA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  120
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_vault_y",
+          "docs": [
+            "Token Y vault PDA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Authority receiving rent \u2014 must be pool authority."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program_x",
+          "docs": [
+            "Token program for vault X."
+          ]
+        },
+        {
+          "name": "token_program_y",
+          "docs": [
+            "Token program for vault Y."
           ]
         }
       ],
@@ -291,10 +615,16 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to configure shift parameters for."
+          ],
           "writable": true
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority allowed to configure shifting."
+          ],
           "signer": true
         }
       ],
@@ -335,10 +665,16 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool this bin array belongs to."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array PDA to initialize (seeded by pool + index)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -369,11 +705,17 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority paying for the account rent."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "system_program",
+          "docs": [
+            "Solana system program for account creation."
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -402,6 +744,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool PDA to initialize (seeded by mint_x + mint_y + bin_step)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -430,30 +775,42 @@ export const MNM_IDL: Idl = {
           }
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X (Token or Token-2022)"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y (Token or Token-2022)"
+            "Token program for mint Y (Token or Token-2022)."
           ]
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool creator/admin who pays for account rent and becomes the authority."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "system_program",
+          "docs": [
+            "Solana system program for account creation."
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -493,10 +850,16 @@ export const MNM_IDL: Idl = {
       ],
       "accounts": [
         {
-          "name": "pool"
+          "name": "pool",
+          "docs": [
+            "The pool this position will provide liquidity to."
+          ]
         },
         {
           "name": "position",
+          "docs": [
+            "The position PDA to initialize (seeded by pool + owner + lower_bin_id)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -530,11 +893,17 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "owner",
+          "docs": [
+            "The LP owner who pays for account rent and owns the position."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "system_program",
+          "docs": [
+            "Solana system program for account creation."
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -563,10 +932,16 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool this tick map will track active bins for."
+          ],
           "writable": true
         },
         {
           "name": "tick_map",
+          "docs": [
+            "The tick map PDA to initialize (seeded by pool)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -592,11 +967,17 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority paying for account rent."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "system_program",
+          "docs": [
+            "Solana system program for account creation."
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -620,16 +1001,28 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to create vaults for."
+          ],
           "writable": true
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X (must match pool's token_mint_x)."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y (must match pool's token_mint_y)."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Token X vault PDA (seeded by pool, authority = pool PDA)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -654,6 +1047,9 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Token Y vault PDA (seeded by pool, authority = pool PDA)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -678,23 +1074,76 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority paying for vault account rent."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X (Token or Token-2022)"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y (Token or Token-2022)"
+            "Token program for mint Y (Token or Token-2022)."
           ]
         },
         {
           "name": "system_program",
+          "docs": [
+            "Solana system program for account creation."
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "migrate_bin_array",
+      "docs": [
+        "Migrate a BinArray to the new layout with per-bin total_shares (authority only)."
+      ],
+      "discriminator": [
+        17,
+        23,
+        159,
+        211,
+        101,
+        184,
+        41,
+        241
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "docs": [
+            "Pool that owns this bin array. Used for authority validation."
+          ]
+        },
+        {
+          "name": "bin_array",
+          "docs": [
+            "The BinArray account to migrate from old (64-byte bins) to new (80-byte bins) layout."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The signer authorized to run migrations (pool authority or deploy authority)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "Solana system program for rent transfer."
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -718,6 +1167,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool containing the bins."
+          ],
           "writable": true,
           "relations": [
             "tick_map",
@@ -726,18 +1178,30 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "tick_map",
+          "docs": [
+            "The tick map tracking active bins (updated on source/dest changes)."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array containing both source and destination bins."
+          ],
           "writable": true
         },
         {
           "name": "position",
+          "docs": [
+            "The LP's position whose liquidity is being moved."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The position owner initiating the move."
+          ],
           "signer": true,
           "relations": [
             "position"
@@ -783,10 +1247,55 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to pause or unpause."
+          ],
           "writable": true
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority who is allowed to toggle pause state."
+          ],
+          "signer": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reconcile_pool",
+      "docs": [
+        "Reconcile pool liquidity totals by summing actual bin liquidity (authority only)."
+      ],
+      "discriminator": [
+        35,
+        112,
+        53,
+        244,
+        17,
+        122,
+        104,
+        191
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "docs": [
+            "The pool whose liquidity totals will be recalculated."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bin_array",
+          "docs": [
+            "The bin array to sum liquidity from."
+          ]
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The pool authority triggering reconciliation."
+          ],
           "signer": true
         }
       ],
@@ -810,6 +1319,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to withdraw liquidity from."
+          ],
           "writable": true,
           "relations": [
             "tick_map",
@@ -818,40 +1330,70 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "tick_map",
+          "docs": [
+            "The tick map tracking active bins (updated when bins become empty)."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array containing the bins to withdraw from."
+          ],
           "writable": true
         },
         {
           "name": "position",
+          "docs": [
+            "The LP's position to withdraw liquidity from."
+          ],
           "writable": true
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault PDA to transfer withdrawn tokens from."
+          ],
           "writable": true
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault PDA to transfer withdrawn tokens from."
+          ],
           "writable": true
         },
         {
           "name": "user_token_x",
+          "docs": [
+            "User's token X account to receive withdrawn tokens."
+          ],
           "writable": true
         },
         {
           "name": "user_token_y",
+          "docs": [
+            "User's token Y account to receive withdrawn tokens."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The LP owner withdrawing liquidity."
+          ],
           "signer": true,
           "relations": [
             "position"
@@ -860,13 +1402,13 @@ export const MNM_IDL: Idl = {
         {
           "name": "token_program_x",
           "docs": [
-            "Token program for mint X"
+            "Token program for mint X (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_y",
           "docs": [
-            "Token program for mint Y"
+            "Token program for mint Y (Token or Token-2022)."
           ]
         }
       ],
@@ -903,6 +1445,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool this position belongs to."
+          ],
           "relations": [
             "position",
             "bin_array"
@@ -910,14 +1455,23 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "position",
+          "docs": [
+            "The position whose shift mode is being changed."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array covering this position's bins (for updating shift liquidity)."
+          ],
           "writable": true
         },
         {
           "name": "owner",
+          "docs": [
+            "The position owner changing the shift mode."
+          ],
           "signer": true,
           "relations": [
             "position"
@@ -949,6 +1503,9 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to swap through."
+          ],
           "writable": true,
           "relations": [
             "tick_map"
@@ -956,48 +1513,75 @@ export const MNM_IDL: Idl = {
         },
         {
           "name": "tick_map",
+          "docs": [
+            "The tick map for active bin traversal during the swap."
+          ],
           "writable": true
         },
         {
           "name": "bin_array",
+          "docs": [
+            "The bin array containing the active bins for this swap."
+          ],
           "writable": true
         },
         {
-          "name": "token_mint_x"
+          "name": "token_mint_x",
+          "docs": [
+            "Mint of token X."
+          ]
         },
         {
-          "name": "token_mint_y"
+          "name": "token_mint_y",
+          "docs": [
+            "Mint of token Y."
+          ]
         },
         {
           "name": "token_vault_x",
+          "docs": [
+            "Pool's token X vault PDA."
+          ],
           "writable": true
         },
         {
           "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault PDA."
+          ],
           "writable": true
         },
         {
           "name": "user_token_in",
+          "docs": [
+            "User's input token account (sends tokens to the pool)."
+          ],
           "writable": true
         },
         {
           "name": "user_token_out",
+          "docs": [
+            "User's output token account (receives tokens from the pool)."
+          ],
           "writable": true
         },
         {
           "name": "user",
+          "docs": [
+            "The user initiating the swap."
+          ],
           "signer": true
         },
         {
           "name": "token_program_in",
           "docs": [
-            "Token program for the input token"
+            "Token program for the input token (Token or Token-2022)."
           ]
         },
         {
           "name": "token_program_out",
           "docs": [
-            "Token program for the output token"
+            "Token program for the output token (Token or Token-2022)."
           ]
         }
       ],
@@ -1034,10 +1618,16 @@ export const MNM_IDL: Idl = {
       "accounts": [
         {
           "name": "pool",
+          "docs": [
+            "The pool to pause or unpause."
+          ],
           "writable": true
         },
         {
           "name": "authority",
+          "docs": [
+            "The pool authority who is allowed to toggle pause state."
+          ],
           "signer": true
         }
       ],
@@ -1152,6 +1742,19 @@ export const MNM_IDL: Idl = {
       ]
     },
     {
+      "name": "PoolClosed",
+      "discriminator": [
+        106,
+        46,
+        29,
+        231,
+        42,
+        44,
+        73,
+        119
+      ]
+    },
+    {
       "name": "PoolCreated",
       "discriminator": [
         202,
@@ -1175,6 +1778,19 @@ export const MNM_IDL: Idl = {
         164,
         150,
         122
+      ]
+    },
+    {
+      "name": "PoolReconciled",
+      "discriminator": [
+        137,
+        141,
+        41,
+        128,
+        95,
+        42,
+        68,
+        119
       ]
     },
     {
@@ -1353,6 +1969,41 @@ export const MNM_IDL: Idl = {
       "code": 6021,
       "name": "ShiftCooldownActive",
       "msg": "Shift cooldown is active, try again later"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidAccountSize",
+      "msg": "Invalid account size"
+    },
+    {
+      "code": 6023,
+      "name": "AlreadyInitialized",
+      "msg": "Account already migrated"
+    },
+    {
+      "code": 6024,
+      "name": "PoolNotEmpty",
+      "msg": "Pool still has liquidity, protocol fees, or non-empty vaults"
+    },
+    {
+      "code": 6025,
+      "name": "BinArrayNotEmpty",
+      "msg": "Bin array still has liquidity"
+    },
+    {
+      "code": 6026,
+      "name": "TickMapPoolMismatch",
+      "msg": "Tick map does not belong to this pool"
+    },
+    {
+      "code": 6027,
+      "name": "VaultNotEmpty",
+      "msg": "Vault token account is not empty"
+    },
+    {
+      "code": 6028,
+      "name": "PoolAlreadyClosed",
+      "msg": "Pool account is already closed"
     }
   ],
   "types": [
@@ -1408,6 +2059,20 @@ export const MNM_IDL: Idl = {
             "name": "shift_liquidity_y",
             "docs": [
               "Token Y liquidity that shifts with price (subset of liquidity_y)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_shares",
+            "docs": [
+              "Total LP shares outstanding in this bin (for multi-LP support)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "_bin_reserved",
+            "docs": [
+              "Padding to satisfy 16-byte alignment (u128 requires struct size % 16 == 0)"
             ],
             "type": "u64"
           }
@@ -1468,7 +2133,7 @@ export const MNM_IDL: Idl = {
           {
             "name": "bins",
             "docs": [
-              "The 64 bins in this array (4096 bytes)"
+              "The 64 bins in this array (5120 bytes)"
             ],
             "type": {
               "array": [
@@ -1506,27 +2171,45 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "FeesClaimed",
+      "docs": [
+        "Emitted when an LP claims accumulated trading fees."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool from which fees were claimed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position that earned the fees."
+            ],
             "type": "pubkey"
           },
           {
             "name": "owner",
+            "docs": [
+              "The LP owner receiving the fees."
+            ],
             "type": "pubkey"
           },
           {
             "name": "fees_x",
+            "docs": [
+              "Amount of token X fees claimed."
+            ],
             "type": "u64"
           },
           {
             "name": "fees_y",
+            "docs": [
+              "Amount of token Y fees claimed."
+            ],
             "type": "u64"
           }
         ]
@@ -1534,31 +2217,52 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "LiquidityAdded",
+      "docs": [
+        "Emitted when liquidity is added to a position."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool receiving liquidity."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position that received liquidity."
+            ],
             "type": "pubkey"
           },
           {
             "name": "owner",
+            "docs": [
+              "The LP owner who deposited."
+            ],
             "type": "pubkey"
           },
           {
             "name": "total_x",
+            "docs": [
+              "Total token X deposited across all bins."
+            ],
             "type": "u64"
           },
           {
             "name": "total_y",
+            "docs": [
+              "Total token Y deposited across all bins."
+            ],
             "type": "u64"
           },
           {
             "name": "bin_count",
+            "docs": [
+              "Number of bins that received liquidity."
+            ],
             "type": "u8"
           }
         ]
@@ -1566,23 +2270,38 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "LiquidityMoved",
+      "docs": [
+        "Emitted when liquidity is moved between bins within a position."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool where liquidity was moved."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position whose liquidity was moved."
+            ],
             "type": "pubkey"
           },
           {
             "name": "owner",
+            "docs": [
+              "The position owner who initiated the move."
+            ],
             "type": "pubkey"
           },
           {
             "name": "move_count",
+            "docs": [
+              "Number of bin-to-bin moves performed."
+            ],
             "type": "u8"
           }
         ]
@@ -1590,19 +2309,31 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "LiquidityParam",
+      "docs": [
+        "Parameters for adding liquidity to a single bin."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "bin_id",
+            "docs": [
+              "The bin ID to deposit into."
+            ],
             "type": "i32"
           },
           {
             "name": "amount_x",
+            "docs": [
+              "Amount of token X to deposit into this bin."
+            ],
             "type": "u64"
           },
           {
             "name": "amount_y",
+            "docs": [
+              "Amount of token Y to deposit into this bin."
+            ],
             "type": "u64"
           }
         ]
@@ -1610,63 +2341,130 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "LiquidityRemoved",
+      "docs": [
+        "Emitted when liquidity is removed from a position."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool from which liquidity was removed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position that had liquidity removed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "owner",
+            "docs": [
+              "The LP owner who withdrew."
+            ],
             "type": "pubkey"
           },
           {
             "name": "total_x",
+            "docs": [
+              "Total token X withdrawn across all bins."
+            ],
             "type": "u64"
           },
           {
             "name": "total_y",
+            "docs": [
+              "Total token Y withdrawn across all bins."
+            ],
             "type": "u64"
           },
           {
             "name": "bin_count",
+            "docs": [
+              "Number of bins from which liquidity was removed."
+            ],
             "type": "u8"
           }
         ]
       }
     },
     {
-      "name": "PoolCreated",
+      "name": "PoolClosed",
+      "docs": [
+        "Emitted when an empty pool is closed and rent reclaimed."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool account that was closed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "authority",
+            "docs": [
+              "The authority who closed the pool and received rent."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "docs": [
+        "Emitted when a new liquidity pool is created."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "docs": [
+              "The pool account address."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "The pool creator/admin authority."
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_mint_x",
+            "docs": [
+              "Mint address of token X."
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_mint_y",
+            "docs": [
+              "Mint address of token Y."
+            ],
             "type": "pubkey"
           },
           {
             "name": "bin_step",
+            "docs": [
+              "Basis points between bin prices (e.g. 10 = 0.10%)."
+            ],
             "type": "u16"
           },
           {
             "name": "active_bin_id",
+            "docs": [
+              "The initial active bin ID (determines starting price)."
+            ],
             "type": "i32"
           }
         ]
@@ -1674,20 +2472,85 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "PoolPausedEvent",
+      "docs": [
+        "Emitted when a pool is paused or unpaused by the authority."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool that was paused/unpaused."
+            ],
             "type": "pubkey"
           },
           {
             "name": "authority",
+            "docs": [
+              "The authority who toggled the pause state."
+            ],
             "type": "pubkey"
           },
           {
             "name": "paused",
+            "docs": [
+              "True if pool is now paused, false if unpaused."
+            ],
             "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolReconciled",
+      "docs": [
+        "Emitted when pool liquidity totals are reconciled from actual bin data."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "docs": [
+              "The pool that was reconciled."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "The authority who triggered reconciliation."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "old_total_liquidity_x",
+            "docs": [
+              "Previous total token X liquidity before reconciliation."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "old_total_liquidity_y",
+            "docs": [
+              "Previous total token Y liquidity before reconciliation."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "new_total_liquidity_x",
+            "docs": [
+              "New total token X liquidity after reconciliation."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "new_total_liquidity_y",
+            "docs": [
+              "New total token Y liquidity after reconciliation."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -2055,19 +2918,31 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "PositionClosed",
+      "docs": [
+        "Emitted when an empty position is closed and rent reclaimed."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool the position belonged to."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position account that was closed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "owner",
+            "docs": [
+              "The owner who received the reclaimed rent."
+            ],
             "type": "pubkey"
           }
         ]
@@ -2075,23 +2950,38 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "ProtocolFeesClaimed",
+      "docs": [
+        "Emitted when the pool authority claims accumulated protocol fees."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool from which protocol fees were claimed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "authority",
+            "docs": [
+              "The authority who claimed the fees."
+            ],
             "type": "pubkey"
           },
           {
             "name": "fees_x",
+            "docs": [
+              "Amount of token X protocol fees claimed."
+            ],
             "type": "u64"
           },
           {
             "name": "fees_y",
+            "docs": [
+              "Amount of token Y protocol fees claimed."
+            ],
             "type": "u64"
           }
         ]
@@ -2099,31 +2989,52 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "ShiftConfigured",
+      "docs": [
+        "Emitted when bin shifting parameters are configured for a pool."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool whose shift config was updated."
+            ],
             "type": "pubkey"
           },
           {
             "name": "authority",
+            "docs": [
+              "The authority who configured the shift."
+            ],
             "type": "pubkey"
           },
           {
             "name": "shift_enabled",
+            "docs": [
+              "Whether shifting is enabled (0=disabled, 1=enabled)."
+            ],
             "type": "u8"
           },
           {
             "name": "shift_default_mode",
+            "docs": [
+              "Default shift mode for new positions (0=static, 1=right, 2=left, 3=both)."
+            ],
             "type": "u8"
           },
           {
             "name": "max_shift_bins",
+            "docs": [
+              "Maximum bins shifted per bin crossing during swap."
+            ],
             "type": "u8"
           },
           {
             "name": "shift_cooldown_slots",
+            "docs": [
+              "Minimum slots between shift operations (0=no cooldown)."
+            ],
             "type": "u64"
           }
         ]
@@ -2131,23 +3042,38 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "ShiftModeChanged",
+      "docs": [
+        "Emitted when a position's shift mode is changed."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool this position belongs to."
+            ],
             "type": "pubkey"
           },
           {
             "name": "position",
+            "docs": [
+              "The position whose shift mode was changed."
+            ],
             "type": "pubkey"
           },
           {
             "name": "old_mode",
+            "docs": [
+              "The previous shift mode value."
+            ],
             "type": "u8"
           },
           {
             "name": "new_mode",
+            "docs": [
+              "The new shift mode value (0=static, 1=right, 2=left, 3=both)."
+            ],
             "type": "u8"
           }
         ]
@@ -2155,35 +3081,59 @@ export const MNM_IDL: Idl = {
     },
     {
       "name": "SwapExecuted",
+      "docs": [
+        "Emitted when a swap is executed through the pool."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "pool",
+            "docs": [
+              "The pool where the swap occurred."
+            ],
             "type": "pubkey"
           },
           {
             "name": "user",
+            "docs": [
+              "The user who initiated the swap."
+            ],
             "type": "pubkey"
           },
           {
             "name": "amount_in",
+            "docs": [
+              "Amount of input token sent by the user."
+            ],
             "type": "u64"
           },
           {
             "name": "amount_out",
+            "docs": [
+              "Amount of output token received by the user."
+            ],
             "type": "u64"
           },
           {
             "name": "fee",
+            "docs": [
+              "Total fee charged (LP fee + protocol fee)."
+            ],
             "type": "u64"
           },
           {
             "name": "swap_x_to_y",
+            "docs": [
+              "True if swapping token X for token Y, false otherwise."
+            ],
             "type": "bool"
           },
           {
             "name": "active_bin_id",
+            "docs": [
+              "The active bin ID after the swap completed."
+            ],
             "type": "i32"
           }
         ]
@@ -2260,4 +3210,4 @@ export const MNM_IDL: Idl = {
       }
     }
   ]
-} as unknown as Idl;
+} as Idl;
