@@ -97,17 +97,12 @@ export function StatsCards({ pool, poolAddress, activeBinPrice, onRefresh }: Sta
         {(pool.protocolFeeBps / 100).toFixed(2)}%
       </StatItem>
       <div className="px-4 py-3">
-        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Shift Mode</div>
+        <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-1">Bin Shifting</div>
         <div className="flex items-center gap-2">
-          <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
-            {shiftModeLabel(pool.shiftDefaultMode)}
-          </Badge>
-          <span className="text-xs text-m-text-secondary">
-            {shiftModeDescription(pool.shiftDefaultMode)}
-          </span>
+          <Badge variant="info">Per Position</Badge>
         </div>
         <p className="text-[10px] text-m-text-tertiary mt-1">
-          Each position holder controls their own shift mode
+          Each LP chooses their own shift mode (static, right, left, or both) when adding liquidity
         </p>
       </div>
       {/* Cooldown status */}

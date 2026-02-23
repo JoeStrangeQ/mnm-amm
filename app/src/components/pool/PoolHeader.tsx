@@ -91,9 +91,6 @@ export function PoolHeader({
       {/* Badges - wrap on mobile */}
       <div className="flex flex-wrap items-center gap-2">
         <Badge>{formatBinStep(pool.binStep)}</Badge>
-        <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)}>
-          {shiftModeLabel(pool.shiftDefaultMode)}
-        </Badge>
         {pool.isPaused && <Badge variant="error">Paused</Badge>}
         {/* Mobile button */}
         <div className="sm:hidden ml-auto">

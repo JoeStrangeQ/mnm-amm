@@ -16,6 +16,7 @@ import {
   shiftModeLabel,
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
+import { useTokenPrices, computeUsdValue } from '@/hooks/useTokenPrices';
 
 interface PositionCardProps {
   position: Position;
@@ -79,7 +80,7 @@ export function PositionCard({
   }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
   // Exact position value — read directly from on-chain liquidity_x / liquidity_y
-  const { totalX, totalY, valueQuote } = useMemo(() => {
+  const { totalX, totalY } = useMemo(() => {
     let tX = 0;
     let tY = 0;
 
@@ -90,12 +91,14 @@ export function PositionCard({
       if (!liqY.isZero()) tY += Number(liqY.toString()) / Math.pow(10, decY);
     }
 
-    const activeBinPrice = priceToDecimal(
-      getPriceFromBinId(pool.activeBinId, pool.binStep)
-    ) * decimalMultiplier;
-    const val = tX * activeBinPrice + tY;
-    return { totalX: tX, totalY: tY, valueQuote: val };
-  }, [position, pool.activeBinId, pool.binStep, decX, decY, decimalMultiplier]);
+    return { totalX: tX, totalY: tY };
+  }, [position, decX, decY]);
+
+  // USD value via external price oracle
+  const mintXStr = pool.tokenMintX.toBase58();
+  const mintYStr = pool.tokenMintY.toBase58();
+  const { prices } = useTokenPrices([mintXStr, mintYStr]);
+  const usdValue = computeUsdValue(totalX, totalY, mintXStr, mintYStr, prices);
 
   const maxShares = useMemo(() => {
     let max = new BN(0);
@@ -131,12 +134,14 @@ export function PositionCard({
       </div>
 
       {/* Position value */}
-      {valueQuote > 0 && (
+      {(totalX > 0 || totalY > 0) && (
         <div className="mb-4 flex items-baseline gap-3">
           <div>
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
             <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
-              ${valueQuote < 0.01 ? valueQuote.toFixed(6) : valueQuote.toFixed(2)}
+              {usdValue != null
+                ? `$${usdValue < 0.01 ? usdValue.toFixed(6) : usdValue.toFixed(2)}`
+                : '—'}
             </div>
           </div>
           <div className="flex gap-4 text-xs text-m-text-secondary font-mono">

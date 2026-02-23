@@ -172,11 +172,8 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
               </div>
             </div>
             <div className="text-right flex-shrink-0">
-              <div className="text-xs text-m-text-tertiary mb-0.5">Shift</div>
-              <Badge variant={shiftModeBadgeVariant(pool.shiftDefaultMode)} dot={pool.shiftEnabled === 1}>
-                <span className="hidden sm:inline">{shiftModeLabel(pool.shiftDefaultMode)}</span>
-                <span className="sm:hidden">{shiftModeLabel(pool.shiftDefaultMode).charAt(0)}</span>
-              </Badge>
+              <div className="text-xs text-m-text-tertiary mb-0.5">Shifting</div>
+              <Badge variant="info">Per LP</Badge>
             </div>
             <div className="text-m-text-tertiary group-hover:text-m-text-secondary transition-colors flex-shrink-0">
               &rarr;
