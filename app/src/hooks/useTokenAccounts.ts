@@ -78,16 +78,23 @@ export function useTokenAccounts(
       let tokenAccountY: PublicKey | null = null;
 
       for (const { pubkey, account } of accounts.value) {
-        const parsed = AccountLayout.decode(account.data);
-        const mint = new PublicKey(parsed.mint);
-        const amount = new BN(parsed.amount.toString());
+        try {
+          if (account.data.length < 165) continue; // skip malformed accounts
+          const parsed = AccountLayout.decode(account.data.slice(0, 165));
+          const mint = new PublicKey(parsed.mint);
+          // parsed.amount is bigint in spl-token v0.4+
+          const amount = new BN(String(parsed.amount));
 
-        if (mint.equals(mintX)) {
-          balanceX = amount;
-          tokenAccountX = pubkey;
-        } else if (mint.equals(mintY)) {
-          balanceY = amount;
-          tokenAccountY = pubkey;
+          if (mint.equals(mintX)) {
+            balanceX = amount;
+            tokenAccountX = pubkey;
+          } else if (mint.equals(mintY)) {
+            balanceY = amount;
+            tokenAccountY = pubkey;
+          }
+        } catch {
+          // Skip accounts that fail to decode (e.g., unusual Token-2022 extensions)
+          continue;
         }
       }
 
@@ -120,8 +127,8 @@ export function useTokenAccounts(
           isNativeSolX ? Promise.resolve(null) : connection.getAccountInfo(mintX),
           isNativeSolY ? Promise.resolve(null) : connection.getAccountInfo(mintY),
         ]);
-        if (mintXInfo) decimalsX = MintLayout.decode(mintXInfo.data).decimals;
-        if (mintYInfo) decimalsY = MintLayout.decode(mintYInfo.data).decimals;
+        if (mintXInfo) decimalsX = MintLayout.decode(mintXInfo.data.slice(0, 82)).decimals;
+        if (mintYInfo) decimalsY = MintLayout.decode(mintYInfo.data.slice(0, 82)).decimals;
       } catch {
         // keep defaults
       }
