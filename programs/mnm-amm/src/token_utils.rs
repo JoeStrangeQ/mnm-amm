@@ -1,9 +1,9 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{self, TransferChecked, TokenInterface};
+use anchor_lang::solana_program::program_pack::Pack;
+use anchor_spl::token_interface::{self, TransferChecked};
 use spl_token_2022::extension::transfer_fee::TransferFeeConfig;
 use spl_token_2022::extension::{BaseStateWithExtensions, StateWithExtensions};
 use spl_token_2022::state::Mint as SplMint;
-use anchor_lang::solana_program::program_pack::Pack;
 
 /// Transfer tokens using the token_interface (works with both Token and Token-2022).
 /// Uses `transfer_checked` which is required for Token-2022 and works with Token as well.
@@ -83,9 +83,7 @@ pub fn get_transfer_fee(mint_info: &AccountInfo, amount: u64) -> Result<u64> {
         Ok(fee_config) => {
             let epoch = Clock::get()?.epoch;
             let transfer_fee = fee_config.get_epoch_fee(epoch);
-            transfer_fee
-                .calculate_fee(amount)
-                .unwrap_or(0)
+            transfer_fee.calculate_fee(amount).unwrap_or(0)
         }
         Err(_) => 0, // No TransferFeeConfig extension
     };

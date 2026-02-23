@@ -5,10 +5,13 @@ use crate::errors::MnmError;
 use crate::events::PositionClosed;
 use crate::state::{PoolState, Position, MAX_BINS_PER_POSITION};
 
+/// Accounts required to close an empty position and reclaim rent.
 #[derive(Accounts)]
 pub struct ClosePosition<'info> {
+    /// The pool this position belongs to.
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// The position to close. Must have zero liquidity and zero unclaimed fees.
     #[account(
         mut,
         has_one = pool,
@@ -16,10 +19,12 @@ pub struct ClosePosition<'info> {
     )]
     pub position: AccountLoader<'info, Position>,
 
+    /// The position owner who receives reclaimed rent.
     #[account(mut)]
     pub owner: Signer<'info>,
 }
 
+/// Close an empty position and reclaim rent (LP only).
 pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
     let position = ctx.accounts.position.load()?;
 
@@ -64,7 +69,7 @@ pub fn handler(ctx: Context<ClosePosition>) -> Result<()> {
 
     // Assign to system program
     position_info.assign(&solana_program::system_program::ID);
-    position_info.realloc(0, false)?;
+    position_info.resize(0)?;
 
     Ok(())
 }

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use anchor_lang::prelude::*;
 
 pub mod errors;
@@ -17,9 +18,11 @@ declare_id!("AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo");
 declare_id!("MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5");
 
 /// Deploy authority public key — allowed to run schema migrations.
-pub const DEPLOY_AUTHORITY: Pubkey = anchor_lang::solana_program::pubkey!("5NQ9HN6VeWTsrwa3EcXQAoX2ZjWgJ9RfRrjT15La5K36");
+pub const DEPLOY_AUTHORITY: Pubkey =
+    anchor_lang::solana_program::pubkey!("5NQ9HN6VeWTsrwa3EcXQAoX2ZjWgJ9RfRrjT15La5K36");
 
 #[program]
+#[allow(deprecated)]
 pub mod mnm_amm {
     use super::*;
 
@@ -31,7 +34,13 @@ pub mod mnm_amm {
         protocol_fee_bps: u16,
         lp_fee_bps: u16,
     ) -> Result<()> {
-        instructions::initialize_pool::handler(ctx, bin_step, active_bin_id, protocol_fee_bps, lp_fee_bps)
+        instructions::initialize_pool::handler(
+            ctx,
+            bin_step,
+            active_bin_id,
+            protocol_fee_bps,
+            lp_fee_bps,
+        )
     }
 
     /// Initialize the tick map for a pool (called after initialize_pool).
@@ -167,5 +176,4 @@ pub mod mnm_amm {
     pub fn close_vaults(ctx: Context<CloseVaults>) -> Result<()> {
         instructions::close_vaults::handler(ctx)
     }
-
 }

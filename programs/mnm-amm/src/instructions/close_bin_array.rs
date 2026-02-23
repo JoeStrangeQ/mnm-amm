@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program;
 
 use crate::errors::MnmError;
-use crate::state::{BinArray, PoolState, BINS_PER_ARRAY};
+use crate::state::{BinArray, BINS_PER_ARRAY};
 use crate::DEPLOY_AUTHORITY;
 
 #[derive(Accounts)]
@@ -66,7 +66,7 @@ pub fn handler(ctx: Context<CloseBinArray>) -> Result<()> {
         .ok_or(MnmError::MathOverflow)?;
 
     account_info.assign(&solana_program::system_program::ID);
-    account_info.realloc(0, false)?;
+    account_info.resize(0)?;
 
     Ok(())
 }

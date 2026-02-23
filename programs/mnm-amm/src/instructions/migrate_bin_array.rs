@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::MnmError;
-use crate::state::{BINS_PER_ARRAY, PoolState};
+use crate::state::{PoolState, BINS_PER_ARRAY};
 
 /// Old Bin size (before total_shares): 8+8+16+16+8+8 = 64 bytes
 const OLD_BIN_SIZE: usize = 64;
@@ -75,7 +75,7 @@ pub fn handler(ctx: Context<MigrateBinArray>) -> Result<()> {
     }
 
     // Step 2: Reallocate to new size
-    bin_array_info.realloc(new_total, false)?;
+    bin_array_info.resize(new_total)?;
 
     // Step 3: Transfer additional rent if needed
     let rent = Rent::get()?;

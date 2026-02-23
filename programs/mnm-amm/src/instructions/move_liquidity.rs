@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::errors::MnmError;
 use crate::events::LiquidityMoved;
 use crate::math::{bitmap, fee_math};
-use crate::state::{BinArray, BINS_PER_ARRAY, PoolState, Position, TickMap, MAX_BINS_PER_POSITION};
+use crate::state::{BinArray, PoolState, Position, TickMap, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
 
 #[derive(Accounts)]
 pub struct MoveLiquidity<'info> {
@@ -43,7 +43,7 @@ pub fn handler(
     require!(source_bins.len() <= 10, MnmError::MaxBinsExceeded);
 
     let pool_key = ctx.accounts.pool.key();
-    let mut pool = ctx.accounts.pool.load_mut()?;
+    let pool = ctx.accounts.pool.load_mut()?;
     require!(pool.is_paused == 0, MnmError::PoolPaused);
 
     // Enforce shift cooldown — reject if cooldown is active
@@ -80,21 +80,24 @@ pub fn handler(
 
         // Validate position indices
         let src_pos_idx = (src_bin_id - position.lower_bin_id) as usize;
-        require!(src_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
+        require!(
+            src_pos_idx < MAX_BINS_PER_POSITION,
+            MnmError::BinIndexOutOfRange
+        );
         let src_liq_x = position.liquidity_x[src_pos_idx];
         let src_liq_y = position.liquidity_y[src_pos_idx];
         let src_total_shares = src_liq_x.saturating_add(src_liq_y);
-        require!(
-            src_total_shares >= amount,
-            MnmError::InsufficientLiquidity
-        );
+        require!(src_total_shares >= amount, MnmError::InsufficientLiquidity);
 
         require!(
             dst_bin_id >= position.lower_bin_id,
             MnmError::BinIndexOutOfRange
         );
         let dst_pos_idx = (dst_bin_id - position.lower_bin_id) as usize;
-        require!(dst_pos_idx < MAX_BINS_PER_POSITION, MnmError::BinIndexOutOfRange);
+        require!(
+            dst_pos_idx < MAX_BINS_PER_POSITION,
+            MnmError::BinIndexOutOfRange
+        );
 
         // H-05: Settle per-bin fees on source bin before modifying liquidity
         if src_total_shares > 0 {
@@ -113,8 +116,8 @@ pub fn handler(
         }
 
         // H-05: Settle per-bin fees on destination bin before modifying liquidity
-        let dst_total_shares = position.liquidity_x[dst_pos_idx]
-            .saturating_add(position.liquidity_y[dst_pos_idx]);
+        let dst_total_shares =
+            position.liquidity_x[dst_pos_idx].saturating_add(position.liquidity_y[dst_pos_idx]);
         if dst_total_shares > 0 {
             let fees_x = fee_math::compute_fees_owed(
                 bin_array.bins[dst_inner].fee_growth_x,
@@ -133,10 +136,14 @@ pub fn handler(
         // Compute proportional amounts to move from this position's deposits
         let move_x = if src_total_shares > 0 {
             ((src_liq_x as u128 * amount as u128) / src_total_shares as u128) as u64
-        } else { 0 };
+        } else {
+            0
+        };
         let move_y = if src_total_shares > 0 {
             ((src_liq_y as u128 * amount as u128) / src_total_shares as u128) as u64
-        } else { 0 };
+        } else {
+            0
+        };
 
         // Calculate proportional shift liquidity to move (before modifying source bin liquidity)
         let shift_move_x = if bin_array.bins[src_inner].liquidity_x > 0 {
@@ -167,12 +174,17 @@ pub fn handler(
             .saturating_sub(shift_move_y);
 
         // Remove from source bin
-        bin_array.bins[src_inner].liquidity_x = bin_array.bins[src_inner].liquidity_x.saturating_sub(move_x);
-        bin_array.bins[src_inner].liquidity_y = bin_array.bins[src_inner].liquidity_y.saturating_sub(move_y);
-        bin_array.bins[src_inner].total_shares = bin_array.bins[src_inner].total_shares.saturating_sub(amount);
+        bin_array.bins[src_inner].liquidity_x =
+            bin_array.bins[src_inner].liquidity_x.saturating_sub(move_x);
+        bin_array.bins[src_inner].liquidity_y =
+            bin_array.bins[src_inner].liquidity_y.saturating_sub(move_y);
+        bin_array.bins[src_inner].total_shares = bin_array.bins[src_inner]
+            .total_shares
+            .saturating_sub(amount);
 
         // Clear source bits if empty
-        if bin_array.bins[src_inner].liquidity_x == 0 && bin_array.bins[src_inner].liquidity_y == 0 {
+        if bin_array.bins[src_inner].liquidity_x == 0 && bin_array.bins[src_inner].liquidity_y == 0
+        {
             let bit_index = src_bin_id.rem_euclid(896) as u32;
             bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
             // H-03: Clear bin_array.active_bins bit
@@ -208,10 +220,10 @@ pub fn handler(
         bitmap::set_bit_u64(&mut bin_array.active_bins, dst_inner as u32);
 
         // Update position liquidity: remove from source, add to dest
-        position.liquidity_x[src_pos_idx] = position.liquidity_x[src_pos_idx]
-            .saturating_sub(move_x);
-        position.liquidity_y[src_pos_idx] = position.liquidity_y[src_pos_idx]
-            .saturating_sub(move_y);
+        position.liquidity_x[src_pos_idx] =
+            position.liquidity_x[src_pos_idx].saturating_sub(move_x);
+        position.liquidity_y[src_pos_idx] =
+            position.liquidity_y[src_pos_idx].saturating_sub(move_y);
 
         // Track upper bound (informational, doesn't affect indexing)
         if dst_bin_id > position.upper_bin_id {

@@ -65,7 +65,7 @@ pub fn handler(ctx: Context<CloseTickMap>) -> Result<()> {
         .ok_or(MnmError::MathOverflow)?;
 
     account_info.assign(&solana_program::system_program::ID);
-    account_info.realloc(0, false)?;
+    account_info.resize(0)?;
 
     Ok(())
 }

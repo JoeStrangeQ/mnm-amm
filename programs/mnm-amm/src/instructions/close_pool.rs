@@ -6,28 +6,34 @@ use crate::errors::MnmError;
 use crate::events::PoolClosed;
 use crate::state::PoolState;
 
+/// Accounts required to close an empty pool and reclaim rent (authority only).
 #[derive(Accounts)]
 pub struct ClosePool<'info> {
+    /// The pool to close. Must have zero liquidity and zero protocol fees.
     #[account(
         mut,
         has_one = authority,
     )]
     pub pool: AccountLoader<'info, PoolState>,
 
+    /// Pool's token X vault (must be empty).
     #[account(
         constraint = token_vault_x.key() == pool.load()?.token_vault_x,
     )]
     pub token_vault_x: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// Pool's token Y vault (must be empty).
     #[account(
         constraint = token_vault_y.key() == pool.load()?.token_vault_y,
     )]
     pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// The pool authority who receives reclaimed rent.
     #[account(mut)]
     pub authority: Signer<'info>,
 }
 
+/// Close an empty pool and reclaim rent (authority only).
 pub fn handler(ctx: Context<ClosePool>) -> Result<()> {
     let pool = ctx.accounts.pool.load()?;
 
@@ -75,7 +81,7 @@ pub fn handler(ctx: Context<ClosePool>) -> Result<()> {
 
     // Assign to system program
     pool_info.assign(&solana_program::system_program::ID);
-    pool_info.realloc(0, false)?;
+    pool_info.resize(0)?;
 
     Ok(())
 }
