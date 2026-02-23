@@ -11,6 +11,7 @@ import { useBinArray } from '@/hooks/useBinArray';
 import { binArrayToChartData } from '@/lib/bin-utils';
 import { DEMO_POOL_ADDRESS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatAddress, getTokenSymbol } from '@/lib/format';
+import { useTokenMeta } from '@/hooks/useTokenMeta';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { PoolHeader } from '@/components/pool/PoolHeader';
@@ -60,6 +61,11 @@ export default function PoolPage() {
   }, [pool]);
 
   const { binArray, loading: binLoading, refresh: refreshBins } = useBinArray(poolKey, binArrayIndex);
+
+  const mintXStr = pool?.tokenMintX?.toBase58();
+  const mintYStr = pool?.tokenMintY?.toBase58();
+  const tokenMetaX = useTokenMeta(mintXStr);
+  const tokenMetaY = useTokenMeta(mintYStr);
 
   const { publicKey } = useWallet();
   const {
@@ -145,7 +151,7 @@ export default function PoolPage() {
         </Link>
         <span className="text-m-text-tertiary">/</span>
         <span className="text-m-text-secondary font-mono hidden sm:block">
-          {pool ? `${getTokenSymbol(pool.tokenMintX.toBase58())} / ${getTokenSymbol(pool.tokenMintY.toBase58())}` : formatAddress(address)}
+          {pool ? `${tokenMetaX.symbol} / ${tokenMetaY.symbol}` : formatAddress(address)}
         </span>
         <span className="text-m-text-tertiary hidden sm:block">/</span>
         <span className="text-m-text-primary">Details</span>
@@ -192,8 +198,8 @@ export default function PoolPage() {
               bins={chartData.bins}
               maxLiquidity={chartData.maxLiquidity}
               activeBinId={pool.activeBinId}
-              tokenXSymbol={getTokenSymbol(pool.tokenMintX.toBase58())}
-              tokenYSymbol={getTokenSymbol(pool.tokenMintY.toBase58())}
+              tokenXSymbol={tokenMetaX.symbol}
+              tokenYSymbol={tokenMetaY.symbol}
             />
           ) : (
             <div className="flex items-center justify-center h-64 text-m-text-tertiary">

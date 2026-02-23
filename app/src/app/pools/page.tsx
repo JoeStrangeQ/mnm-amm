@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAllPools } from '@/hooks/useAllPools';
 import type { PoolEntry } from '@/hooks/useAllPools';
 import { formatAddress, formatBN, formatPriceNumber, formatTvl, formatTokenAmount, getTokenSymbol } from '@/lib/format';
+import { useTokenMeta } from '@/hooks/useTokenMeta';
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import { KNOWN_DECIMALS } from '@/lib/constants';
 import { getFeeTierByBinStep, formatBinStep } from '@/lib/pool-registry';
@@ -55,8 +56,10 @@ function PoolRow({ entry }: { entry: PoolEntry }) {
   const pool = entry.account;
   const address = entry.address.toBase58();
 
-  const symbolX = getTokenSymbol(pool.tokenMintX.toBase58());
-  const symbolY = getTokenSymbol(pool.tokenMintY.toBase58());
+  const metaX = useTokenMeta(pool.tokenMintX.toBase58());
+  const metaY = useTokenMeta(pool.tokenMintY.toBase58());
+  const symbolX = metaX.symbol;
+  const symbolY = metaY.symbol;
   const priceQ64 = getPriceFromBinId(pool.activeBinId, pool.binStep);
   const decX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
   const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;

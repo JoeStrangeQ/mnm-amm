@@ -1,8 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { TOKEN_SYMBOLS } from '@/lib/constants';
+
+// Runtime cache for dynamically resolved token metadata
+const dynamicTokenCache: Record<string, { symbol: string; logoURI?: string } | null> = {};
+
+async function fetchTokenMeta(mint: string): Promise<{ symbol: string; logoURI?: string } | null> {
+  if (dynamicTokenCache[mint] !== undefined) return dynamicTokenCache[mint];
+  try {
+    const res = await fetch(`https://tokens.jup.ag/token/${mint}`);
+    if (!res.ok) { dynamicTokenCache[mint] = null; return null; }
+    const data = await res.json();
+    const meta = { symbol: data.symbol || mint.slice(0, 6), logoURI: data.logoURI || undefined };
+    dynamicTokenCache[mint] = meta;
+    return meta;
+  } catch {
+    dynamicTokenCache[mint] = null;
+    return null;
+  }
+}
 
 const TOKEN_LOGOS: Record<string, { local?: string; cdn?: string }> = {
   SOL: { local: '/tokens/sol.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png' },
@@ -52,23 +70,34 @@ interface TokenLogoProps {
 }
 
 export function TokenLogo({ mint, symbol, size = 'md', className = '' }: TokenLogoProps) {
-  const [imgError, setImgError] = useState(0); // 0 = try local, 1 = try CDN, 2 = fallback gradient
+  const [imgError, setImgError] = useState(0); // 0 = try local, 1 = try CDN, 2 = try dynamic, 3 = fallback
+  const [dynamicMeta, setDynamicMeta] = useState<{ symbol: string; logoURI?: string } | null>(null);
 
   const dims = { sm: 24, md: 32, lg: 40, xl: 48 };
   const px = dims[size];
   
   // Resolve symbol from mint address if available, otherwise use provided symbol
-  const resolvedSymbol = mint ? TOKEN_SYMBOLS[mint] || symbol : symbol;
+  const staticSymbol = mint ? TOKEN_SYMBOLS[mint] || '' : '';
+  const resolvedSymbol = staticSymbol || dynamicMeta?.symbol || symbol;
   const upper = resolvedSymbol.toUpperCase();
   const logo = TOKEN_LOGOS[upper];
   const [c1, c2] = TOKEN_COLORS[upper] || DEFAULT_GRADIENT;
+
+  // Fetch dynamic metadata for unknown tokens
+  useEffect(() => {
+    if (mint && !staticSymbol && !dynamicMeta) {
+      fetchTokenMeta(mint).then(setDynamicMeta);
+    }
+  }, [mint, staticSymbol, dynamicMeta]);
 
   // Determine image src based on error state
   const imgSrc = imgError === 0 && logo?.local
     ? logo.local
     : imgError <= 1 && logo?.cdn
       ? logo.cdn
-      : null;
+      : imgError <= 2 && dynamicMeta?.logoURI
+        ? dynamicMeta.logoURI
+        : null;
 
   if (imgSrc) {
     return (
