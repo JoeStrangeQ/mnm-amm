@@ -144,16 +144,18 @@ pub fn handler(
         );
 
         if swap_x_to_y {
-            // Maintain shift ratio on INPUT side: swap-deposited tokens inherit
-            // the bin's shift participation ratio so they shift on future crossings.
-            // Use ratio BEFORE updating liquidity to avoid compounding.
-            if bin.liquidity_x > 0 && bin.shift_liquidity_x > 0 {
-                // Ratio capped at 100% to prevent runaway growth
-                let ratio = std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x);
-                let shift_add = (amount_consumed as u128)
-                    .checked_mul(ratio as u128)
-                    .and_then(|v| v.checked_div(bin.liquidity_x as u128))
-                    .unwrap_or(0) as u64;
+            // Inherit shift eligibility: if the bin has shift participation on EITHER
+            // side, incoming tokens should also be shift-eligible.
+            let bin_is_shift_eligible = bin.shift_liquidity_x > 0 || bin.shift_liquidity_y > 0;
+            if bin_is_shift_eligible {
+                let ratio = if bin.liquidity_x > 0 && bin.shift_liquidity_x > 0 {
+                    std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x) as u128 * 1_000_000 / bin.liquidity_x as u128
+                } else if bin_is_shift_eligible {
+                    1_000_000 // 100% — bin is shift-eligible, all incoming tokens shift
+                } else {
+                    0
+                };
+                let shift_add = (amount_consumed as u128 * ratio / 1_000_000) as u64;
                 bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_add(shift_add);
             }
             bin.liquidity_x = bin
@@ -173,12 +175,19 @@ pub fn handler(
                 }
             }
         } else {
-            if bin.liquidity_y > 0 && bin.shift_liquidity_y > 0 {
-                let ratio = std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y);
-                let shift_add = (amount_consumed as u128)
-                    .checked_mul(ratio as u128)
-                    .and_then(|v| v.checked_div(bin.liquidity_y as u128))
-                    .unwrap_or(0) as u64;
+            // Inherit shift eligibility: if the bin has shift participation on EITHER
+            // side, incoming tokens should also be shift-eligible. This ensures that
+            // when a swap converts SOL→JitoSOL in a shift bin, the JitoSOL follows price.
+            let bin_is_shift_eligible = bin.shift_liquidity_x > 0 || bin.shift_liquidity_y > 0;
+            if bin_is_shift_eligible {
+                let ratio = if bin.liquidity_y > 0 && bin.shift_liquidity_y > 0 {
+                    std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y) as u128 * 1_000_000 / bin.liquidity_y as u128
+                } else if bin_is_shift_eligible {
+                    1_000_000 // 100% — bin is shift-eligible, all incoming tokens shift
+                } else {
+                    0
+                };
+                let shift_add = (amount_consumed as u128 * ratio / 1_000_000) as u64;
                 bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_add(shift_add);
             }
             bin.liquidity_y = bin
@@ -285,13 +294,14 @@ pub fn handler(
                         };
 
                         if !cooldown_active {
-                            let sx = bin_array.bins[old_inner_index].shift_liquidity_x;
-                            let sy = bin_array.bins[old_inner_index].shift_liquidity_y;
+                            // Move shift-eligible liquidity to the next bin.
+                            // shift_liquidity tracks what should move. The swap's ratio
+                            // maintenance code ensures tokens received FROM swaps inherit
+                            // shift eligibility when the bin already had shift participation.
+                            let move_x = bin_array.bins[old_inner_index].shift_liquidity_x;
+                            let move_y = bin_array.bins[old_inner_index].shift_liquidity_y;
 
-                            if sx > 0 || sy > 0 {
-                                // Shift liquidity follows the active bin unconditionally.
-                                // Per-position opt-in is handled by shift_liquidity tracking:
-                                // only positions with shift_mode != 0 contribute to shift_liquidity.
+                            if move_x > 0 || move_y > 0 {
                                 let should_shift = true;
 
                                 if should_shift {
@@ -300,28 +310,29 @@ pub fn handler(
                                     bin_array.bins[old_inner_index].liquidity_x = bin_array.bins
                                         [old_inner_index]
                                         .liquidity_x
-                                        .saturating_sub(sx);
+                                        .saturating_sub(move_x);
                                     bin_array.bins[old_inner_index].liquidity_y = bin_array.bins
                                         [old_inner_index]
                                         .liquidity_y
-                                        .saturating_sub(sy);
+                                        .saturating_sub(move_y);
 
+                                    // Move everything to new bin (all becomes shift-eligible)
                                     bin_array.bins[new_inner_index].shift_liquidity_x = bin_array
                                         .bins[new_inner_index]
                                         .shift_liquidity_x
-                                        .saturating_add(sx);
+                                        .saturating_add(move_x);
                                     bin_array.bins[new_inner_index].shift_liquidity_y = bin_array
                                         .bins[new_inner_index]
                                         .shift_liquidity_y
-                                        .saturating_add(sy);
+                                        .saturating_add(move_y);
                                     bin_array.bins[new_inner_index].liquidity_x = bin_array.bins
                                         [new_inner_index]
                                         .liquidity_x
-                                        .saturating_add(sx);
+                                        .saturating_add(move_x);
                                     bin_array.bins[new_inner_index].liquidity_y = bin_array.bins
                                         [new_inner_index]
                                         .liquidity_y
-                                        .saturating_add(sy);
+                                        .saturating_add(move_y);
 
                                     if bin_array.bins[old_inner_index].liquidity_x == 0
                                         && bin_array.bins[old_inner_index].liquidity_y == 0
