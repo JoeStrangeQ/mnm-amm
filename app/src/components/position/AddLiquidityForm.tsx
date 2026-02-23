@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { PublicKey, Transaction, TransactionInstruction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
+import { PublicKey, Transaction, TransactionInstruction, SystemProgram, ComputeBudgetProgram, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { getAssociatedTokenAddressSync, createAssociatedTokenAccountInstruction, NATIVE_MINT } from '@solana/spl-token';
 import BN from 'bn.js';
 import type { PoolState, LiquidityParam } from '@sdk/types';
 import {
@@ -185,6 +187,7 @@ export function AddLiquidityForm({
   onSuccess,
 }: AddLiquidityFormProps) {
   const client = useMnm();
+  const wallet = useWallet();
   const { balanceX, balanceY, tokenAccountX, tokenAccountY, decimalsX, decimalsY, isNativeSolX, isNativeSolY } =
     useTokenAccounts(pool.tokenMintX, pool.tokenMintY);
 
@@ -230,7 +233,7 @@ export function AddLiquidityForm({
   }, [pool.activeBinId, pool.binStep, decX, decY]);
 
   const handleSubmit = useCallback(async () => {
-    if (!tokenAccountX || !tokenAccountY) return;
+    if (!wallet.publicKey) return;
 
     const lower = parseInt(lowerBin);
     const upper = parseInt(upperBin);
@@ -302,6 +305,25 @@ export function AddLiquidityForm({
 
       const owner = client.provider.wallet.publicKey;
       const programId = client.programId;
+
+      // Resolve token accounts — derive ATAs for missing sides (single-sided deposits)
+      const resolvedTokenAccountX = tokenAccountX ?? getAssociatedTokenAddressSync(pool.tokenMintX, owner);
+      const resolvedTokenAccountY = tokenAccountY ?? (isNativeSolY
+        ? getAssociatedTokenAddressSync(NATIVE_MINT, owner)
+        : getAssociatedTokenAddressSync(pool.tokenMintY, owner));
+
+      // Track if we need to create ATAs
+      const createAtaIxs: TransactionInstruction[] = [];
+      if (!tokenAccountX && !isNativeSolX) {
+        createAtaIxs.push(
+          createAssociatedTokenAccountInstruction(owner, resolvedTokenAccountX, owner, pool.tokenMintX)
+        );
+      }
+      if (!tokenAccountY && !isNativeSolY) {
+        createAtaIxs.push(
+          createAssociatedTokenAccountInstruction(owner, resolvedTokenAccountY, owner, pool.tokenMintY)
+        );
+      }
 
       // Calculate all unique BinArray indices needed for the position range
       const uniqueBinArrayIndices = new Set<number>();
@@ -402,8 +424,8 @@ export function AddLiquidityForm({
                 tokenMintY: pool.tokenMintY,
                 tokenVaultX,
                 tokenVaultY,
-                userTokenX: tokenAccountX,
-                userTokenY: tokenAccountY,
+                userTokenX: resolvedTokenAccountX,
+                userTokenY: resolvedTokenAccountY,
                 owner,
                 tokenProgramX: pool.tokenProgramX,
                 tokenProgramY: pool.tokenProgramY,
@@ -423,6 +445,11 @@ export function AddLiquidityForm({
         const tx = new Transaction();
         tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
         tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
+
+        // Create ATAs if needed (only on first tx)
+        if (i === 0 && createAtaIxs.length > 0) {
+          for (const ataIx of createAtaIxs) tx.add(ataIx);
+        }
 
         // Wrap SOL — compute amount needed for THIS tx's bins
         if (needsWrap) {
@@ -777,7 +804,7 @@ export function AddLiquidityForm({
       </div>
 
       <Button variant="primary" size="lg" className="w-full" loading={loading}
-        disabled={!tokenAccountX || !tokenAccountY} onClick={handleSubmit}>
+        disabled={false} onClick={handleSubmit}>
         Add Liquidity
       </Button>
 
