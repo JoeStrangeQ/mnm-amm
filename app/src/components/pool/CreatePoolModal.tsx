@@ -119,7 +119,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
     const addr = mintX.toBase58();
     if (KNOWN_DECIMALS[addr] !== undefined) { setDecimalsX(KNOWN_DECIMALS[addr]); return; }
     connection.getAccountInfo(mintX).then((info) => {
-      if (info) setDecimalsX(MintLayout.decode(info.data).decimals);
+      if (info) setDecimalsX(MintLayout.decode(info.data.slice(0, 82)).decimals);
     }).catch(() => setDecimalsX(null));
   }, [mintX?.toBase58(), connection]);
 
@@ -128,7 +128,7 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
     const addr = mintY.toBase58();
     if (KNOWN_DECIMALS[addr] !== undefined) { setDecimalsY(KNOWN_DECIMALS[addr]); return; }
     connection.getAccountInfo(mintY).then((info) => {
-      if (info) setDecimalsY(MintLayout.decode(info.data).decimals);
+      if (info) setDecimalsY(MintLayout.decode(info.data.slice(0, 82)).decimals);
     }).catch(() => setDecimalsY(null));
   }, [mintY?.toBase58(), connection]);
 

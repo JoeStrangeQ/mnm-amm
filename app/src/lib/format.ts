@@ -37,7 +37,11 @@ export function formatPriceNumber(price: number): string {
 }
 
 export function formatUsd(n: number): string {
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (n === 0) return '$0.00';
+  const abs = Math.abs(n);
+  // For small prices, show enough significant digits
+  const maxFrac = abs >= 1 ? 2 : Math.max(2, -Math.floor(Math.log10(abs)) + 3);
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: Math.min(maxFrac, 10) })}`;
 }
 
 export function getTokenSymbol(mint: string, fallback?: string): string {

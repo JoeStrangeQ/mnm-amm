@@ -102,6 +102,15 @@ function computeWeights(lower: number, upper: number, center: number, type: Dist
   return total > 0 ? weights.map(w => w / total) : weights.map(() => 1 / numBins);
 }
 
+/** Format a price with enough significant digits to differentiate bin prices */
+function formatPrice(price: number): string {
+  if (price === 0) return '0';
+  if (price >= 1) return price.toFixed(2);
+  // For small prices, show enough digits to be meaningful
+  const digits = Math.max(2, -Math.floor(Math.log10(Math.abs(price))) + 3);
+  return price.toFixed(Math.min(digits, 10));
+}
+
 function binIdToPrice(binId: number, binStep: number, decimalsX: number = 9, decimalsY: number = 6): number {
   try {
     const priceQ64 = getPriceFromBinId(binId, binStep);
@@ -178,8 +187,8 @@ export function AddLiquidityForm({
   const activePrice = binIdToPrice(pool.activeBinId, pool.binStep, decX, decY);
   const defaultLower = pool.activeBinId - 5;
   const defaultUpper = pool.activeBinId + 5;
-  const [minPrice, setMinPrice] = useState(() => binIdToPrice(defaultLower, pool.binStep, decX, decY).toFixed(2));
-  const [maxPrice, setMaxPrice] = useState(() => binIdToPrice(defaultUpper, pool.binStep, decX, decY).toFixed(2));
+  const [minPrice, setMinPrice] = useState(() => formatPrice(binIdToPrice(defaultLower, pool.binStep, decX, decY)));
+  const [maxPrice, setMaxPrice] = useState(() => formatPrice(binIdToPrice(defaultUpper, pool.binStep, decX, decY)));
 
   // Derive bin IDs from prices
   const lowerBin = String(
@@ -202,8 +211,8 @@ export function AddLiquidityForm({
       const half = Math.floor(preset.bins / 2);
       const lo = pool.activeBinId - half;
       const hi = pool.activeBinId + half;
-      setMinPrice(binIdToPrice(lo, pool.binStep, decX, decY).toFixed(2));
-      setMaxPrice(binIdToPrice(hi, pool.binStep, decX, decY).toFixed(2));
+      setMinPrice(formatPrice(binIdToPrice(lo, pool.binStep, decX, decY)));
+      setMaxPrice(formatPrice(binIdToPrice(hi, pool.binStep, decX, decY)));
     }
     setShiftMode(size === 'wide' ? 0 : 3);
   }, [pool.activeBinId, pool.binStep, decX, decY]);
