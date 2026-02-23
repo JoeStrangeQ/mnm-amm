@@ -16,7 +16,7 @@ import {
   shiftModeLabel,
   shiftModeBadgeVariant,
 } from '@/lib/shift-mode';
-import { useTokenPrices, computeUsdValue } from '@/hooks/useTokenPrices';
+import { useQuoteTokenUsdPrice, computeValueInQuote } from '@/hooks/useTokenPrices';
 
 interface PositionCardProps {
   position: Position;
@@ -94,11 +94,17 @@ export function PositionCard({
     return { totalX: tX, totalY: tY };
   }, [position, decX, decY]);
 
-  // USD value via external price oracle
-  const mintXStr = pool.tokenMintX.toBase58();
+  // Value in quote token (from pool's own price — no external dependency)
+  const poolPrice = useMemo(() => {
+    return priceToDecimal(getPriceFromBinId(pool.activeBinId, pool.binStep)) * decimalMultiplier;
+  }, [pool.activeBinId, pool.binStep, decimalMultiplier]);
+  const valueInQuote = computeValueInQuote(totalX, totalY, poolPrice);
+
+  // Optional USD conversion (only needs quote token's USD price)
   const mintYStr = pool.tokenMintY.toBase58();
-  const { prices } = useTokenPrices([mintXStr, mintYStr]);
-  const usdValue = computeUsdValue(totalX, totalY, mintXStr, mintYStr, prices);
+  const quoteUsdPrice = useQuoteTokenUsdPrice(mintYStr);
+  const usdValue = quoteUsdPrice != null ? valueInQuote * quoteUsdPrice : null;
+  const quoteSymbol = getTokenSymbol(mintYStr);
 
   const maxShares = useMemo(() => {
     let max = new BN(0);
@@ -139,10 +145,13 @@ export function PositionCard({
           <div>
             <div className="text-xs text-m-text-tertiary uppercase tracking-wider mb-0.5">Position Value</div>
             <div className="text-xl font-mono font-bold text-m-text-primary tabular-nums">
-              {usdValue != null
-                ? `$${usdValue < 0.01 ? usdValue.toFixed(6) : usdValue.toFixed(2)}`
-                : '—'}
+              {formatPriceNumber(valueInQuote)} {quoteSymbol}
             </div>
+            {usdValue != null && (
+              <div className="text-xs font-mono text-m-text-secondary mt-0.5">
+                ≈ ${usdValue < 0.01 ? usdValue.toFixed(4) : usdValue.toFixed(2)} USD
+              </div>
+            )}
           </div>
           <div className="flex gap-4 text-xs text-m-text-secondary font-mono">
             {totalX > 0 && (
