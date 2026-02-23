@@ -6,6 +6,7 @@ import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { useAllPositions } from '@/hooks/useAllPositions';
 import { usePool } from '@/hooks/usePool';
+import BN from 'bn.js';
 import { formatAddress, formatBN, getTokenSymbol } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';

@@ -49,7 +49,7 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
     }
 
     return { bins, maxValue: maxVal };
-  }, [position, pool, binArray, decX, decY, decimalMultiplier]);
+  }, [position, pool, decX, decY, decimalMultiplier]);
 
   if (bins.length === 0 || maxValue === 0) return null;
 
