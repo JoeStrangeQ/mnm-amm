@@ -55,6 +55,7 @@ export function SwapPanel({
   const [swapStage, setSwapStage] = useState<SwapStage>('idle');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [lastSig, setLastSig] = useState('');
   const [slippageBps, setSlippageBps] = useState(50); // default 0.5%
   const [customSlippage, setCustomSlippage] = useState('');
   const [showSlippage, setShowSlippage] = useState(false);
@@ -216,6 +217,7 @@ export function SwapPanel({
       }
 
       setSwapStage('finalized');
+      setLastSig(sig);
       setSuccess(`Confirmed: ${sig.slice(0, 8)}...`);
       setAmountStr('');
       onSwapComplete?.();
@@ -452,7 +454,7 @@ export function SwapPanel({
             <p className="text-sm text-m-accent-hot font-mono">{success}</p>
             {success.startsWith('Confirmed:') && (
               <button
-                onClick={() => navigator.clipboard.writeText(success.replace('Confirmed: ', '').replace('...', ''))}
+                onClick={() => navigator.clipboard.writeText(lastSig)}
                 className="text-xs text-m-accent-hot/60 hover:text-m-accent-hot transition-colors"
                 title="Copy signature"
               >
