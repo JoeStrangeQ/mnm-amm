@@ -236,10 +236,18 @@ describe("MnM AMM - Bin Shifting", () => {
       );
       await sendTx(context, [initPosIx], [payer]);
 
-      // Now enable shift on pool level — existing position keeps shift_mode=0
+            // Enable pool shift params, then set this position to static (default is now 3=both)
       await enablePoolShift(context, poolSetup.pool, 1, 3, 4);
+      const setStaticIx = buildSetShiftModeIx(
+        poolSetup.pool,
+        position,
+        poolSetup.binArray,
+        payer.publicKey,
+        0 // static
+      );
+      await sendTx(context, [setStaticIx], [payer]);
 
-      // Add X to bin 0 (small) and bin 1 (more) - position stays static (shift_mode=0)
+      // Add X to bin 0 (small) and bin 1 (more) - position is static (shift_mode=0)
       const addIx = buildAddLiquidityIx(
         poolSetup.pool,
         poolSetup.tickMap,

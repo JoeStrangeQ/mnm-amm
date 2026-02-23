@@ -186,7 +186,8 @@ pub fn handler(
                     let new_inner_index = next as usize;
                     let old_inner_index = inner_idx as usize;
 
-                    if pool.shift_enabled != 0 {
+                    // Shift runs unconditionally — individual positions opt in via shift_mode
+                    {
                         let cooldown_active = if pool.shift_cooldown_slots > 0 {
                             let clock = Clock::get()?;
                             clock.slot < pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots)
@@ -199,12 +200,10 @@ pub fn handler(
                             let sy = bin_array.bins[old_inner_index].shift_liquidity_y;
 
                             if sx > 0 || sy > 0 {
-                                let should_shift = match pool.shift_default_mode {
-                                    1 => swap_x_to_y,
-                                    2 => !swap_x_to_y,
-                                    3 => true,
-                                    _ => false,
-                                };
+                                // Shift liquidity follows the active bin unconditionally.
+                                // Per-position opt-in is handled by shift_liquidity tracking:
+                                // only positions with shift_mode != 0 contribute to shift_liquidity.
+                                let should_shift = true;
 
                                 if should_shift {
                                     bin_array.bins[old_inner_index].shift_liquidity_x = 0;

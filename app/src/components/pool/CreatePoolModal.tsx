@@ -192,19 +192,8 @@ export function CreatePoolModal({ isOpen, onClose, onSuccess }: CreatePoolModalP
         selectedTier.lpFeeBps,
       );
 
-      // Enable auto-shift (mode 3 = both directions) by default
-      try {
-        await client.configureShift(
-          poolAddress,
-          1,              // shiftEnabled = 1 (on)
-          3,              // shiftDefaultMode = 3 (both directions)
-          1,              // maxShiftBins = 1
-          new BN(0),      // shiftCooldownSlots = 0 (no cooldown)
-        );
-      } catch (shiftErr: any) {
-        // Non-fatal: pool is created but shift config failed
-        console.warn('Pool created but configureShift failed:', shiftErr);
-      }
+      // Auto-shift is ON by default for all new positions (shift_mode=3)
+      // No pool-level configuration needed — each position holder controls their own shift
 
       setCreationStep('done');
       setCreatedPoolAddress(poolAddress);

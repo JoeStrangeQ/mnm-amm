@@ -27,9 +27,7 @@ pub struct SetShiftMode<'info> {
 pub fn handler(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
     require!(mode <= 3, MnmError::InvalidShiftMode);
 
-    let pool = ctx.accounts.pool.load()?;
-    require!(pool.shift_enabled != 0, MnmError::ShiftNotEnabled);
-    drop(pool);
+    // No pool-level gate — any position owner can toggle shift mode freely
 
     let mut position = ctx.accounts.position.load_mut()?;
     let old_mode = position.shift_mode;

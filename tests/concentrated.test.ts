@@ -450,9 +450,9 @@ describe("MnM AMM - Concentrated Positions", () => {
       ];
       const position = await createPositionWithLiquidity(29, params);
 
-      // Initially shift mode should be 0 (disabled)
+      // Initially shift mode should be 3 (both) — default ON
       let posState = await getPositionState(position);
-      expect(posState.shiftMode).to.equal(0);
+      expect(posState.shiftMode).to.equal(3);
 
       // Enable pool shifting
       await enablePoolShift(context, poolSetup.pool);
