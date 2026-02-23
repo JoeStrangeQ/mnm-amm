@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useConnection } from '@solana/wallet-adapter-react';
+import { useState, useEffect, useCallback } from 'react';
+import { PublicKey } from '@solana/web3.js';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { BN } from '@coral-xyz/anchor';
 import type { PoolState } from '@sdk/types';
+import { useMnm } from '@/hooks/useMnm';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { formatPriceNumber } from '@/lib/format';
@@ -15,7 +18,9 @@ import {
 
 interface StatsCardsProps {
   pool: PoolState;
+  poolAddress: PublicKey;
   activeBinPrice: number;
+  onRefresh?: () => void;
 }
 
 function StatItem({
@@ -40,9 +45,29 @@ function StatItem({
   );
 }
 
-export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
+export function StatsCards({ pool, poolAddress, activeBinPrice, onRefresh }: StatsCardsProps) {
   const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const client = useMnm();
   const [currentSlot, setCurrentSlot] = useState<number | null>(null);
+  const [shiftLoading, setShiftLoading] = useState(false);
+  const [shiftError, setShiftError] = useState('');
+
+  const isAuthority = publicKey && pool.authority.equals(publicKey);
+
+  const handleEnableShift = useCallback(async () => {
+    if (!isAuthority) return;
+    setShiftLoading(true);
+    setShiftError('');
+    try {
+      await client.configureShift(poolAddress, 1, 3, 1, new BN(0));
+      onRefresh?.();
+    } catch (err: any) {
+      setShiftError(err.message?.slice(0, 100) || 'Failed');
+    } finally {
+      setShiftLoading(false);
+    }
+  }, [client, poolAddress, isAuthority, onRefresh]);
 
   const cooldownSlots = pool.shiftCooldownSlots.toNumber();
   const lastShiftSlot = pool.lastShiftSlot.toNumber();
@@ -102,6 +127,16 @@ export function StatsCards({ pool, activeBinPrice }: StatsCardsProps) {
         <p className="text-[10px] text-m-text-tertiary mt-1">
           Pool capability — each position chooses its own shift mode
         </p>
+        {isAuthority && pool.shiftEnabled === 0 && (
+          <button
+            onClick={handleEnableShift}
+            disabled={shiftLoading}
+            className="mt-2 w-full rounded-lg bg-m-accent/10 hover:bg-m-accent/20 text-m-accent text-xs font-medium py-1.5 px-3 transition-all disabled:opacity-40"
+          >
+            {shiftLoading ? 'Enabling...' : 'Enable Auto-Shift'}
+          </button>
+        )}
+        {shiftError && <p className="text-[10px] text-red-400 mt-1">{shiftError}</p>}
       </div>
       {/* Cooldown status */}
       <div className="px-4 py-3">

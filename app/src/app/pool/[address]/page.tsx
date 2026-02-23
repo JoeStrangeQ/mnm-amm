@@ -223,7 +223,7 @@ export default function PoolPage() {
           )}
         </div>
         <div>
-          <StatsCards pool={pool} activeBinPrice={activeBinPrice} />
+          <StatsCards pool={pool} poolAddress={poolKey!} activeBinPrice={activeBinPrice} onRefresh={refreshPool} />
         </div>
       </div>
 

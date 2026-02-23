@@ -948,6 +948,9 @@ export interface PositionState {
   pool: PublicKey;
   lowerBinId: number;
   upperBinId: number;
+  liquidityX: BN[];
+  liquidityY: BN[];
+  /** @deprecated Alias for sum of liquidityX + liquidityY per bin */
   liquidityShares: BN[];
   feeCheckpointX: BN[];
   feeCheckpointY: BN[];
@@ -964,35 +967,47 @@ export function decodePosition(data: Buffer): PositionState {
   const lowerBinId = d.readInt32LE(64);
   const upperBinId = d.readInt32LE(68);
 
-  const liquidityShares: BN[] = [];
+  // New layout: liquidity_x[64] at 72, liquidity_y[64] at 584
+  const liquidityX: BN[] = [];
   for (let i = 0; i < 64; i++) {
     const off = 72 + i * 8;
-    liquidityShares.push(new BN(d.subarray(off, off + 8), "le"));
+    liquidityX.push(new BN(d.subarray(off, off + 8), "le"));
   }
 
-  // Per-bin fee checkpoints: [u128; 64] at offset 584 and 1608
+  const liquidityY: BN[] = [];
+  for (let i = 0; i < 64; i++) {
+    const off = 584 + i * 8;
+    liquidityY.push(new BN(d.subarray(off, off + 8), "le"));
+  }
+
+  // Compute legacy liquidityShares for backwards compat
+  const liquidityShares = liquidityX.map((x, i) => x.add(liquidityY[i]));
+
+  // Per-bin fee checkpoints: [u128; 64] at offset 1096 and 2120
   const feeCheckpointX: BN[] = [];
   for (let i = 0; i < 64; i++) {
-    const off = 584 + i * 16;
+    const off = 1096 + i * 16;
     feeCheckpointX.push(new BN(d.subarray(off, off + 16), "le"));
   }
 
   const feeCheckpointY: BN[] = [];
   for (let i = 0; i < 64; i++) {
-    const off = 1608 + i * 16;
+    const off = 2120 + i * 16;
     feeCheckpointY.push(new BN(d.subarray(off, off + 16), "le"));
   }
 
-  const feesOwedX = new BN(d.subarray(2632, 2640), "le");
-  const feesOwedY = new BN(d.subarray(2640, 2648), "le");
-  const bump = d.readUInt8(2648);
-  const shiftMode = d.readUInt8(2649);
+  const feesOwedX = new BN(d.subarray(3144, 3152), "le");
+  const feesOwedY = new BN(d.subarray(3152, 3160), "le");
+  const bump = d.readUInt8(3160);
+  const shiftMode = d.readUInt8(3161);
 
   return {
     owner,
     pool,
     lowerBinId,
     upperBinId,
+    liquidityX,
+    liquidityY,
     liquidityShares,
     feeCheckpointX,
     feeCheckpointY,
