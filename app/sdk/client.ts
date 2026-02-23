@@ -1016,6 +1016,26 @@ export class MnmClient {
   }
 
   /**
+   * Fetch all BinArrays for a pool.
+   */
+  async fetchAllBinArrays(
+    pool: PublicKey
+  ): Promise<Array<{ index: number; binArray: BinArray }>> {
+    const accounts = await (this.program.account as any).binArray.all([
+      {
+        memcmp: {
+          offset: 8, // After discriminator: pool field
+          bytes: pool.toBase58(),
+        },
+      },
+    ]);
+    return accounts.map((a: any) => ({
+      index: a.account.index as number,
+      binArray: deserializeBinArray(a.account),
+    }));
+  }
+
+  /**
    * Fetch and deserialize a TickMap account.
    *
    * @param pool - Pool public key

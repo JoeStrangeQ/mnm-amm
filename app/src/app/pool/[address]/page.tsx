@@ -3,12 +3,12 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { PublicKey } from '@solana/web3.js';
-import { binIdToBinArrayIndex } from '@sdk/pda';
+// binIdToBinArrayIndex no longer needed — pool chart loads all arrays
 import { getPriceFromBinId, priceToDecimal } from '@sdk/math';
 import Link from 'next/link';
 import { usePool } from '@/hooks/usePool';
-import { useBinArray } from '@/hooks/useBinArray';
-import { binArrayToChartData } from '@/lib/bin-utils';
+import { useBinArrays } from '@/hooks/useBinArrays';
+import { binArraysToChartData } from '@/lib/bin-utils';
 import { DEMO_POOL_ADDRESS, KNOWN_DECIMALS } from '@/lib/constants';
 import { formatAddress, getTokenSymbol } from '@/lib/format';
 import { useTokenMeta } from '@/hooks/useTokenMeta';
@@ -55,12 +55,7 @@ export default function PoolPage() {
     }
   }, [address]);
 
-  const binArrayIndex = useMemo(() => {
-    if (!pool) return null;
-    return binIdToBinArrayIndex(pool.activeBinId);
-  }, [pool]);
-
-  const { binArray, loading: binLoading, refresh: refreshBins } = useBinArray(poolKey, binArrayIndex);
+  const { binArrays, mergedBinArray: binArray, loading: binLoading, refresh: refreshBins } = useBinArrays(poolKey);
 
   const mintXStr = pool?.tokenMintX?.toBase58();
   const mintYStr = pool?.tokenMintY?.toBase58();
@@ -100,11 +95,14 @@ export default function PoolPage() {
   }, [pool]);
 
   const chartData = useMemo(() => {
-    if (!binArray || !pool) return null;
+    if (!binArrays.length || !pool) return null;
     const dX = KNOWN_DECIMALS[pool.tokenMintX.toBase58()] ?? 9;
     const dY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
-    return binArrayToChartData(binArray, pool.binStep, pool.activeBinId, decimalMultiplier, dX, dY);
-  }, [binArray, pool, decimalMultiplier]);
+    return binArraysToChartData(
+      binArrays.map(a => a.binArray),
+      pool.binStep, pool.activeBinId, decimalMultiplier, dX, dY
+    );
+  }, [binArrays, pool, decimalMultiplier]);
 
   const activeBinPrice = useMemo(() => {
     if (!pool) return 0;
