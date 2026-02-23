@@ -47,13 +47,14 @@ const TOKEN_PROGRAM_ID = new PublicKey(
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
 );
 
-type DistributionType = 'uniform' | 'bell-curve' | 'concentrated';
+type DistributionType = 'uniform' | 'bell-curve' | 'concentrated' | 'bid-ask';
 type PositionSize = 'sniper' | 'standard' | 'wide' | 'custom';
 
 const DISTRIBUTION_OPTIONS: { value: DistributionType; label: string; desc: string }[] = [
   { value: 'bell-curve', label: 'Bell Curve', desc: 'Gaussian — concentrated at center' },
   { value: 'uniform', label: 'Uniform', desc: 'Equal across all bins' },
   { value: 'concentrated', label: 'Concentrated', desc: 'Triangular — peaked at active bin' },
+  { value: 'bid-ask', label: 'Bid-Ask', desc: 'U-shape — heavy at edges, light at center. Static only.' },
 ];
 
 function PositionIcon({ type, className }: { type: PositionSize; className?: string }) {
@@ -94,6 +95,17 @@ function computeWeights(lower: number, upper: number, center: number, type: Dist
         const dist = Math.abs(binId - center);
         const maxDist = Math.max(center - lower, upper - center, 1);
         weights.push(Math.max(0, 1 - dist / maxDist));
+        break;
+      }
+      case 'bid-ask': {
+        // U-shaped: inverse gaussian. Heavy at edges (bid/ask), light at center.
+        // Uses a quadratic curve: weight = (dist/maxDist)^2 + minWeight
+        // minWeight ensures some liquidity at center (not zero).
+        const dist = Math.abs(binId - center);
+        const maxDist = Math.max(center - lower, upper - center, 1);
+        const normalizedDist = dist / maxDist;
+        const minWeight = 0.15; // 15% base at center
+        weights.push(minWeight + (1 - minWeight) * (normalizedDist * normalizedDist));
         break;
       }
     }
@@ -554,28 +566,38 @@ export function AddLiquidityForm({
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Shift Mode
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
-          {SHIFT_MODE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => setShiftMode(opt.value)}
-              className={`rounded-lg px-2 py-2.5 text-center transition-all duration-150 border ${
-                shiftMode === opt.value
-                  ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
-                  : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
-              }`}
-            >
-              <div className="text-xs font-medium">{opt.label}</div>
-              <div className="text-[10px] text-m-text-tertiary mt-0.5 leading-tight">{opt.desc}</div>
-            </button>
-          ))}
-        </div>
-        {shiftMode === 0 && positionSize === 'sniper' && (
-          <div className="mt-2 px-3 py-2 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
-            <p className="text-[11px] text-m-accent-warn">
-              Sniper positions without shifting may go out of range quickly.
+        {distributionType === 'bid-ask' ? (
+          <div className="px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+            <p className="text-[11px] text-m-text-tertiary">
+              Bid-Ask shape locks to <span className="text-m-text-secondary font-medium">Static</span> — auto-shifting would distort the intentional U-shaped distribution.
             </p>
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-4 gap-1.5">
+              {SHIFT_MODE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setShiftMode(opt.value)}
+                  className={`rounded-lg px-2 py-2.5 text-center transition-all duration-150 border ${
+                    shiftMode === opt.value
+                      ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
+                      : 'border-white/[0.06] bg-white/[0.02] text-m-text-secondary hover:border-white/[0.12]'
+                  }`}
+                >
+                  <div className="text-xs font-medium">{opt.label}</div>
+                  <div className="text-[10px] text-m-text-tertiary mt-0.5 leading-tight">{opt.desc}</div>
+                </button>
+              ))}
+            </div>
+            {shiftMode === 0 && positionSize === 'sniper' && (
+              <div className="mt-2 px-3 py-2 rounded-lg bg-m-accent-warn/5 border border-m-accent-warn/20">
+                <p className="text-[11px] text-m-accent-warn">
+                  Sniper positions without shifting may go out of range quickly.
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -658,11 +680,16 @@ export function AddLiquidityForm({
           <span className="w-1 h-4 bg-m-accent rounded-full" />
           Distribution
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {DISTRIBUTION_OPTIONS.map((opt) => (
             <button
               key={opt.value}
-              onClick={() => setDistributionType(opt.value)}
+              onClick={() => {
+                setDistributionType(opt.value);
+                // Bid-ask shape must be static — auto-shifting doesn't make sense
+                // for a U-shaped distribution (it would distort the intentional shape)
+                if (opt.value === 'bid-ask') setShiftMode(0);
+              }}
               className={`rounded-lg px-3 py-2 text-left transition-all duration-150 border ${
                 distributionType === opt.value
                   ? 'border-m-accent/40 bg-m-accent/10 text-m-text-primary'
