@@ -32,7 +32,7 @@ const TOKEN_LOGOS: Record<string, { local?: string; cdn?: string }> = {
   KMNO: { local: '/tokens/kmno.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/KMNo3nJsBXfcpJTVhZcXLW7RmTwTt4GVFE7suUBo9sS/logo.png' },
   DRIFT: { local: '/tokens/drift.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7/logo.png' },
   MET: { local: '/tokens/met.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/METAewgxyPbgwsseH8T16a39CQ5VyVxQvd8LUkPwRGv/logo.png' },
-  PUMP: { local: '/tokens/pump.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/PnawXvzScwLJTprvAMs17QV8PEtUGopkCi38NwU56xi/logo.png' },
+  PUMP: { local: '/tokens/pump.png', cdn: 'https://pump.fun/logo.png' },
   W: { local: '/tokens/w.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/85VBFQZC9TZkfaptBWjvUw7YbZjy52A6mjtPGjstQAmQ/logo.png' },
   PYTH: { local: '/tokens/pyth.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3/logo.png' },
   ORCA: { local: '/tokens/orca.png', cdn: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE/logo.png' },

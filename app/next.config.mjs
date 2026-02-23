@@ -19,8 +19,8 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
-              "img-src 'self' data: blob: https://raw.githubusercontent.com",
-              "connect-src 'self' https://*.rpcpool.com https://*.helius-rpc.com https://api.mainnet-beta.solana.com wss://*.rpcpool.com wss://*.helius-rpc.com",
+              "img-src 'self' data: blob: https://raw.githubusercontent.com https://pump.fun https://tokens.jup.ag https://arweave.net https://cf-ipfs.com https://*.cloudfront.net",
+              "connect-src 'self' https://*.rpcpool.com https://*.helius-rpc.com https://api.mainnet-beta.solana.com wss://*.rpcpool.com wss://*.helius-rpc.com https://tokens.jup.ag https://api.solana.fm",
               "frame-src 'none'",
               "object-src 'none'",
               "base-uri 'self'",
@@ -32,11 +32,12 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'raw.githubusercontent.com',
-        pathname: '/solana-labs/token-list/**',
-      },
+      { protocol: 'https', hostname: 'raw.githubusercontent.com', pathname: '/solana-labs/token-list/**' },
+      { protocol: 'https', hostname: 'pump.fun' },
+      { protocol: 'https', hostname: 'tokens.jup.ag' },
+      { protocol: 'https', hostname: 'arweave.net' },
+      { protocol: 'https', hostname: 'cf-ipfs.com' },
+      { protocol: 'https', hostname: '*.cloudfront.net' },
     ],
   },
   webpack: (config, { isServer }) => {

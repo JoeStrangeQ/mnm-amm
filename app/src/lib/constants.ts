@@ -47,6 +47,7 @@ export const KNOWN_DECIMALS: Record<string, number> = {
   'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263': 5, // BONK
   'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So': 9,  // MSOL
   'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn': 9, // JITOSOL
+  'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn': 6, // PUMP (pump.fun native)
 };
 
 /**
@@ -78,6 +79,7 @@ export const TOKEN_SYMBOLS: Record<string, string> = {
   DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7: 'DRIFT',
   METAewgxyPbgwsseH8T16a39CQ5VyVxQvd8LUkPwRGv: 'MET',
   PnawXvzScwLJTprvAMs17QV8PEtUGopkCi38NwU56xi: 'PUMP',
+  pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn: 'PUMP',
   '85VBFQZC9TZkfaptBWjvUw7YbZjy52A6mjtPGjstQAmQ': 'W',
   HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3: 'PYTH',
   orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE: 'ORCA',

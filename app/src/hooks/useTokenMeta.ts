@@ -14,22 +14,46 @@ const cache: Record<string, TokenMeta | null> = {};
 
 async function fetchMeta(mint: string): Promise<TokenMeta | null> {
   if (cache[mint] !== undefined) return cache[mint];
+  
+  // Try Jupiter first
   try {
     const res = await fetch(`https://tokens.jup.ag/token/${mint}`);
-    if (!res.ok) { cache[mint] = null; return null; }
-    const d = await res.json();
-    const meta: TokenMeta = {
-      symbol: d.symbol || mint.slice(0, 6),
-      name: d.name,
-      logoURI: d.logoURI,
-      decimals: d.decimals,
-    };
-    cache[mint] = meta;
-    return meta;
-  } catch {
-    cache[mint] = null;
-    return null;
-  }
+    if (res.ok) {
+      const d = await res.json();
+      if (d.symbol) {
+        const meta: TokenMeta = {
+          symbol: d.symbol,
+          name: d.name,
+          logoURI: d.logoURI,
+          decimals: d.decimals,
+        };
+        cache[mint] = meta;
+        return meta;
+      }
+    }
+  } catch { /* fall through */ }
+
+  // Try Solana FM as fallback
+  try {
+    const res = await fetch(`https://api.solana.fm/v1/tokens/${mint}`);
+    if (res.ok) {
+      const d = await res.json();
+      const tok = d?.token;
+      if (tok?.symbol) {
+        const meta: TokenMeta = {
+          symbol: tok.symbol,
+          name: tok.name,
+          logoURI: tok.logoURI || tok.image,
+          decimals: tok.decimals,
+        };
+        cache[mint] = meta;
+        return meta;
+      }
+    }
+  } catch { /* fall through */ }
+
+  cache[mint] = null;
+  return null;
 }
 
 /**
