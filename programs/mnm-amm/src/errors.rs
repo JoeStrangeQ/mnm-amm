@@ -50,4 +50,6 @@ pub enum MnmError {
     InvalidAccountSize,
     #[msg("Account already migrated")]
     AlreadyInitialized,
+    #[msg("Pool still has liquidity, protocol fees, or non-empty vaults")]
+    PoolNotEmpty,
 }

@@ -192,7 +192,8 @@ pub fn compute_swap_amount(
 
 /// Compute fee amount from input.
 pub fn compute_fee(amount: u64, fee_bps: u16) -> u64 {
-    ((amount as u128 * fee_bps as u128) / 10000) as u64
+    let numerator = amount as u128 * fee_bps as u128;
+    ((numerator + 9999) / 10000) as u64 // ceiling division
 }
 
 #[cfg(test)]
@@ -252,12 +253,22 @@ mod tests {
 
     #[test]
     fn test_compute_fee() {
-        // 30 bps on 10000 = 30
+        // 30 bps on 10000 = 30 (exact, no rounding needed)
         assert_eq!(compute_fee(10000, 30), 30);
-        // 100 bps on 10000 = 100
+        // 100 bps on 10000 = 100 (exact)
         assert_eq!(compute_fee(10000, 100), 100);
         // 0 fee
         assert_eq!(compute_fee(10000, 0), 0);
+        // 0 amount
+        assert_eq!(compute_fee(0, 30), 0);
+        // Ceiling: 1 bps on 1 token = ceil(1/10000) = 1, not 0
+        assert_eq!(compute_fee(1, 1), 1);
+        // Ceiling: 1 bps on 9999 = ceil(9999/10000) = 1
+        assert_eq!(compute_fee(9999, 1), 1);
+        // Ceiling: 30 bps on 333 = ceil(9990/10000) = 1
+        assert_eq!(compute_fee(333, 30), 1);
+        // Ceiling: 30 bps on 10001 = ceil(300030/10000) = 31
+        assert_eq!(compute_fee(10001, 30), 31);
     }
 
     #[test]

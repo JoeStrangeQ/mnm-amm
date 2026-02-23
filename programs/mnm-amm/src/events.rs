@@ -81,6 +81,12 @@ pub struct PoolPausedEvent {
 }
 
 #[event]
+pub struct PoolClosed {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+}
+
+#[event]
 pub struct ShiftConfigured {
     pub pool: Pubkey,
     pub authority: Pubkey,
@@ -88,4 +94,14 @@ pub struct ShiftConfigured {
     pub shift_default_mode: u8,
     pub max_shift_bins: u8,
     pub shift_cooldown_slots: u64,
+}
+
+#[event]
+pub struct PoolReconciled {
+    pub pool: Pubkey,
+    pub authority: Pubkey,
+    pub old_total_liquidity_x: u64,
+    pub old_total_liquidity_y: u64,
+    pub new_total_liquidity_x: u64,
+    pub new_total_liquidity_y: u64,
 }
