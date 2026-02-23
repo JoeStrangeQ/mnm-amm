@@ -52,4 +52,12 @@ pub enum MnmError {
     AlreadyInitialized,
     #[msg("Pool still has liquidity, protocol fees, or non-empty vaults")]
     PoolNotEmpty,
+    #[msg("Bin array still has liquidity")]
+    BinArrayNotEmpty,
+    #[msg("Tick map does not belong to this pool")]
+    TickMapPoolMismatch,
+    #[msg("Vault token account is not empty")]
+    VaultNotEmpty,
+    #[msg("Pool account is already closed")]
+    PoolAlreadyClosed,
 }

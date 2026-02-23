@@ -153,4 +153,19 @@ pub mod mnm_amm {
         )
     }
 
+    /// Close an empty bin array and reclaim rent (pool authority or deploy authority).
+    pub fn close_bin_array(ctx: Context<CloseBinArray>) -> Result<()> {
+        instructions::close_bin_array::handler(ctx)
+    }
+
+    /// Close a tick map and reclaim rent (pool authority or deploy authority).
+    pub fn close_tick_map(ctx: Context<CloseTickMap>) -> Result<()> {
+        instructions::close_tick_map::handler(ctx)
+    }
+
+    /// Close both vault token accounts and reclaim rent (pool must still exist).
+    pub fn close_vaults(ctx: Context<CloseVaults>) -> Result<()> {
+        instructions::close_vaults::handler(ctx)
+    }
+
 }

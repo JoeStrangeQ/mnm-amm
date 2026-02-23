@@ -14,6 +14,9 @@ pub mod close_position;
 pub mod set_shift_mode;
 pub mod migrate_bin_array;
 pub mod reconcile_pool;
+pub mod close_bin_array;
+pub mod close_tick_map;
+pub mod close_vaults;
 
 pub use initialize_pool::*;
 pub use initialize_tick_map::*;
@@ -31,3 +34,6 @@ pub use close_position::*;
 pub use set_shift_mode::*;
 pub use migrate_bin_array::*;
 pub use reconcile_pool::*;
+pub use close_bin_array::*;
+pub use close_tick_map::*;
+pub use close_vaults::*;
