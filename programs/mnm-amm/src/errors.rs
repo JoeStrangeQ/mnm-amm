@@ -46,4 +46,6 @@ pub enum MnmError {
     InvalidBinArray,
     #[msg("Shift cooldown is active, try again later")]
     ShiftCooldownActive,
+    #[msg("Invalid account size")]
+    InvalidAccountSize,
 }
