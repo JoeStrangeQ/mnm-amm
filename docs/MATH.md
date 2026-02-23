@@ -1,4 +1,4 @@
-# MnM -- Mathematical Foundations
+# MnM — Mathematical Foundations
 
 ## 1. Q64.64 Fixed-Point Arithmetic
 
@@ -16,69 +16,42 @@ The constant `Q64_ONE` represents 1.0:
 pub const Q64_ONE: u128 = 1u128 << 64;  // = 18_446_744_073_709_551_616
 ```
 
-**Range:** [0, 2^64 - 2^(-64)] with precision of 2^(-64) ~ 5.4 * 10^(-20).
+**Range:** [0, 2^64 - 2^(-64)] with precision of 2^(-64) ≈ 5.4 × 10⁻²⁰.
 
 ### 1.2 Multiplication
 
-Multiplying two Q64.64 numbers produces a 256-bit intermediate result. We need to right-shift by 64 to get the Q64.64 result.
+Multiplying two Q64.64 numbers produces a 256-bit intermediate result. The result is right-shifted by 64 to return to Q64.64.
 
-Since Rust does not have a native u256 type, the multiplication is decomposed using schoolbook splitting:
+Since Rust has no native u256, multiplication is decomposed via schoolbook splitting:
 
 ```
-a = a_hi * 2^64 + a_lo
-b = b_hi * 2^64 + b_lo
+a = a_hi × 2^64 + a_lo
+b = b_hi × 2^64 + b_lo
 
-a * b = a_hi*b_hi * 2^128
-      + (a_hi*b_lo + a_lo*b_hi) * 2^64
-      + a_lo*b_lo
-
-(a * b) >> 64 = a_hi*b_hi * 2^64
-              + a_hi*b_lo
-              + a_lo*b_hi
-              + (a_lo*b_lo >> 64)
+(a × b) >> 64 = a_hi×b_hi × 2^64
+              + a_hi×b_lo
+              + a_lo×b_hi
+              + (a_lo×b_lo >> 64)
 ```
 
-Implementation:
-
-```rust
-pub fn q64_mul(a: u128, b: u128) -> u128 {
-    let a_lo = a & 0xFFFFFFFFFFFFFFFF;
-    let a_hi = a >> 64;
-    let b_lo = b & 0xFFFFFFFFFFFFFFFF;
-    let b_hi = b >> 64;
-
-    let lo_lo = a_lo * b_lo;
-    let lo_hi = a_lo * b_hi;
-    let hi_lo = a_hi * b_lo;
-    let hi_hi = a_hi * b_hi;
-
-    let mid = lo_hi + hi_lo + (lo_lo >> 64);
-    hi_hi.checked_shl(64).unwrap_or(0) + mid
-}
-```
-
-The `checked_shl` with `unwrap_or(0)` saturates on overflow rather than panicking.
+Implementation uses `saturating_add` and `checked_shl` with `unwrap_or(0)` to handle overflow gracefully. If the result exceeds u128 range, it saturates rather than panicking — downstream slippage checks catch any invalid results.
 
 ### 1.3 Division
 
-Division in Q64.64 requires left-shifting the numerator by 64 before dividing:
+Division requires left-shifting the numerator by 64 before dividing:
 
 ```
 q64_div(a, b) = (a << 64) / b
 ```
 
-```rust
-pub fn q64_div(a: u128, b: u128) -> u128 {
-    if b == 0 {
-        return u128::MAX;  // Saturate on division by zero
-    }
-    (a << 64) / b
-}
+For `a >= 2^64`, the left-shift overflows u128. MnM handles this with a split algorithm:
+
+```
+a = a_hi × 2^64 + a_lo
+(a << 64) / b = a_hi × (2^128 / b) + (a_lo << 64) / b + carry_adjustment
 ```
 
-Division by zero saturates to `u128::MAX` rather than panicking. This is a deliberate design choice: overflow is handled by downstream slippage checks rather than program aborts.
-
-**Precision note:** The left-shift truncates if `a >= 2^64`. This is acceptable because prices are bounded by the bin range.
+Division by zero saturates to `u128::MAX` rather than panicking.
 
 ---
 
@@ -86,36 +59,26 @@ Division by zero saturates to `u128::MAX` rather than panicking. This is a delib
 
 ### 2.1 Bin Price Formula
 
-The price of bin `i` with bin step `s` (in basis points) is:
-
 ```
-price(i) = (1 + s/10000) ^ i
+price(i) = (1 + bin_step/10000) ^ i
 ```
 
 In Q64.64:
-
 ```
-base = Q64_ONE + (Q64_ONE * s) / 10000
+base = Q64_ONE + (Q64_ONE × bin_step) / 10000
 price = pow_q64(base, |i|)
-if i < 0: price = Q64_ONE / price
+if i < 0: price = Q64_ONE² / price
 ```
 
 ### 2.2 Binary Exponentiation (Square-and-Multiply)
 
-Computing `base^exp` in O(log exp) multiplications:
-
 ```rust
 fn pow_q64(base: u128, exp: u32) -> u128 {
-    if exp == 0 { return Q64_ONE; }
-
     let mut result = Q64_ONE;
     let mut b = base;
     let mut e = exp;
-
     while e > 0 {
-        if e & 1 == 1 {
-            result = q64_mul(result, b);
-        }
+        if e & 1 == 1 { result = q64_mul(result, b); }
         b = q64_mul(b, b);
         e >>= 1;
     }
@@ -123,184 +86,161 @@ fn pow_q64(base: u128, exp: u32) -> u128 {
 }
 ```
 
-**Complexity:** O(log2(|bin_id|)) Q64.64 multiplications. For a maximum bin ID of ~900, this is at most 10 iterations.
+**Complexity:** O(log₂(|bin_id|)) multiplications. For max bin IDs this is at most ~17 iterations.
 
 ### 2.3 Negative Exponents
 
-For negative bin IDs, compute the positive exponentiation first, then take the reciprocal:
+For negative bin IDs: `price(-n) = Q64_ONE / pow_q64(base, n)`
 
-```
-price(-n) = 1 / price(n) = Q64_ONE / pow_q64(base, n)
-```
+**Symmetry:** `price(n) × price(-n) ≈ Q64_ONE` (approximate due to rounding).
 
-**Symmetry property:** `price(n) * price(-n) ~ Q64_ONE` (approximate due to rounding).
+### 2.4 Safe Bin Range
 
-### 2.4 Price Range
+Maximum safe bin ID: `≈ 440,000 / bin_step` (capped at 100,000).
 
-With `bin_step` in [1, 500]:
-- Minimum step: 0.01% per bin
-- Maximum step: 5.00% per bin
-- For bin_step=10 (0.10%) and bin_id=1000: price ~ 2.7182 (approximately `e`)
-- The TickMap covers 896 bins, giving a price range ratio of `(1 + s/10000)^896`
+Beyond this range, prices saturate: positive overflow → `u128::MAX`, negative overflow → `1` (minimum representable).
 
 ---
 
 ## 3. Bitmap Operations
 
-The TickMap uses `[u64; 14]` (896 bits) to track which bins have non-zero liquidity.
+### 3.1 Two-Level Bitmap Structure
 
-### 3.1 Bit Addressing
+**TickMap** — `[u64; 14]` (896 bits): global index using `bin_id.rem_euclid(896)` for cross-array discovery.
 
-```
-word_index = bit_index / 64
-bit_offset = bit_index % 64
-```
+**BinArray `active_bins`** — `u64` (64 bits): per-array bitmap with 1:1 mapping from inner_index to bit position. This is the primary lookup during swap traversal.
 
-### 3.2 Set Bit
+### 3.2 Operations
 
 ```rust
-bitmap[word_index] |= 1u64 << bit_offset;
+// Set bit
+bitmap[word] |= 1u64 << offset;
+
+// Clear bit
+bitmap[word] &= !(1u64 << offset);
+
+// Test bit
+(bitmap[word] >> offset) & 1 == 1
 ```
 
-### 3.3 Clear Bit
+### 3.3 Next Set Bit (Increasing)
 
-```rust
-bitmap[word_index] &= !(1u64 << bit_offset);
-```
+1. Mask out bits below `from`: `masked = word & (!0 << bit_offset)`
+2. If `masked != 0`: result = `word_index × 64 + masked.trailing_zeros()`
+3. Else scan subsequent words
 
-### 3.4 Test Bit
+### 3.4 Next Set Bit (Decreasing)
 
-```rust
-(bitmap[word_index] >> bit_offset) & 1 == 1
-```
+1. Mask out bits above `from`: `masked = word & ((1 << (bit_offset+1)) - 1)`
+2. If `masked != 0`: result = `word_index × 64 + 63 - masked.leading_zeros()`
+3. Else scan preceding words
 
-### 3.5 Next Set Bit (Right / Increasing)
-
-To find the next active bin at or above index `from`:
-
-1. Mask out bits below `from` in the current word: `masked = word & (!0 << bit_offset)`
-2. If `masked != 0`: result is `word_index * 64 + masked.trailing_zeros()`
-3. Otherwise, scan subsequent words for the first non-zero word
-
-**Complexity:** O(1) per word via `trailing_zeros()` hardware intrinsic, bounded by 14 words.
-
-### 3.6 Next Set Bit (Left / Decreasing)
-
-To find the next active bin at or below index `from`:
-
-1. Mask out bits above `from` in the current word: `masked = word & ((1 << (bit_offset+1)) - 1)`
-2. If `masked != 0`: result is `word_index * 64 + 63 - masked.leading_zeros()`
-3. Otherwise, scan preceding words in reverse
-
-### 3.7 Population Count
-
-```rust
-bitmap.iter().map(|w| w.count_ones()).sum()
-```
-
-Total active bins in O(14) using the `popcnt` hardware intrinsic.
+**Complexity:** O(1) per word via hardware intrinsics (`trailing_zeros`/`leading_zeros`), bounded by 14 words for TickMap or 1 word for active_bins.
 
 ---
 
 ## 4. Fee Accumulator Arithmetic
 
-### 4.1 Global Fee Growth Update
+### 4.1 Per-Bin Fee Growth Update
 
-When a swap generates `fee_amount` in a bin with `total_liquidity`:
+When a swap generates `lp_fee` in a bin with `total_bin_liquidity`:
 
 ```
-delta = (fee_amount << 64) / total_liquidity    // Q64.64 per unit liquidity
-fee_growth_global = fee_growth_global.wrapping_add(delta)
+delta = (lp_fee << 64) / total_bin_liquidity    // Q64.64 per unit
+bin.fee_growth = bin.fee_growth.wrapping_add(delta)
 ```
-
-Wrapping addition allows the accumulator to overflow and wrap around `u128::MAX` without loss of correctness.
 
 ### 4.2 Position Fee Computation
 
-A position stores a checkpoint of the global fee growth at the time of last update. Owed fees are:
-
 ```
-delta = fee_growth_current.wrapping_sub(fee_growth_checkpoint)
-fees_owed = (delta * liquidity) >> 64
+delta = bin.fee_growth.wrapping_sub(position.checkpoint)
+fees_owed = (delta × position_shares) >> 64
 ```
 
-Wrapping subtraction correctly computes the delta even when the accumulator has wrapped.
+Split multiplication avoids overflow:
+```
+delta_hi = delta >> 64
+delta_lo = delta & MASK_64
+fees = delta_hi × shares + (delta_lo × shares) >> 64
+```
 
-**Correctness condition:** A position must be updated (fees claimed or liquidity modified) at least once every `u128::MAX / max_fee_rate` fee events. In practice, this is an astronomically large number and will never be reached.
+Wrapping subtraction correctly handles accumulator wrap-around.
 
-### 4.3 Example Round-Trip
+### 4.3 Example
 
 ```
-1. Swap generates 1000 token fee, pool has 500 total liquidity
-   growth = (1000 << 64) / 500 = 2 * Q64_ONE
+1. Swap generates 1000 LP fee, bin has 500 total liquidity
+   growth = (1000 << 64) / 500 = 2 × Q64_ONE
 
-2. Position has 250 liquidity, checkpoint = 0
-   delta = 2 * Q64_ONE - 0 = 2 * Q64_ONE
-   fees = (2 * Q64_ONE * 250) >> 64 = 500 tokens
+2. Position has 250 shares, checkpoint = 0
+   delta = 2 × Q64_ONE
+   fees = (2 × Q64_ONE × 250) >> 64 = 500 tokens
 ```
 
 ---
 
 ## 5. Swap Math
 
-### 5.1 Single-Bin Swap
-
-For a swap of `amount_in` at bin price `p` (Q64.64):
-
-**X to Y (selling X, buying Y):**
-```
-amount_y_out = min(amount_in * p >> 64, bin.liquidity_y)
-if bin fully drained:
-    amount_x_consumed = bin.liquidity_y / p    (inverse price)
-else:
-    amount_x_consumed = amount_in
-```
-
-**Y to X (selling Y, buying X):**
-```
-amount_x_out = min(amount_in / p, bin.liquidity_x)
-if bin fully drained:
-    amount_y_consumed = bin.liquidity_x * p >> 64
-else:
-    amount_y_consumed = amount_in
-```
-
-### 5.2 Cross-Bin Swap
-
-When a single bin cannot fill the entire order:
+### 5.1 Fee Deduction (Ceiling Division)
 
 ```
-remaining = amount_in
-total_out = 0
-
-while remaining > 0:
-    bin = get_active_bin()
-    price = get_price(active_bin_id)
-
-    fee = remaining * total_fee_bps / 10000
-    remaining_after_fee = remaining - fee
-    update_fee_accumulators(fee)
-
-    (out, consumed) = compute_swap_amount(remaining_after_fee, bin, price, direction)
-    total_out += out
-    remaining -= consumed + fee
-
-    if bin is drained:
-        clear_tickmap_bit(active_bin_id)
-        active_bin_id = next_active_bin(direction)
-        if no next bin: break
-
-assert total_out >= min_amount_out
-```
-
-### 5.3 Fee Deduction
-
-Fees are deducted from the input amount before computing the swap:
-
-```
-lp_fee = amount * lp_fee_bps / 10000
-protocol_fee = amount * protocol_fee_bps / 10000
+fee = ceil(amount × fee_bps / 10000) = (amount × fee_bps + 9999) / 10000
 amount_for_swap = amount - lp_fee - protocol_fee
 ```
 
-The LP fee is distributed via fee growth accumulators. The protocol fee is added to `PoolState.protocol_fees_x/y`.
+### 5.2 Single-Bin Swap
+
+**X → Y:** `amount_y_out = min(amount_x × price >> 64, bin.liquidity_y)`
+
+If bin fully drained: `amount_x_consumed = bin.liquidity_y / price`
+
+**Y → X:** `amount_x_out = min(amount_y / price, bin.liquidity_x)`
+
+If bin fully drained: `amount_y_consumed = bin.liquidity_x × price >> 64`
+
+### 5.3 Cross-Bin Swap Loop
+
+```
+remaining = effective_amount_in  // post-transfer-fee for Token-2022
+total_out = 0
+crossings = 0
+
+while remaining > 0 and crossings <= 4:
+    fee = ceil_fee(remaining)
+    after_fee = remaining - fee
+    
+    (out, consumed) = compute_swap(after_fee, bin, price, direction)
+    
+    // Recalculate fee if bin not fully consumed
+    if consumed < after_fee:
+        fee = ceil_fee(consumed)
+    
+    distribute_fees(fee, bin)
+    total_out += out
+    remaining -= consumed + fee
+    
+    if bin exhausted:
+        crossings++
+        shift_eligible_liquidity()  // if cooldown allows
+        advance_to_next_active_bin()
+
+require(total_out >= min_amount_out)
+```
+
+### 5.4 Shift Liquidity Ratio Maintenance
+
+During swaps, the shift participation ratio is maintained:
+
+**Input side (tokens entering bin):**
+```
+shift_add = amount_consumed × min(shift_liq, total_liq) / total_liq
+shift_liquidity += shift_add
+```
+
+**Output side (tokens leaving bin):**
+```
+shift_sub = amount_out × min(shift_liq, total_liq) / total_liq
+shift_liquidity -= shift_sub
+```
+
+Safety cap enforced: `shift_liquidity = min(shift_liquidity, liquidity)` after every swap step.

@@ -1,37 +1,152 @@
 ---
 title: "Developer SDK"
 sidebarTitle: "Developers"
-description: "Build on MnM — TypeScript SDK and integration resources."
+description: "Build on MnM — integration guide, instruction reference, and TypeScript SDK."
 ---
 
 # Developer SDK
 
-MnM provides a TypeScript SDK for integrating with the protocol programmatically.
+MnM provides tools for programmatic interaction with the protocol — from direct Anchor CPI to a TypeScript SDK.
 
 <Note>
-  The SDK is currently in private beta. Full documentation, npm package, and API reference will be published when the protocol launches on mainnet.
+  The TypeScript SDK is currently in private beta. Full API reference and npm package will be published alongside mainnet launch. The on-chain program IDL is available now for direct integration.
 </Note>
-
-## What's included
-
-The MnM SDK will provide:
-
-- **Pool discovery** — fetch pool data, pricing, and liquidity distribution
-- **Position management** — create positions, add/remove liquidity, claim fees
-- **Swap execution** — build and send swap transactions
-- **Shift mode control** — configure how positions respond to price movements
-- **Price utilities** — convert between bin IDs and human-readable prices
-
-## Integration partners
-
-If you're building a protocol, aggregator, or tool that wants to integrate with MnM, reach out to us on [X](https://x.com/mnm_amm) for early access to the SDK and integration support.
 
 ## Program ID
 
-The MnM program is deployed on Solana devnet for testing:
-
 ```
-AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo
+MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5
 ```
 
-Mainnet program ID will be announced at launch.
+## Quick Integration Guide
+
+### 1. Fetch the IDL
+
+The MnM program's Anchor IDL is available on-chain. You can fetch it with:
+
+```bash
+anchor idl fetch MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5 --provider.cluster mainnet
+```
+
+Or use the IDL from the SDK package directly.
+
+### 2. Derive Account Addresses
+
+All accounts are PDAs. Key derivations:
+
+```typescript
+// Pool
+const [pool] = PublicKey.findProgramAddressSync(
+  [Buffer.from("pool"), mintX.toBuffer(), mintY.toBuffer(), new Uint8Array(new Uint16Array([binStep]).buffer)],
+  PROGRAM_ID
+);
+
+// BinArray
+const [binArray] = PublicKey.findProgramAddressSync(
+  [Buffer.from("bin_array"), pool.toBuffer(), new Uint8Array(new Int32Array([arrayIndex]).buffer)],
+  PROGRAM_ID
+);
+
+// TickMap
+const [tickMap] = PublicKey.findProgramAddressSync(
+  [Buffer.from("tick_map"), pool.toBuffer()],
+  PROGRAM_ID
+);
+
+// Position
+const [position] = PublicKey.findProgramAddressSync(
+  [Buffer.from("position"), pool.toBuffer(), owner.toBuffer(), new Uint8Array(new Int32Array([lowerBinId]).buffer)],
+  PROGRAM_ID
+);
+
+// Vaults
+const [vaultX] = PublicKey.findProgramAddressSync([Buffer.from("vault_x"), pool.toBuffer()], PROGRAM_ID);
+const [vaultY] = PublicKey.findProgramAddressSync([Buffer.from("vault_y"), pool.toBuffer()], PROGRAM_ID);
+```
+
+### 3. Reading Pool State
+
+```typescript
+const poolAccount = await program.account.poolState.fetch(pool);
+console.log("Active bin:", poolAccount.activeBinId);
+console.log("Bin step:", poolAccount.binStep, "bps");
+console.log("LP fee:", poolAccount.lpFeeBps, "bps");
+```
+
+### 4. Computing Bin Prices
+
+```typescript
+function getBinPrice(binId: number, binStep: number): number {
+  return Math.pow(1 + binStep / 10000, binId);
+}
+
+// For a pool with 10 bp step, active bin at 100:
+const price = getBinPrice(100, 10); // ≈ 1.01005
+```
+
+### 5. Executing a Swap
+
+```typescript
+await program.methods
+  .swap(new BN(amountIn), new BN(minAmountOut), swapXtoY)
+  .accounts({
+    pool,
+    tickMap,
+    binArray,
+    tokenMintX: mintX,
+    tokenMintY: mintY,
+    tokenVaultX: vaultX,
+    tokenVaultY: vaultY,
+    userTokenIn,
+    userTokenOut,
+    user: wallet.publicKey,
+    tokenProgramIn,
+    tokenProgramOut,
+  })
+  .rpc();
+```
+
+### 6. Adding Liquidity
+
+```typescript
+const liquidityParams = [
+  { binId: activeBinId - 1, amountX: new BN(0), amountY: new BN(1000000) },
+  { binId: activeBinId, amountX: new BN(500000), amountY: new BN(500000) },
+  { binId: activeBinId + 1, amountX: new BN(1000000), amountY: new BN(0) },
+];
+
+await program.methods
+  .addLiquidity(liquidityParams)
+  .accounts({
+    pool, tickMap, binArray, position,
+    tokenMintX: mintX, tokenMintY: mintY,
+    tokenVaultX: vaultX, tokenVaultY: vaultY,
+    userTokenX, userTokenY,
+    owner: wallet.publicKey,
+    tokenProgramX, tokenProgramY,
+  })
+  .rpc();
+```
+
+## SDK Features (Coming Soon)
+
+The full TypeScript SDK will provide:
+
+- **Pool discovery** — fetch pools by token pair, list all pools
+- **Position management** — create positions, add/remove liquidity, claim fees
+- **Swap routing** — build optimal swap transactions with slippage protection
+- **Shift mode control** — configure shift behavior programmatically
+- **Price utilities** — convert between bin IDs, Q64.64 values, and human-readable prices
+- **Event parsing** — decode program events from transaction logs
+
+## Instruction Reference
+
+See the [Protocol Specification](/PROTOCOL_SPEC) for the complete instruction set with parameters, accounts, and validation rules.
+
+## Token-2022 Support
+
+MnM supports Token-2022 mints natively. When building transactions, pass the correct token program (Token or Token-2022) for each mint. The pool records which token program each mint uses at creation.
+
+## Integration Partners
+
+Building a protocol, aggregator, or tool on MnM? Reach out on [X](https://x.com/mnm_fun) for early SDK access and integration support.

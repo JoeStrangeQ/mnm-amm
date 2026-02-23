@@ -1,0 +1,108 @@
+---
+title: "Account Lifecycle"
+description: "Creating and closing all MnM on-chain accounts — full rent recovery."
+---
+
+# Account Lifecycle
+
+Every MnM account can be created and eventually closed to reclaim rent. This page covers the complete lifecycle.
+
+## Creation
+
+### Pool Setup
+
+Pool creation is split into three instructions for flexibility:
+
+1. **`initialize_pool(bin_step, active_bin_id, protocol_fee_bps, lp_fee_bps)`**
+   Creates the PoolState PDA. Sets immutable parameters.
+
+2. **`initialize_tick_map()`**
+   Creates the TickMap bitmap account linked to the pool.
+
+3. **`initialize_vaults()`**
+   Creates PDA-controlled token vault accounts for both tokens. Supports both Token and Token-2022 programs.
+
+### BinArrays
+
+**`initialize_bin_array(index)`** — creates a BinArray for the specified array index. Call this before adding liquidity to bins in that range. Any user can initialize bin arrays.
+
+### Positions
+
+**`initialize_position(lower_bin_id)`** — creates a Position PDA for the signer. Defines the starting bin for the position's 64-bin range.
+
+## Closure
+
+### Close Position
+
+**`close_position()`** — closes an empty position and returns rent to the owner.
+
+**Requirements:**
+- All `liquidity_x[i]` and `liquidity_y[i]` must be 0
+- `fees_owed_x` and `fees_owed_y` must be 0
+
+**Process:** Remove all liquidity → claim all fees → close position.
+
+### Close BinArray
+
+**`close_bin_array()`** — closes an empty BinArray and returns rent.
+
+**Requirements:**
+- All 64 bins must have `liquidity_x == 0`, `liquidity_y == 0`, and `total_shares == 0`
+- Caller must be the pool authority or the deploy authority
+
+### Close TickMap
+
+**`close_tick_map()`** — closes a TickMap and returns rent.
+
+**Requirements:**
+- Caller must be the pool authority or the deploy authority
+- TickMap must reference the provided pool key
+
+### Close Vaults
+
+**`close_vaults()`** — closes both token vault accounts via CPI to the token program.
+
+**Requirements:**
+- Both vaults must have 0 balance
+- Pool must still exist (needed for PDA signing)
+- Caller must be the pool authority
+
+Rent from both vault accounts is returned to the authority.
+
+### Close Pool
+
+**`close_pool()`** — closes the PoolState account and returns rent.
+
+**Requirements:**
+- `total_liquidity_x == 0` and `total_liquidity_y == 0`
+- `protocol_fees_x == 0` and `protocol_fees_y == 0`
+- Both vault balances must be 0
+- Caller must be the pool authority
+
+## Recommended Closure Order
+
+```
+1. All LPs: remove_liquidity → claim_fees → close_position
+2. Authority: close_bin_array (for each array)
+3. Authority: close_tick_map
+4. Authority: close_vaults
+5. Authority: close_pool
+```
+
+<Warning>
+  Closing vaults before closing the pool is required because `close_vaults` needs the pool to still exist for PDA signature derivation.
+</Warning>
+
+## Rent Recovery
+
+All accounts use fixed sizes, so rent amounts are predictable:
+
+| Account | Approximate Size | Approximate Rent |
+|---------|-----------------|------------------|
+| PoolState | ~384 bytes | ~0.003 SOL |
+| TickMap | ~224 bytes | ~0.002 SOL |
+| BinArray | ~5,232 bytes | ~0.037 SOL |
+| Position | ~3,176 bytes | ~0.023 SOL |
+| Token Vault (each) | ~165 bytes | ~0.002 SOL |
+
+Closing a full pool setup recovers all rent to the respective authorities.

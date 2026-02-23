@@ -31,21 +31,28 @@
       {
         "group": "Concepts",
         "pages": [
+          "concepts/architecture",
           "concepts/pools",
           "concepts/bins",
           "concepts/shift-modes",
           "concepts/positions",
-          "concepts/fees"
+          "concepts/fees",
+          "concepts/lifecycle",
+          "concepts/errors"
         ]
       },
       {
         "group": "Developers",
         "pages": ["sdk/quickstart"]
+      },
+      {
+        "group": "Reference",
+        "pages": ["PROTOCOL_SPEC", "MATH", "SECURITY"]
       }
     ]
   },
   "footerSocials": {
-    "x": "https://x.com/mnm_amm"
+    "x": "https://x.com/mnm_fun"
   },
   "modeToggle": {
     "default": "dark"

@@ -1,10 +1,10 @@
-# MnM -- Protocol Specification
+# MnM — Protocol Specification
 
 ## 1. Overview
 
-MnM is a bin-based concentrated liquidity AMM on Solana. Liquidity is deposited into discrete price bins. Each bin holds reserves of token X and token Y at a fixed price. Swaps traverse bins from the active bin outward, consuming liquidity at each price point. The `move_liquidity` instruction enables dynamic bin shifting, allowing liquidity to follow price.
+MnM is a bin-based concentrated liquidity AMM on Solana with dynamic bin shifting. Liquidity is deposited into discrete price bins. Each bin holds reserves of token X and token Y at a fixed price. Swaps traverse bins from the active bin outward, consuming liquidity at each price point. Dynamic Bin Shifting moves opt-in liquidity to follow the market price automatically during swaps.
 
-**Program ID:** `AZT6LbAaaGMZsr7WXVGey5NuNskZzqjuzp66S5fFfdMo`
+**Program ID (Mainnet):** `MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5`
 
 ---
 
@@ -12,113 +12,124 @@ MnM is a bin-based concentrated liquidity AMM on Solana. Liquidity is deposited 
 
 ### 2.1 Price Model
 
-Each bin has a unique integer ID. The price of bin `i` relative to the base pair is:
+Each bin has a unique integer ID. The price of bin `i` is:
 
 ```
 price(i) = (1 + binStep / 10000) ^ i
 ```
 
-where `binStep` is a pool parameter in basis points (e.g., `binStep = 10` means 0.10% spacing between adjacent bins).
+where `binStep` is a pool parameter in basis points (e.g., `binStep = 10` means 0.10% spacing).
 
-- Bin 0 has price 1.0 (the reference point).
-- Positive bin IDs have prices > 1.0 (token X is more expensive).
-- Negative bin IDs have prices < 1.0 (token X is cheaper).
+- Bin 0 has price 1.0
+- Positive bin IDs have prices > 1.0
+- Negative bin IDs have prices < 1.0
 
 ### 2.2 Active Bin
 
-The **active bin** (`PoolState.active_bin_id`) is the bin at the current market price. It is the only bin that may hold both token X and token Y simultaneously.
+The **active bin** (`PoolState.active_bin_id`) is the current market price. It may hold both token X and token Y. Bins above it hold only X (asks); bins below hold only Y (bids).
 
-- Bins with `id > active_bin_id` hold only token X.
-- Bins with `id < active_bin_id` hold only token Y.
-
-When a swap exhausts the liquidity in the active bin, the active bin shifts to the next bin with liquidity (located via the TickMap bitmap).
+When a swap exhausts the active bin, it shifts to the next bin with liquidity via bitmap lookup.
 
 ### 2.3 Bin Storage
 
-Bins are grouped into **BinArray** accounts, each holding 70 contiguous bins. A bin at global `bin_id` maps to:
+Bins are grouped into **BinArray** accounts of 64 contiguous bins:
 
 ```
-array_index = bin_id.div_euclid(70)
-inner_index = bin_id.rem_euclid(70)
+array_index = bin_id.div_euclid(64)
+inner_index = bin_id.rem_euclid(64)
 ```
 
 ---
 
 ## 3. Account Layouts
 
-All accounts use `#[account(zero_copy)]` with `#[repr(C)]` for deterministic layout. Every field is explicitly padded to maintain 8-byte alignment.
+All accounts use `#[account(zero_copy)]` with `#[repr(C)]` for deterministic layout.
 
 ### 3.1 PoolState (376 bytes)
 
 | Offset | Field | Type | Size | Description |
 |--------|-------|------|------|-------------|
 | 0 | `authority` | Pubkey | 32 | Pool creator / admin |
-| 32 | `token_mint_x` | Pubkey | 32 | Token X mint address |
-| 64 | `token_mint_y` | Pubkey | 32 | Token Y mint address |
+| 32 | `token_mint_x` | Pubkey | 32 | Token X mint |
+| 64 | `token_mint_y` | Pubkey | 32 | Token Y mint |
 | 96 | `token_vault_x` | Pubkey | 32 | Pool vault for token X |
 | 128 | `token_vault_y` | Pubkey | 32 | Pool vault for token Y |
-| 160 | `active_bin_id` | i32 | 4 | Current active bin (determines price) |
+| 160 | `active_bin_id` | i32 | 4 | Current active bin |
 | 164 | `bin_step` | u16 | 2 | Basis points between bin prices |
 | 166 | `protocol_fee_bps` | u16 | 2 | Protocol fee in basis points |
 | 168 | `lp_fee_bps` | u16 | 2 | LP fee in basis points |
-| 170 | `_padding1` | [u8; 6] | 6 | Alignment to 8-byte boundary |
+| 170 | `_padding1` | [u8; 6] | 6 | Alignment |
 | 176 | `total_liquidity_x` | u64 | 8 | Total X across all bins |
 | 184 | `total_liquidity_y` | u64 | 8 | Total Y across all bins |
 | 192 | `fee_growth_global_x` | u128 | 16 | Global fee accumulator X (Q64.64) |
 | 208 | `fee_growth_global_y` | u128 | 16 | Global fee accumulator Y (Q64.64) |
 | 224 | `protocol_fees_x` | u64 | 8 | Accumulated protocol fees X |
 | 232 | `protocol_fees_y` | u64 | 8 | Accumulated protocol fees Y |
-| 240 | `is_paused` | u8 | 1 | Emergency pause flag (0=active, 1=paused) |
-| 241 | `bump` | u8 | 1 | PDA bump seed |
-| 242 | `_padding2` | [u8; 6] | 6 | Alignment to 8-byte boundary |
-| 248 | `_reserved` | [u8; 128] | 128 | Reserved for future upgrades |
+| 240 | `is_paused` | u8 | 1 | Emergency pause (0=active, 1=paused) |
+| 241 | `bump` | u8 | 1 | PDA bump |
+| 242 | `_padding2` | [u8; 6] | 6 | Alignment |
+| 248 | `shift_enabled` | u8 | 1 | Shifting master switch |
+| 249 | `shift_default_mode` | u8 | 1 | Default shift mode (0–3) |
+| 250 | `max_shift_bins` | u8 | 1 | Max bins per shift |
+| 251 | `_shift_padding` | [u8; 5] | 5 | Alignment |
+| 256 | `shift_cooldown_slots` | u64 | 8 | Min slots between shifts |
+| 264 | `last_shift_slot` | u64 | 8 | Slot of last shift |
+| 272 | `token_program_x` | Pubkey | 32 | Token program for mint X |
+| 304 | `token_program_y` | Pubkey | 32 | Token program for mint Y |
+| 336 | `_reserved` | [u8; 40] | 40 | Reserved for future use |
 
-### 3.2 BinArray (3,464 bytes)
-
-| Offset | Field | Type | Size | Description |
-|--------|-------|------|------|-------------|
-| 0 | `pool` | Pubkey | 32 | Pool this array belongs to |
-| 32 | `index` | i32 | 4 | Array index (`bin_id.div_euclid(70)`) |
-| 36 | `bump` | u8 | 1 | PDA bump seed |
-| 37 | `_padding` | [u8; 3] | 3 | Alignment to 8-byte boundary |
-| 40 | `bins` | [Bin; 70] | 3,360 | 70 contiguous bins |
-| 3400 | `_reserved` | [u8; 64] | 64 | Reserved for future use |
-
-**Bin struct (48 bytes):**
+### 3.2 BinArray (5,224 bytes)
 
 | Offset | Field | Type | Size | Description |
 |--------|-------|------|------|-------------|
-| 0 | `liquidity_x` | u64 | 8 | Token X liquidity in this bin |
-| 8 | `liquidity_y` | u64 | 8 | Token Y liquidity in this bin |
+| 0 | `pool` | Pubkey | 32 | Pool reference |
+| 32 | `index` | i32 | 4 | Array index |
+| 36 | `bump` | u8 | 1 | PDA bump |
+| 37 | `_padding` | [u8; 3] | 3 | Alignment |
+| 40 | `bins` | [Bin; 64] | 5120 | 64 bins |
+| 5160 | `active_bins` | u64 | 8 | Per-array active-bin bitmap |
+| 5168 | `_reserved` | [u8; 56] | 56 | Reserved |
+
+**Bin (80 bytes):**
+
+| Offset | Field | Type | Size | Description |
+|--------|-------|------|------|-------------|
+| 0 | `liquidity_x` | u64 | 8 | Token X liquidity |
+| 8 | `liquidity_y` | u64 | 8 | Token Y liquidity |
 | 16 | `fee_growth_x` | u128 | 16 | Per-bin fee growth X (Q64.64) |
 | 32 | `fee_growth_y` | u128 | 16 | Per-bin fee growth Y (Q64.64) |
+| 48 | `shift_liquidity_x` | u64 | 8 | Shiftable token X |
+| 56 | `shift_liquidity_y` | u64 | 8 | Shiftable token Y |
+| 64 | `total_shares` | u64 | 8 | Total LP shares in this bin |
+| 72 | `_bin_reserved` | u64 | 8 | Reserved |
 
 ### 3.3 TickMap (216 bytes)
 
 | Offset | Field | Type | Size | Description |
 |--------|-------|------|------|-------------|
-| 0 | `pool` | Pubkey | 32 | Pool this tick map belongs to |
+| 0 | `pool` | Pubkey | 32 | Pool reference |
 | 32 | `bitmap` | [u64; 14] | 112 | Active-bin bitmap (896 bits) |
-| 144 | `bump` | u8 | 1 | PDA bump seed |
-| 145 | `_padding` | [u8; 7] | 7 | Alignment to 8-byte boundary |
-| 152 | `_reserved` | [u8; 64] | 64 | Reserved for future use |
+| 144 | `bump` | u8 | 1 | PDA bump |
+| 145 | `_padding` | [u8; 7] | 7 | Alignment |
+| 152 | `_reserved` | [u8; 64] | 64 | Reserved |
 
-### 3.4 Position (752 bytes)
+### 3.4 Position (3,168 bytes)
 
 | Offset | Field | Type | Size | Description |
 |--------|-------|------|------|-------------|
 | 0 | `owner` | Pubkey | 32 | Position owner |
-| 32 | `pool` | Pubkey | 32 | Pool this position belongs to |
-| 64 | `lower_bin_id` | i32 | 4 | Lower bound bin ID (inclusive) |
-| 68 | `upper_bin_id` | i32 | 4 | Upper bound bin ID (inclusive) |
-| 72 | `liquidity_shares` | [u64; 70] | 560 | Per-bin liquidity shares |
-| 632 | `fee_growth_inside_x` | u128 | 16 | Fee growth X checkpoint (Q64.64) |
-| 648 | `fee_growth_inside_y` | u128 | 16 | Fee growth Y checkpoint (Q64.64) |
-| 664 | `fees_owed_x` | u64 | 8 | Unclaimed fees X |
-| 672 | `fees_owed_y` | u64 | 8 | Unclaimed fees Y |
-| 680 | `bump` | u8 | 1 | PDA bump seed |
-| 681 | `_padding` | [u8; 7] | 7 | Alignment to 8-byte boundary |
-| 688 | `_reserved` | [u8; 64] | 64 | Reserved for future use |
+| 32 | `pool` | Pubkey | 32 | Pool reference |
+| 64 | `lower_bin_id` | i32 | 4 | Lower bound (inclusive) |
+| 68 | `upper_bin_id` | i32 | 4 | Upper bound (inclusive) |
+| 72 | `liquidity_x` | [u64; 64] | 512 | Per-bin token X deposits |
+| 584 | `liquidity_y` | [u64; 64] | 512 | Per-bin token Y deposits |
+| 1096 | `fee_checkpoint_x` | [u128; 64] | 1024 | Per-bin fee X checkpoints (Q64.64) |
+| 2120 | `fee_checkpoint_y` | [u128; 64] | 1024 | Per-bin fee Y checkpoints (Q64.64) |
+| 3144 | `fees_owed_x` | u64 | 8 | Unclaimed fees X |
+| 3152 | `fees_owed_y` | u64 | 8 | Unclaimed fees Y |
+| 3160 | `bump` | u8 | 1 | PDA bump |
+| 3161 | `shift_mode` | u8 | 1 | 0=static, 1=right, 2=left, 3=both |
+| 3162 | `_padding` | [u8; 6] | 6 | Alignment |
 
 ---
 
@@ -135,200 +146,105 @@ All accounts use `#[account(zero_copy)]` with `#[repr(C)]` for deterministic lay
 
 ---
 
-## 5. Instruction Specifications
+## 5. Full Instruction Set
 
-### 5.1 `initialize_pool`
+### 5.1 Pool Initialization
 
-Creates a new liquidity pool.
+#### `initialize_pool(bin_step, active_bin_id, protocol_fee_bps, lp_fee_bps)`
 
-**Parameters:**
-- `bin_step: u16` -- Basis points between bin prices (1-500)
-- `active_bin_id: i32` -- Initial active bin
-- `protocol_fee_bps: u16` -- Protocol fee (max 1000 bps = 10%)
-- `lp_fee_bps: u16` -- LP fee (max 1000 bps = 10%)
+Creates a new pool. Validates `bin_step` ∈ [1, 500], individual fees < 1000 bps, total ≤ 10000 bps, mints are distinct, active_bin_id within safe range. Supports Token-2022 via separate token_program_x/y accounts.
 
-**Accounts:**
-- `authority` (signer, mut) -- Pool creator
-- `pool` (init, zero_copy) -- PoolState PDA
-- `tick_map` (init, zero_copy) -- TickMap PDA
-- `token_mint_x` -- Token X mint
-- `token_mint_y` -- Token Y mint
-- `token_vault_x` (init) -- Pool vault X (token account PDA)
-- `token_vault_y` (init) -- Pool vault Y (token account PDA)
-- `system_program`
-- `token_program`
-- `rent`
+#### `initialize_tick_map()`
 
-**Validation:**
-- `bin_step` must be in [1, 500]
-- `protocol_fee_bps + lp_fee_bps` must not exceed 1000 bps
-- `token_mint_x != token_mint_y`
+Creates the TickMap for a pool. Called after `initialize_pool`.
 
-**State Changes:**
-- Initializes PoolState with given parameters
-- Initializes empty TickMap
-- Creates token vault accounts
+#### `initialize_vaults()`
 
-**Errors:** `InvalidBinStep`, `ExcessiveFee`, `InvalidTokenPair`
+Creates PDA-controlled token vault accounts for both tokens.
 
-### 5.2 `add_liquidity`
+#### `initialize_bin_array(index)`
 
-Deposits tokens into specified bins.
+Creates a BinArray for the given array index. Anyone can call this.
 
-**Parameters:**
-- `liquidity_params: Vec<LiquidityParam>` -- Per-bin deposit amounts
-  - `LiquidityParam { bin_id: i32, amount_x: u64, amount_y: u64 }`
+#### `initialize_position(lower_bin_id)`
 
-**Accounts:**
-- `owner` (signer, mut) -- Liquidity provider
-- `pool` (mut, zero_copy) -- PoolState
-- `position` (init_if_needed, zero_copy) -- Position PDA
-- `bin_array` (mut, zero_copy) -- BinArray containing target bins
-- `tick_map` (mut, zero_copy) -- TickMap
-- `user_token_x` (mut) -- User's token X account
-- `user_token_y` (mut) -- User's token Y account
-- `token_vault_x` (mut)
-- `token_vault_y` (mut)
-- `token_program`
+Creates a Position PDA for the caller with the specified lower bound.
 
-**Validation:**
-- Pool is not paused
-- Number of bins does not exceed `MAX_BINS_PER_POSITION` (70)
-- Each `bin_id` falls within a valid range
+### 5.2 Liquidity Management
 
-**State Changes:**
-- Updates `Bin.liquidity_x` and `Bin.liquidity_y` for each target bin
-- Sets corresponding TickMap bits for non-empty bins
-- Updates `Position.liquidity_shares`
-- Checkpoints fee growth in the position
-- Transfers tokens from user to vaults
+#### `add_liquidity(liquidity_params: Vec<LiquidityParam>)`
 
-**Errors:** `PoolPaused`, `MaxBinsExceeded`, `BinIndexOutOfRange`
+Deposits tokens into bins. Each `LiquidityParam` specifies `{bin_id, amount_x, amount_y}`. Settles pending per-bin fees before modifying liquidity. Updates `total_shares`. Adds to `shift_liquidity` if position's shift_mode ≠ 0. Transfers tokens from user to vaults. Max 64 bins per call.
 
-### 5.3 `swap`
+#### `remove_liquidity(bin_ids: Vec<i32>, amounts: Vec<u64>)`
 
-Executes a swap through the pool.
+Withdraws proportional tokens based on share amounts. Settles pending fees. Clears bitmap bits for emptied bins. Updates `total_shares`.
 
-**Parameters:**
-- `amount_in: u64` -- Input token amount
-- `min_amount_out: u64` -- Minimum output (slippage protection)
-- `swap_x_to_y: bool` -- Direction (true = sell X buy Y, false = sell Y buy X)
+#### `move_liquidity(source_bins, dest_bins, amounts: Vec<u64>)`
 
-**Accounts:**
-- `user` (signer, mut)
-- `pool` (mut, zero_copy) -- PoolState
-- `bin_array` (mut, zero_copy) -- BinArray(s) being traversed
-- `tick_map` (zero_copy) -- TickMap for bin traversal
-- `user_token_in` (mut) -- User's input token account
-- `user_token_out` (mut) -- User's output token account
-- `token_vault_x` (mut)
-- `token_vault_y` (mut)
-- `token_program`
+Moves liquidity between bins within the same BinArray. Max 10 pairs per call. Settles per-bin fees on both source and destination. Maintains shift liquidity proportions. Subject to shift cooldown.
 
-**Execution:**
-1. Start at the active bin
-2. Compute the bin price: `price = (1 + binStep/10000) ^ activeBinId`
-3. Compute swap amounts for the current bin (capped by available liquidity)
-4. Deduct fees (LP fee + protocol fee) from input amount
-5. Update fee growth accumulators for the bin
-6. If input remains, advance to the next active bin via TickMap
-7. Repeat until input is consumed or no more active bins
-8. Update `active_bin_id` to the last bin touched
-9. Verify `total_out >= min_amount_out`
-10. Transfer tokens
+### 5.3 Swaps
 
-**State Changes:**
-- Updates bin liquidity (X increases, Y decreases for X->Y; reverse for Y->X)
-- Updates global fee growth accumulators
-- Updates protocol fee accumulators
-- May shift `active_bin_id`
-- Clears TickMap bits for bins drained to zero
+#### `swap(amount_in, min_amount_out, swap_x_to_y)`
 
-**Errors:** `PoolPaused`, `SlippageExceeded`, `SwapAmountTooSmall`, `MaxCrossingsExceeded`
+Executes a swap. Traverses bins starting at active_bin_id, max 4 crossings. Fees computed per-bin with ceiling division. Handles Token-2022 transfer fees (swap math uses post-fee amount). Dynamic shifting occurs on bin crossings when shift-eligible liquidity exists and cooldown has expired. Updates active_bin_id.
 
-### 5.4 `remove_liquidity`
+### 5.4 Fee Collection
 
-Withdraws tokens from a position.
+#### `claim_fees()`
 
-**Parameters:**
-- `bin_ids: Vec<i32>` -- Bins to withdraw from
-- `amounts: Vec<u64>` -- Liquidity share amounts to remove per bin
+Collects accumulated LP trading fees. Iterates position bins, computes owed fees from per-bin growth deltas, resets checkpoints, transfers tokens.
 
-**Accounts:**
-- `owner` (signer, mut) -- Position owner
-- `pool` (mut, zero_copy)
-- `position` (mut, zero_copy)
-- `bin_array` (mut, zero_copy)
-- `tick_map` (mut, zero_copy)
-- `user_token_x` (mut)
-- `user_token_y` (mut)
-- `token_vault_x` (mut)
-- `token_vault_y` (mut)
-- `token_program`
+#### `claim_protocol_fees()` *(authority only)*
 
-**Validation:**
-- `bin_ids.len() == amounts.len()`
-- Caller is the position owner
-- Each bin has sufficient liquidity shares in the position
+Withdraws accumulated protocol fees from pool to authority's token accounts.
 
-**State Changes:**
-- Reduces `Bin.liquidity_x` / `Bin.liquidity_y` proportional to shares removed
-- Reduces `Position.liquidity_shares` for each bin
-- Clears TickMap bits for bins that become empty
-- Claims pending fees before withdrawal (checkpoint update)
-- Transfers tokens from vaults to user
+### 5.5 Shift Configuration
 
-**Errors:** `Unauthorized`, `EmptyPosition`, `InsufficientLiquidity`, `MismatchedBinCounts`
+#### `set_shift_mode(mode: u8)`
 
-### 5.5 `claim_fees`
+Sets position shift mode (0–3). Updates bin-level `shift_liquidity` tracking when transitioning between static and shift modes.
 
-Collects accumulated trading fees.
+#### `configure_shift(shift_enabled, shift_default_mode, max_shift_bins, shift_cooldown_slots)` *(authority only)*
 
-**Accounts:**
-- `owner` (signer, mut)
-- `pool` (mut, zero_copy)
-- `position` (mut, zero_copy)
-- `user_token_x` (mut)
-- `user_token_y` (mut)
-- `token_vault_x` (mut)
-- `token_vault_y` (mut)
-- `token_program`
+Configures pool-level shift parameters.
 
-**Execution:**
-1. Compute fees owed: `(fee_growth_current - fee_growth_checkpoint) * liquidity >> 64`
-2. Add to `fees_owed_x` / `fees_owed_y`
-3. Update fee growth checkpoint to current
-4. Transfer accumulated fees from vaults to user
-5. Reset `fees_owed_x` / `fees_owed_y` to zero
+### 5.6 Admin Operations
 
-**State Changes:**
-- Updates `Position.fee_growth_inside_x` / `fee_growth_inside_y` checkpoints
-- Resets `Position.fees_owed_x` / `fees_owed_y`
-- Transfers tokens from vaults to user
+#### `pause_pool()` / `unpause_pool()` *(authority only)*
 
-**Errors:** `Unauthorized`, `EmptyPosition`
+Toggles the pool's pause flag. When paused: `add_liquidity`, `swap`, `move_liquidity` are blocked. `remove_liquidity` and `claim_fees` remain available.
 
-### 5.6 `move_liquidity`
+#### `reconcile_pool()` *(authority only)*
 
-Shifts liquidity between bins (the dynamic bin shifting engine).
+Recalculates `total_liquidity_x/y` by summing actual bin contents in a provided BinArray. Sets pool totals to the computed sum. Used for correcting accumulated drift.
 
-**Parameters:**
-- `source_bins: Vec<i32>` -- Bins to move liquidity from
-- `dest_bins: Vec<i32>` -- Bins to move liquidity to
-- `amounts: Vec<u64>` -- Liquidity amounts to move
+#### `migrate_bin_array()` *(authority only)*
 
-**Validation:**
-- `source_bins.len() == dest_bins.len() == amounts.len()`
-- Caller is the position owner (or authorized operator)
-- Source bins have sufficient liquidity
+Migrates a BinArray to the updated layout with per-bin `total_shares`. One-time operation; rejects with `AlreadyInitialized` if already migrated.
 
-**State Changes:**
-- Reduces liquidity in source bins
-- Increases liquidity in destination bins
-- Updates TickMap bits (clear empty sources, set non-empty destinations)
-- Updates position liquidity shares accordingly
+### 5.7 Account Closure
 
-**Errors:** `Unauthorized`, `MismatchedBinCounts`, `InsufficientLiquidity`, `BinIndexOutOfRange`
+#### `close_position()` *(owner only)*
+
+Closes an empty position. All shares and owed fees must be zero. Returns rent to owner.
+
+#### `close_bin_array()` *(authority or deploy authority)*
+
+Closes an empty BinArray. All 64 bins must have zero liquidity and zero total_shares. Returns rent.
+
+#### `close_tick_map()` *(authority or deploy authority)*
+
+Closes a TickMap. Returns rent.
+
+#### `close_vaults()` *(authority only)*
+
+Closes both token vault accounts via CPI. Vaults must be empty. Pool must still exist for PDA signing.
+
+#### `close_pool()` *(authority only)*
+
+Closes an empty PoolState. Requires zero liquidity, zero protocol fees, and empty vaults. Returns rent.
 
 ---
 
@@ -336,56 +252,85 @@ Shifts liquidity between bins (the dynamic bin shifting engine).
 
 ### 6.1 Fee Structure
 
-Each swap incurs two fees deducted from the input amount:
+Each swap incurs two fees deducted from input:
 
-- **LP Fee** (`lp_fee_bps`): Distributed to liquidity providers via fee growth accumulators
-- **Protocol Fee** (`protocol_fee_bps`): Accumulated in `PoolState.protocol_fees_x/y` for protocol revenue
+- **LP Fee** (`lp_fee_bps`): Distributed to LPs via per-bin fee growth accumulators
+- **Protocol Fee** (`protocol_fee_bps`): Accumulated in `PoolState.protocol_fees_x/y`
 
-```
-fee = amount_in * fee_bps / 10000
-amount_after_fee = amount_in - lp_fee - protocol_fee
-```
-
-### 6.2 Fee Growth Accumulators
-
-Fee distribution uses Q64.64 fixed-point growth accumulators (same pattern as Uniswap V3):
+### 6.2 Ceiling Division
 
 ```
-fee_growth_global += (fee_amount << 64) / total_liquidity
+fee = ceil(amount × fee_bps / 10000) = (amount × fee_bps + 9999) / 10000
 ```
 
-Positions checkpoint the global accumulator on creation and on every update. Owed fees are:
+Ensures minimum 1 unit fee on any non-zero swap, preventing dust-swap fee evasion.
+
+### 6.3 Fee Growth Accumulators
+
+Per-bin Q64.64 fixed-point accumulators:
 
 ```
-fees_owed = (fee_growth_current - fee_growth_checkpoint) * position_liquidity >> 64
+delta = (fee_amount << 64) / total_bin_liquidity
+bin.fee_growth += delta  (wrapping_add)
 ```
 
-Wrapping arithmetic (`wrapping_add`, `wrapping_sub`) handles u128 overflow gracefully.
+Position fee computation:
+
+```
+fees = (bin.fee_growth - position.checkpoint).wrapping_sub() × shares >> 64
+```
 
 ---
 
 ## 7. Dynamic Bin Shifting
 
-The `move_liquidity` instruction is the core of MnM's Maverick-style engine. It allows liquidity to be repositioned across bins without withdrawing and redepositing.
+When a swap exhausts the active bin:
 
-**Use cases:**
-- Follow-price strategies: shift liquidity to track the active bin
-- Range rebalancing: redistribute concentration after volatility
-- Keeper-driven automation: off-chain bots call `move_liquidity` based on market signals
+1. Next active bin found via `active_bins` bitmap
+2. If shift cooldown has expired and shift_liquidity > 0 in the exhausted bin:
+   - All shift_liquidity is moved from old bin to new bin
+   - Both bins' liquidity and shift_liquidity are updated
+   - Bitmap bits updated (clear old if empty, set new)
+   - `last_shift_slot` recorded
+3. Active bin ID advances
 
-The instruction is permissioned (only the position owner or an authorized delegate can invoke it), preventing unauthorized manipulation of LP positions.
+Shift liquidity during swaps inherits the bin's current shift ratio on the input side and decreases proportionally on the output side. Safety cap: `shift_liquidity ≤ liquidity` enforced after every swap.
 
 ---
 
-## 8. Invariants
+## 8. Token-2022 Support
 
-The following invariants must hold at all times:
+MnM natively supports Token-2022 mints. Each pool records `token_program_x` and `token_program_y` at creation, and all CPI token transfers use the correct program. Transfer fee extensions are handled: swap math operates on post-transfer-fee amounts to keep vault accounting consistent.
 
-1. **Conservation of tokens:** Sum of all bin liquidity equals vault balance minus unclaimed protocol fees.
-2. **Active bin correctness:** If `active_bin_id = k`, then bin `k` may hold both X and Y. All bins with `id > k` hold only X. All bins with `id < k` hold only Y.
-3. **TickMap consistency:** A bit in the TickMap is set if and only if the corresponding bin has non-zero liquidity (X + Y > 0).
-4. **Position bounds:** `position.lower_bin_id <= position.upper_bin_id` and the range spans at most 70 bins.
-5. **Fee accumulator monotonicity:** Global fee growth accumulators only increase (modulo wrapping).
-6. **No liquidity from nothing:** `remove_liquidity` and `claim_fees` can never extract more tokens than were deposited plus earned fees.
-7. **PDA uniqueness:** Each pool, bin array, tick map, and position has a unique PDA derived from its seeds.
-8. **Pause enforcement:** When `is_paused = 1`, all mutating instructions except admin operations must fail.
+---
+
+## 9. Invariants
+
+1. **Conservation:** Sum of bin liquidity = vault balance − unclaimed protocol fees
+2. **Active bin:** Bins above active hold only X; below hold only Y; active may hold both
+3. **Bitmap consistency:** Bits set iff bin has non-zero liquidity
+4. **Position bounds:** ≤ 64 bins per position, lower ≤ upper
+5. **Fee monotonicity:** Global fee growth only increases (modulo wrapping)
+6. **Shift cap:** `shift_liquidity_x ≤ liquidity_x` and `shift_liquidity_y ≤ liquidity_y` always
+7. **PDA uniqueness:** Each account has a unique PDA from its seeds
+8. **Pause enforcement:** Paused pools reject mutating operations except withdrawals and fee claims
+
+---
+
+## 10. Events
+
+| Event | Emitted By | Fields |
+|-------|-----------|--------|
+| `PoolCreated` | `initialize_pool` | pool, authority, token_mint_x, token_mint_y, bin_step, active_bin_id |
+| `LiquidityAdded` | `add_liquidity` | pool, position, owner, total_x, total_y, bin_count |
+| `LiquidityRemoved` | `remove_liquidity` | pool, position, owner, total_x, total_y, bin_count |
+| `LiquidityMoved` | `move_liquidity` | pool, position, owner, move_count |
+| `SwapExecuted` | `swap` | pool, user, amount_in, amount_out, fee, swap_x_to_y, active_bin_id |
+| `FeesClaimed` | `claim_fees` | pool, position, owner, fees_x, fees_y |
+| `ProtocolFeesClaimed` | `claim_protocol_fees` | pool, authority, fees_x, fees_y |
+| `PoolPaused` | `pause_pool` | pool, authority |
+| `PoolUnpaused` | `unpause_pool` | pool, authority |
+| `ShiftModeChanged` | `set_shift_mode` | pool, position, old_mode, new_mode |
+| `PositionClosed` | `close_position` | pool, position, owner |
+| `PoolClosed` | `close_pool` | pool, authority |
+| `PoolReconciled` | `reconcile_pool` | pool, authority, old/new total_liquidity_x/y |

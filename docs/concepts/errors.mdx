@@ -1,0 +1,52 @@
+---
+title: "Error Codes"
+description: "All MnM program error codes and what they mean."
+---
+
+# Error Codes
+
+MnM uses Anchor's `#[error_code]` macro for all program errors. Each error has a unique code, a human-readable message, and specific conditions that trigger it.
+
+## Error Reference
+
+| Error | Message | When It Triggers |
+|-------|---------|-----------------|
+| `InvalidBinStep` | Bin step must be between 1 and 500 | `initialize_pool` with `bin_step` outside [1, 500] |
+| `ExcessiveFee` | Fee exceeds maximum allowed (1000 bps = 10%) | `protocol_fee_bps` or `lp_fee_bps` ≥ 1000, or combined total > 10,000 |
+| `SlippageExceeded` | Slippage tolerance exceeded | `swap` output < `min_amount_out` |
+| `InsufficientLiquidity` | Insufficient liquidity in bin | `remove_liquidity` or `move_liquidity` withdrawing more shares than available |
+| `BinIndexOutOfRange` | Bin index out of range | Adding/moving liquidity to a bin outside the position's valid range |
+| `EmptyPosition` | Position has no liquidity in specified bin | Operating on a bin with zero shares in the position |
+| `MaxBinsExceeded` | Maximum bins per position exceeded | `add_liquidity` with > 64 bins, or `move_liquidity` with > 10 pairs |
+| `PoolPaused` | Pool is paused | `add_liquidity`, `swap`, or `move_liquidity` on a paused pool |
+| `InvalidBinArrayIndex` | Invalid bin array index | BinArray `index` doesn't match the expected index for the target bin |
+| `MathOverflow` | Arithmetic overflow | An arithmetic operation exceeded safe bounds |
+| `SwapAmountTooSmall` | Swap amount too small | `swap` with `amount_in = 0`, or `add_liquidity` with empty params |
+| `MaxCrossingsExceeded` | Maximum bin crossings exceeded | Swap traversed more than 4 bins without completing |
+| `MismatchedBinCounts` | Source and destination bin counts must match | `remove_liquidity` or `move_liquidity` with mismatched array lengths |
+| `Unauthorized` | Unauthorized | Signer doesn't match the expected owner/authority |
+| `InvalidTokenPair` | Invalid token pair | `initialize_pool` where both mints are the same |
+| `InvalidTokenProgram` | Invalid token program | Token program account doesn't match the pool's recorded token programs |
+| `ActiveBinIdOutOfRange` | Active bin ID out of range | `initialize_pool` with `active_bin_id` outside the safe range for the given `bin_step` |
+| `PositionNotEmpty` | Position still has liquidity or unclaimed fees | `close_position` when shares or owed fees remain |
+| `InvalidShiftMode` | Invalid shift mode (must be 0-3) | `set_shift_mode` with `mode > 3` |
+| `ShiftNotEnabled` | Bin shifting is not enabled on this pool | Attempting shift operations on a pool with `shift_enabled = 0` |
+| `InvalidBinArray` | Bin array does not cover this position's range | BinArray doesn't correspond to the position's lower_bin_id |
+| `ShiftCooldownActive` | Shift cooldown is active, try again later | `move_liquidity` during an active cooldown period |
+| `InvalidAccountSize` | Invalid account size | Account data length doesn't match expected size (migration check) |
+| `AlreadyInitialized` | Account already migrated | `migrate_bin_array` on an already-migrated array |
+| `PoolNotEmpty` | Pool still has liquidity, protocol fees, or non-empty vaults | `close_pool` when pool still holds value |
+| `BinArrayNotEmpty` | Bin array still has liquidity | `close_bin_array` when bins contain non-zero liquidity or shares |
+| `TickMapPoolMismatch` | Tick map does not belong to this pool | `close_tick_map` with a TickMap whose pool field doesn't match |
+| `VaultNotEmpty` | Vault token account is not empty | `close_vaults` when vault balance > 0 |
+| `PoolAlreadyClosed` | Pool account is already closed | `close_vaults` when pool data has been zeroed |
+
+## Handling Errors
+
+When integrating with MnM, handle these common cases:
+
+- **`SlippageExceeded`** — Retry with updated slippage tolerance or refresh the quote
+- **`PoolPaused`** — Check if the pool is active before sending transactions
+- **`MaxCrossingsExceeded`** — Reduce swap size or split into multiple smaller swaps
+- **`ShiftCooldownActive`** — Wait for the cooldown period to expire (check `pool.last_shift_slot + pool.shift_cooldown_slots`)
+- **`InsufficientLiquidity`** — Verify available shares before attempting withdrawal

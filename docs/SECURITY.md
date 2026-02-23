@@ -1,4 +1,4 @@
-# MnM -- Security Model
+# MnM — Security Model
 
 ## 1. Account Validation
 
@@ -6,22 +6,29 @@
 
 All program-owned accounts are Program Derived Addresses (PDAs). Anchor's `#[account]` constraints verify PDA derivation on every instruction:
 
-- **PoolState:** Derived from `["pool", token_mint_x, token_mint_y, &bin_step.to_le_bytes()]`. Uniquely binds a pool to its token pair and bin step.
-- **BinArray:** Derived from `["bin_array", pool.key(), &index.to_le_bytes()]`. Binds each array to its pool and index. A swap or liquidity instruction cannot substitute a BinArray from a different pool.
-- **TickMap:** Derived from `["tick_map", pool.key()]`. One TickMap per pool.
-- **Position:** Derived from `["position", pool.key(), owner.key(), &lower_bin_id.to_le_bytes()]`. Binds position to owner, pool, and range. Prevents an attacker from presenting another user's position.
-- **Token Vaults:** Derived from `["vault_x/y", pool.key()]`. The pool's token vaults are PDA-controlled, ensuring only the program can sign transfers.
+- **PoolState:** `["pool", token_mint_x, token_mint_y, &bin_step.to_le_bytes()]` — uniquely binds a pool to its token pair and bin step.
+- **BinArray:** `["bin_array", pool.key(), &index.to_le_bytes()]` — prevents cross-pool substitution.
+- **TickMap:** `["tick_map", pool.key()]` — one per pool.
+- **Position:** `["position", pool.key(), owner.key(), &lower_bin_id.to_le_bytes()]` — binds to owner, pool, and range.
+- **Token Vaults:** `["vault_x/y", pool.key()]` — only the program can sign transfers.
 
 ### 1.2 Signer Checks
 
-- `initialize_pool`: Authority must sign (becomes pool admin).
-- `add_liquidity`, `remove_liquidity`, `claim_fees`: Owner must sign and must match `Position.owner`.
-- `swap`: User must sign as the source of input tokens.
-- `move_liquidity`: Position owner (or authorized delegate) must sign.
+| Instruction | Required Signer |
+|------------|-----------------|
+| `initialize_pool` | Authority (becomes pool admin) |
+| `add_liquidity`, `remove_liquidity`, `claim_fees` | Position owner |
+| `swap` | User (source of input tokens) |
+| `move_liquidity`, `set_shift_mode` | Position owner |
+| `pause/unpause_pool`, `claim_protocol_fees`, `configure_shift`, `reconcile_pool` | Pool authority |
+| `close_position` | Position owner |
+| `close_pool`, `close_vaults` | Pool authority |
+| `close_bin_array`, `close_tick_map` | Pool authority or deploy authority |
+| `migrate_bin_array` | Pool authority |
 
 ### 1.3 Account Ownership
 
-Anchor automatically verifies that accounts marked with `#[account]` are owned by the program. Token accounts are verified as owned by the SPL Token program.
+Anchor verifies program ownership of `#[account]` accounts. Token accounts are verified as owned by the SPL Token or Token-2022 program (via `InterfaceAccount`). Token programs passed to each instruction are validated against the pool's recorded `token_program_x/y`.
 
 ---
 
@@ -29,88 +36,79 @@ Anchor automatically verifies that accounts marked with `#[account]` are owned b
 
 ### 2.1 Overflow Protection
 
-The workspace `Cargo.toml` enables overflow checks in release builds:
+Release builds enable overflow checks:
 
 ```toml
 [profile.release]
 overflow-checks = true
 ```
 
-This causes Rust arithmetic operations (`+`, `-`, `*`) to panic on overflow rather than wrapping silently. Explicit wrapping is used only where intended (fee growth accumulators via `wrapping_add` / `wrapping_sub`).
+Standard arithmetic (`+`, `-`, `*`) panics on overflow. Explicit wrapping is used only for fee growth accumulators (`wrapping_add`/`wrapping_sub`). Saturating arithmetic (`saturating_add`/`saturating_sub`) is used where overflow should clamp rather than fail.
 
-### 2.2 Q64.64 Multiplication
+### 2.2 Q64.64 Safety
 
-The `q64_mul` function splits u128 operands into two u64 halves and performs schoolbook multiplication. Potential overflow scenarios:
+- **Multiplication:** Split into u64 halves with `saturating_add` and `checked_shl`. Overflow saturates; downstream slippage checks prevent loss.
+- **Division:** Split algorithm handles numerators ≥ 2^64. Division by zero returns `u128::MAX` (saturation).
+- **Fee calculation:** Intermediate multiplication in u128 (u64 × u16 fits comfortably).
 
-- **`lo_hi + hi_lo + carry`:** The sum of three u64 values fits in u128 (max 3 * (2^64 - 1) < 2^128).
-- **`hi_hi << 64`:** Uses `checked_shl` with `unwrap_or(0)` saturation. If `hi_hi >= 2^64`, the shift would overflow, indicating the result exceeds the representable range. Saturation to 0 (combined with the `mid` addend) produces a bounded-but-incorrect result. Downstream slippage checks prevent this from causing loss.
-
-### 2.3 Division by Zero
-
-`q64_div` returns `u128::MAX` on division by zero rather than panicking. This saturates the result to the maximum representable value. In a swap context, an impossibly large price would fail the subsequent slippage check.
-
-### 2.4 Fee Calculation
+### 2.3 Ceiling Fee Division
 
 ```rust
-fee = (amount as u128 * fee_bps as u128) / 10000
+fee = (amount as u128 * fee_bps as u128 + 9999) / 10000
 ```
 
-The intermediate multiplication is performed in u128 to prevent overflow. `amount` (u64, max 2^64 - 1) times `fee_bps` (u16, max 65535) fits comfortably in u128.
+Ensures minimum 1 unit fee on any non-zero swap, preventing dust-swap fee evasion.
 
 ---
 
 ## 3. Slippage Protection
 
-### 3.1 Minimum Output Enforcement
+### 3.1 Minimum Output
 
-The `swap` instruction requires `min_amount_out: u64`. After computing the total output across all bin crossings, the instruction verifies:
-
-```rust
-require!(total_out >= min_amount_out, MnmError::SlippageExceeded);
-```
-
-This prevents sandwich attacks and front-running from extracting excessive value.
+`swap` enforces `total_out >= min_amount_out` after all bin crossings. Prevents sandwich attacks and excessive slippage.
 
 ### 3.2 Maximum Bin Crossings
 
-The swap loop is bounded by a maximum number of bin crossings. This:
+Swaps are bounded to 4 bin crossings. This:
 - Prevents CU exhaustion from adversarial liquidity distributions
-- Gives the user a predictable upper bound on execution cost
-- Fails cleanly with `MaxCrossingsExceeded` rather than running out of compute
+- Gives predictable execution cost
+- Fails cleanly with `MaxCrossingsExceeded`
+
+### 3.3 Token-2022 Transfer Fees
+
+Swap math uses the post-transfer-fee amount as effective input, ensuring vault accounting stays consistent with actual balances.
 
 ---
 
-## 4. Fee Extraction Attacks
+## 4. Fee Extraction Resistance
 
-### 4.1 Fee Accumulator Manipulation
+### 4.1 Proportional Distribution
 
-**Threat:** An attacker adds minimal liquidity, executes a large swap, and claims disproportionate fees.
+Fees distribute proportional to `position_shares / total_bin_liquidity`. An attacker adding minimal liquidity captures only their proportional share.
 
-**Mitigation:** Fees are distributed proportional to `position_liquidity / total_liquidity`. An attacker's fee share is bounded by their fractional contribution. Adding 1 unit of liquidity to a pool with 1,000,000 units captures only 1/1,000,000 of swap fees.
+### 4.2 Flash Loan Defense
 
-### 4.2 Flash Loan Fee Capture
+Adding liquidity, swapping, and claiming fees require separate instructions with distinct signers and state dependencies. Atomic fee extraction within a single transaction is not feasible.
 
-**Threat:** An attacker uses a flash loan to add liquidity, trigger a swap, claim fees, and remove liquidity in one transaction.
+### 4.3 Per-Bin Fee Settlement
 
-**Mitigation:** Solana's transaction model and the program's instruction design require separate transactions for add_liquidity, swap, and claim_fees. A single transaction cannot atomically add liquidity, have someone else swap against it, and claim fees, because the swap would need to originate from a different user.
+Fees are settled before any liquidity modification (add, remove, move). This prevents manipulation where an LP adds liquidity just before a fee event and removes it just after.
 
-### 4.3 Protocol Fee Extraction
+### 4.4 Multi-LP Fairness (total_shares)
 
-Protocol fees (`protocol_fees_x/y`) are accumulated in PoolState and can only be withdrawn by the pool authority. The authority key is set at initialization and cannot be changed (unless a future upgrade adds admin transfer).
+The `total_shares` field on each bin ensures withdrawals are proportional. When swaps change a bin's X/Y composition, all LPs share the change proportionally to their shares — no LP can be diluted by another's deposit timing.
 
 ---
 
 ## 5. Reentrancy Considerations
 
-Solana's runtime is single-threaded per transaction, eliminating traditional reentrancy. However, cross-program invocation (CPI) can create reentrancy-like patterns.
-
 ### 5.1 CPI Surface
 
-MnM's CPI surface is limited to SPL Token `transfer` instructions for moving tokens between user accounts and pool vaults. The program does not invoke any other programs.
+MnM's CPI is limited to SPL Token / Token-2022 `transfer` and `close_account` instructions. No other programs are invoked.
 
-### 5.2 State Consistency
+### 5.2 Checks-Effects-Interactions
 
-All state mutations are performed **before** CPI token transfers (checks-effects-interactions pattern). If a token transfer fails, the transaction rolls back entirely, including state mutations.
+All state mutations occur **before** CPI token transfers. Transaction rollback on CPI failure ensures atomicity.
 
 ---
 
@@ -118,73 +116,62 @@ All state mutations are performed **before** CPI token transfers (checks-effects
 
 ### 6.1 Pool Authority
 
-The `authority` field in PoolState is the admin key set at initialization. Authority-gated operations:
-- Pause / unpause the pool (`is_paused` flag)
-- Withdraw accumulated protocol fees
-- Future: migrate or upgrade pool parameters
+Set at initialization, cannot be changed. Authority-gated operations:
+- Pause/unpause pool
+- Claim protocol fees
+- Configure shift parameters
+- Reconcile pool totals
+- Close pool and vaults
 
-### 6.2 Position Ownership
+### 6.2 Deploy Authority
 
-Each Position PDA encodes the `owner` pubkey in its seeds. Instructions that modify positions verify `signer == position.owner`. This cannot be bypassed because:
-- The PDA derivation includes the owner key
-- Anchor's constraint system verifies seed derivation matches
+A hardcoded program constant. Allowed to close bin arrays and tick maps (for cleanup of deprecated accounts). Does not have pool management powers.
 
-### 6.3 Emergency Pause
+### 6.3 Position Ownership
 
-The `is_paused` flag in PoolState allows the authority to halt all pool operations. When paused:
-- `add_liquidity`, `swap`, `move_liquidity` reject with `PoolPaused`
-- `remove_liquidity` and `claim_fees` remain available so LPs can exit
+PDA derivation includes the owner pubkey. Only the owner can modify their position.
 
-This asymmetric pause design ensures LPs are never locked in during an emergency.
+### 6.4 Emergency Pause
+
+When paused:
+- **Blocked:** `add_liquidity`, `swap`, `move_liquidity`
+- **Allowed:** `remove_liquidity`, `claim_fees`
+
+Asymmetric design ensures LPs can always exit.
 
 ---
 
 ## 7. Input Validation
 
-### 7.1 Bin Step Bounds
-
-```
-1 <= bin_step <= 500
-```
-
-A bin step of 0 would make all bins the same price (degenerate). A bin step above 500 (5%) would create sparse, illiquid price coverage.
-
-### 7.2 Fee Bounds
-
-```
-protocol_fee_bps + lp_fee_bps <= 1000  (10% maximum total fee)
-```
-
-Excessive fees are rejected at pool creation. Fees cannot be modified after initialization.
-
-### 7.3 Bin Range Bounds
-
-- Max 70 bins per position (`MAX_BINS_PER_POSITION`)
-- Bin IDs must fall within TickMap range
-- Array indices must be valid for BinArray lookup
-
-### 7.4 Vector Length Matching
-
-For `remove_liquidity` and `move_liquidity`, the lengths of `bin_ids`/`source_bins`/`dest_bins` and `amounts` must match. Mismatched lengths fail with `MismatchedBinCounts`.
+| Check | Constraint |
+|-------|-----------|
+| Bin step | 1 ≤ `bin_step` ≤ 500 |
+| Fee bounds | Each < 1000 bps, combined ≤ 10000 bps |
+| Token pair | `mint_x ≠ mint_y` |
+| Active bin | Within safe range for given bin_step |
+| Position bins | ≤ 64 bins, within BinArray range |
+| Move operations | ≤ 10 pairs, lengths match |
+| Shift mode | 0–3 |
+| Vector lengths | `bin_ids.len() == amounts.len()` for remove/move |
 
 ---
 
 ## 8. Denial of Service Resistance
 
-### 8.1 CU-Bounded Operations
+### 8.1 Bounded Computation
 
-All instructions have deterministic compute costs:
-- Fixed account sizes (zero-copy, no variable-length deserialization)
-- Bounded loop iterations (max 70 bins per position, max bin crossings per swap)
-- O(1) bitmap operations (14-word bounded scan)
+All operations have deterministic compute costs:
+- Fixed account sizes (zero-copy, no deserialization overhead)
+- Bounded loop iterations (max 64 bins per position, max 4 crossings per swap, max 10 moves)
+- O(1) bitmap operations per 64-bit word
 
-### 8.2 Account Size Limits
+### 8.2 Fixed Account Sizes
 
-All accounts have fixed sizes declared at initialization. No dynamic resizing or reallocation is required.
+No dynamic resizing or reallocation. Account sizes are known at initialization.
 
-### 8.3 TickMap Spam
+### 8.3 TickMap Spam Resistance
 
-An attacker could create many BinArray accounts with minimal liquidity to increase the TickMap's active-bit count. Swap cost is bounded by the maximum crossings limit, not by total active bins.
+Even with many active bins, swap cost is bounded by max crossings (4), not total active bins.
 
 ---
 
@@ -192,17 +179,12 @@ An attacker could create many BinArray accounts with minimal liquidity to increa
 
 ### 9.1 Reserved Fields
 
-All account types include `_reserved` byte arrays (64-128 bytes) for forward-compatible upgrades without account reallocation.
+All account types include reserved byte arrays (40–64 bytes) for forward-compatible upgrades without reallocation.
 
-### 9.2 Program Upgrades
+### 9.2 Schema Migration
 
-The program is deployed as upgradeable (Anchor default). The upgrade authority should be:
-- A multisig for mainnet deployments
-- Eventually renounced (set to `None`) once the protocol is stable
+`migrate_bin_array` handles layout upgrades (e.g., adding `total_shares` field). Rejects already-migrated accounts with `AlreadyInitialized`.
 
-### 9.3 Account Migration
+### 9.3 Program Upgrades
 
-If a future version changes account layouts, a migration instruction should:
-1. Verify the old layout
-2. Transform fields into the new layout using reserved space
-3. Set a version byte to prevent double-migration
+The program is deployed as upgradeable. Upgrade authority should be transferred to a multisig for mainnet deployments and eventually renounced once stable.
