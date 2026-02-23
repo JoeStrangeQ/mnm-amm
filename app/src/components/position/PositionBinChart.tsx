@@ -53,11 +53,34 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
 
   if (bins.length === 0 || maxValue === 0) return null;
 
+  // Aggregate if too many bins for the compact position chart
+  const displayBins = useMemo(() => {
+    if (bins.length <= 64) return bins;
+    const bucketSize = bins.length / 64;
+    const result: BinData[] = [];
+    for (let i = 0; i < 64; i++) {
+      const start = Math.floor(i * bucketSize);
+      const end = Math.floor((i + 1) * bucketSize);
+      const slice = bins.slice(start, end);
+      if (slice.length === 0) continue;
+      let amountX = 0, amountY = 0, valueY = 0, priceSum = 0, isActive = false;
+      for (const b of slice) {
+        amountX += b.amountX;
+        amountY += b.amountY;
+        valueY += b.valueY;
+        priceSum += b.price;
+        if (b.isActive) isActive = true;
+      }
+      result.push({ binId: slice[0].binId, price: priceSum / slice.length, amountX, amountY, valueY, isActive });
+    }
+    return result;
+  }, [bins]);
+
   const BAR_H = 48;
 
   return (
     <div className="space-y-1">
-      {bins.map((b) => {
+      {displayBins.map((b) => {
         const pct = maxValue > 0 ? (b.valueY / maxValue) * 100 : 0;
         const hasX = b.amountX > 0;
         const hasY = b.amountY > 0;
@@ -68,16 +91,16 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
               <span className={`w-12 text-right tabular-nums ${b.isActive ? 'text-m-accent font-semibold' : 'text-m-text-tertiary'}`}>
                 {formatPriceNumber(b.price)}
               </span>
-              <div className="flex-1 h-3 rounded-sm bg-white/[0.03] overflow-hidden relative">
+              <div className="flex-1 h-3 rounded-l-sm rounded-r-md bg-white/[0.03] overflow-hidden relative">
                 {hasY && (
                   <div
-                    className="absolute inset-y-0 left-0 rounded-sm bg-gradient-to-r from-[var(--m-accent-hot)] to-[#9ABB4E] opacity-70"
+                    className="absolute inset-y-0 left-0 rounded-l-sm rounded-r-md bg-gradient-to-r from-[var(--m-accent-hot)] to-[#9ABB4E] opacity-70"
                     style={{ width: `${(b.amountY / (b.amountX * b.price + b.amountY || 1)) * pct}%` }}
                   />
                 )}
                 {hasX && (
                   <div
-                    className="absolute inset-y-0 rounded-sm bg-gradient-to-r from-[var(--m-accent)] to-[#8A4FC0] opacity-70"
+                    className="absolute inset-y-0 rounded-r-md bg-gradient-to-r from-[var(--m-accent)] to-[#8A4FC0] opacity-70"
                     style={{
                       left: `${hasY ? (b.amountY / (b.amountX * b.price + b.amountY || 1)) * pct : 0}%`,
                       width: `${(b.amountX * b.price / (b.amountX * b.price + b.amountY || 1)) * pct}%`,
@@ -85,7 +108,7 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
                   />
                 )}
                 {b.isActive && (
-                  <div className="absolute inset-0 border border-m-accent/30 rounded-sm" />
+                  <div className="absolute inset-0 border border-m-accent/30 rounded-l-sm rounded-r-md" />
                 )}
               </div>
               <span className="w-16 text-right tabular-nums text-m-text-secondary">

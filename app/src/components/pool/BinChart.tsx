@@ -1,15 +1,18 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import type { ChartBin } from '@/types';
 import { BinBar } from './BinBar';
 import { BinTooltip } from './BinTooltip';
 import { formatPriceNumber } from '@/lib/format';
+import { aggregateBins } from '@/lib/bin-aggregation';
 
 interface BinChartProps {
   bins: ChartBin[];
   maxLiquidity: number;
   activeBinId: number;
+  liveActiveBinId?: number | null;
+  isLive?: boolean;
   tokenXSymbol?: string;
   tokenYSymbol?: string;
   className?: string;
@@ -25,11 +28,26 @@ export function BinChart({
   bins,
   maxLiquidity,
   activeBinId,
+  liveActiveBinId,
+  isLive = false,
   tokenXSymbol = 'X',
   tokenYSymbol = 'Y',
   className = '',
 }: BinChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [pulsing, setPulsing] = useState(false);
+
+  // Determine effective active bin (live overrides static)
+  const effectiveBinId = liveActiveBinId != null ? liveActiveBinId : activeBinId;
+
+  // Pulse animation when live bin changes
+  useEffect(() => {
+    if (liveActiveBinId == null) return;
+    setPulsing(true);
+    const t = setTimeout(() => setPulsing(false), 300);
+    return () => clearTimeout(t);
+  }, [liveActiveBinId]);
+
   const [tooltip, setTooltip] = useState<{
     bin: ChartBin;
     x: number;
@@ -63,9 +81,15 @@ export function BinChart({
     );
   }
 
-  const barWidth = PLOT_W / bins.length;
-  const activeBin = bins.find((b) => b.isActive);
-  const activeIndex = bins.findIndex((b) => b.isActive);
+  const isAggregated = bins.length > 80;
+  const displayBins = aggregateBins(bins, 80);
+  const barWidth = PLOT_W / displayBins.length;
+
+  // Find live active bin index (may differ from static isActive flag)
+  const liveIndex = displayBins.findIndex((b) => b.binId === effectiveBinId);
+  const staticIndex = displayBins.findIndex((b) => b.isActive);
+  const activeIndex = liveIndex >= 0 ? liveIndex : staticIndex;
+  const activeBin = activeIndex >= 0 ? displayBins[activeIndex] : undefined;
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -123,8 +147,57 @@ export function BinChart({
             />
           )}
 
+          {/* Smooth envelope curve connecting bar tops */}
+          {(() => {
+            const points = bins.map((bin, i) => {
+              const totalValue = bin.valueY ?? (bin.liquidityX + bin.liquidityY);
+              const h = maxLiquidity > 0 ? (totalValue / maxLiquidity) * PLOT_H : 0;
+              return { x: i * barWidth + barWidth / 2, y: PLOT_H - h };
+            });
+            if (points.length < 2) return null;
+            // Build cubic bezier path
+            let d = `M ${points[0].x},${points[0].y}`;
+            for (let i = 0; i < points.length - 1; i++) {
+              const p0 = points[Math.max(i - 1, 0)];
+              const p1 = points[i];
+              const p2 = points[i + 1];
+              const p3 = points[Math.min(i + 2, points.length - 1)];
+              const cp1x = p1.x + (p2.x - p0.x) / 6;
+              const cp1y = p1.y + (p2.y - p0.y) / 6;
+              const cp2x = p2.x - (p3.x - p1.x) / 6;
+              const cp2y = p2.y - (p3.y - p1.y) / 6;
+              d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+            }
+            return (
+              <path
+                d={d}
+                fill="none"
+                stroke="url(#grad-bin-y)"
+                strokeWidth={1.5}
+                strokeOpacity={0.3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            );
+          })()}
+
+          {/* Bin count label when aggregated */}
+          {isAggregated && (
+            <text
+              x={PLOT_W}
+              y={-12}
+              textAnchor="end"
+              fill="var(--m-text-tertiary)"
+              fontSize={10}
+              fontFamily="'JetBrains Mono', monospace"
+              opacity={0.7}
+            >
+              {bins.length.toLocaleString()} bins
+            </text>
+          )}
+
           {/* Bars */}
-          {bins.map((bin, i) => (
+          {displayBins.map((bin, i) => (
             <BinBar
               key={bin.binId}
               bin={bin}
@@ -139,13 +212,18 @@ export function BinChart({
             />
           ))}
 
-          {/* Active bin dashed line */}
+          {/* Active bin dashed line — animated on live updates */}
           {activeIndex >= 0 && (
-            <>
+            <g
+              style={{
+                transform: `translateX(${activeIndex * barWidth + barWidth / 2}px)`,
+                transition: 'transform 300ms ease-out',
+              }}
+            >
               <line
-                x1={activeIndex * barWidth + barWidth / 2}
+                x1={0}
                 y1={0}
-                x2={activeIndex * barWidth + barWidth / 2}
+                x2={0}
                 y2={PLOT_H}
                 stroke="var(--m-accent)"
                 strokeWidth={1}
@@ -153,26 +231,56 @@ export function BinChart({
                 strokeOpacity={0.6}
                 className="active-bin-line"
               />
+              {/* Pulse circle on bin change */}
+              <circle
+                cx={0}
+                cy={PLOT_H / 2}
+                r={pulsing ? 6 : 4}
+                fill="var(--m-accent)"
+                fillOpacity={pulsing ? 0.5 : 0}
+                style={{ transition: 'r 200ms ease-out, fill-opacity 200ms ease-out' }}
+              />
               {activeBin && (
                 <text
-                  x={activeIndex * barWidth + barWidth / 2}
+                  x={0}
                   y={-8}
                   textAnchor="middle"
                   fill="var(--m-accent)"
                   fontSize={11}
                   fontFamily="'JetBrains Mono', monospace"
+                  style={{
+                    transform: pulsing ? 'scale(1.1)' : 'scale(1)',
+                    transformOrigin: 'center',
+                    transition: 'transform 200ms ease-out',
+                  }}
                 >
                   {formatPriceNumber(activeBin.price)}
                 </text>
               )}
-            </>
+              {/* LIVE indicator */}
+              {isLive && (
+                <g transform={`translate(${activeBin ? 0 : 0}, -20)`}>
+                  <circle cx={-18} cy={-1} r={3} fill="#22c55e" />
+                  <text
+                    x={-10}
+                    y={3}
+                    fill="#22c55e"
+                    fontSize={8}
+                    fontFamily="'JetBrains Mono', monospace"
+                    fontWeight="bold"
+                  >
+                    LIVE
+                  </text>
+                </g>
+              )}
+            </g>
           )}
 
           {/* X-axis price labels */}
-          {bins
-            .filter((_, i) => i % Math.max(1, Math.floor(bins.length / 5)) === 0)
+          {displayBins
+            .filter((_, i) => i % Math.max(1, Math.floor(displayBins.length / 5)) === 0)
             .map((bin) => {
-              const idx = bins.indexOf(bin);
+              const idx = displayBins.indexOf(bin);
               return (
                 <text
                   key={bin.binId}
@@ -189,7 +297,7 @@ export function BinChart({
             })}
 
           {/* Edge prices */}
-          {bins.length > 0 && (
+          {displayBins.length > 0 && (
             <>
               <text
                 x={0}
@@ -199,7 +307,7 @@ export function BinChart({
                 fontSize={9}
                 fontFamily="'JetBrains Mono', monospace"
               >
-                {formatPriceNumber(bins[0].price)}
+                {formatPriceNumber(displayBins[0].price)}
               </text>
               <text
                 x={PLOT_W}
@@ -209,7 +317,7 @@ export function BinChart({
                 fontSize={9}
                 fontFamily="'JetBrains Mono', monospace"
               >
-                {formatPriceNumber(bins[bins.length - 1].price)}
+                {formatPriceNumber(displayBins[displayBins.length - 1].price)}
               </text>
             </>
           )}
