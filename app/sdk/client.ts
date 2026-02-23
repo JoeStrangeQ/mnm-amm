@@ -9,6 +9,7 @@ import {
   PublicKey,
   SystemProgram,
   type TransactionSignature,
+  Connection,
 } from "@solana/web3.js";
 
 import { PROGRAM_ID } from "./constants";
@@ -39,6 +40,19 @@ const TOKEN_PROGRAM_ID = new PublicKey(
 const TOKEN_2022_PROGRAM_ID = new PublicKey(
   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 );
+
+/**
+ * Detect whether a mint is SPL Token or Token-2022 by checking account owner.
+ */
+async function getTokenProgramForMint(
+  connection: Connection,
+  mint: PublicKey
+): Promise<PublicKey> {
+  const info = await connection.getAccountInfo(mint);
+  if (!info) throw new Error(`Mint account not found: ${mint.toBase58()}`);
+  if (info.owner.equals(TOKEN_2022_PROGRAM_ID)) return TOKEN_2022_PROGRAM_ID;
+  return TOKEN_PROGRAM_ID;
+}
 
 /**
  * Optional transaction configuration for priority fees and compute budget.
@@ -189,6 +203,11 @@ export class MnmClient {
   ): Promise<string> {
     const [pool] = getPoolAddress(mintX, mintY, binStep, this.programId);
 
+    const [tpX, tpY] = await Promise.all([
+      getTokenProgramForMint(this.provider.connection, mintX),
+      getTokenProgramForMint(this.provider.connection, mintY),
+    ]);
+
     return this.sendTx(
       this.program.methods
         .initializePool(binStep, activeBinId, protocolFeeBps, lpFeeBps)
@@ -196,8 +215,8 @@ export class MnmClient {
           pool,
           tokenMintX: mintX,
           tokenMintY: mintY,
-          tokenProgramX: TOKEN_PROGRAM_ID,
-          tokenProgramY: TOKEN_PROGRAM_ID,
+          tokenProgramX: tpX,
+          tokenProgramY: tpY,
           authority: this.provider.wallet.publicKey,
           systemProgram: SystemProgram.programId,
         }),
@@ -250,6 +269,11 @@ export class MnmClient {
     const [tokenVaultX] = getVaultAddress(pool, true, this.programId);
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
+    const [tpX, tpY] = await Promise.all([
+      getTokenProgramForMint(this.provider.connection, mintX),
+      getTokenProgramForMint(this.provider.connection, mintY),
+    ]);
+
     return this.sendTx(
       this.program.methods
         .initializeVaults()
@@ -260,8 +284,8 @@ export class MnmClient {
           tokenVaultX,
           tokenVaultY,
           authority: this.provider.wallet.publicKey,
-          tokenProgramX: TOKEN_PROGRAM_ID,
-          tokenProgramY: TOKEN_PROGRAM_ID,
+          tokenProgramX: tpX,
+          tokenProgramY: tpY,
           systemProgram: SystemProgram.programId,
         }),
       txOptions
@@ -354,6 +378,11 @@ export class MnmClient {
     const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
     const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
 
+    const [tpX, tpY] = await Promise.all([
+      getTokenProgramForMint(this.provider.connection, mintX),
+      getTokenProgramForMint(this.provider.connection, mintY),
+    ]);
+
     const tx = new Transaction();
 
     // Compute budget — 4 instructions need more CU
@@ -369,8 +398,8 @@ export class MnmClient {
         pool,
         tokenMintX: mintX,
         tokenMintY: mintY,
-        tokenProgramX: TOKEN_PROGRAM_ID,
-        tokenProgramY: TOKEN_PROGRAM_ID,
+        tokenProgramX: tpX,
+        tokenProgramY: tpY,
         authority: this.provider.wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
@@ -399,8 +428,8 @@ export class MnmClient {
         tokenVaultX,
         tokenVaultY,
         authority: this.provider.wallet.publicKey,
-        tokenProgramX: TOKEN_PROGRAM_ID,
-        tokenProgramY: TOKEN_PROGRAM_ID,
+        tokenProgramX: tpX,
+        tokenProgramY: tpY,
         systemProgram: SystemProgram.programId,
       })
       .instruction();
@@ -1230,6 +1259,8 @@ function deserializePoolState(raw: any): PoolState {
     authority: raw.authority as PublicKey,
     tokenMintX: raw.tokenMintX as PublicKey,
     tokenMintY: raw.tokenMintY as PublicKey,
+    tokenProgramX: raw.tokenProgramX as PublicKey,
+    tokenProgramY: raw.tokenProgramY as PublicKey,
     tokenVaultX: raw.tokenVaultX as PublicKey,
     tokenVaultY: raw.tokenVaultY as PublicKey,
     activeBinId: raw.activeBinId as number,

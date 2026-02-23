@@ -147,8 +147,8 @@ export function RemoveLiquidityForm({
             userTokenX: userTokenXAddr,
             userTokenY: userTokenYAddr,
             owner,
-            tokenProgramX: TOKEN_PROGRAM_ID,
-            tokenProgramY: TOKEN_PROGRAM_ID,
+            tokenProgramX: pool.tokenProgramX,
+            tokenProgramY: pool.tokenProgramY,
           })
           .instruction();
         tx.add(claimFeesIx);
@@ -180,8 +180,8 @@ export function RemoveLiquidityForm({
               userTokenX: userTokenXAddr,
               userTokenY: userTokenYAddr,
               owner,
-              tokenProgramX: TOKEN_PROGRAM_ID,
-              tokenProgramY: TOKEN_PROGRAM_ID,
+              tokenProgramX: pool.tokenProgramX,
+              tokenProgramY: pool.tokenProgramY,
             })
             .instruction();
           tx.add(removeIx);

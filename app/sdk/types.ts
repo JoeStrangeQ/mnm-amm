@@ -30,6 +30,10 @@ export interface PoolState {
   tokenMintX: PublicKey;
   /** Token Y mint address. */
   tokenMintY: PublicKey;
+  /** Token program for mint X (SPL Token or Token-2022). */
+  tokenProgramX: PublicKey;
+  /** Token program for mint Y (SPL Token or Token-2022). */
+  tokenProgramY: PublicKey;
   /** Token X vault PDA address. */
   tokenVaultX: PublicKey;
   /** Token Y vault PDA address. */

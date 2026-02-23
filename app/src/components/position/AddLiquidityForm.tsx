@@ -372,8 +372,8 @@ export function AddLiquidityForm({
                 userTokenX: tokenAccountX,
                 userTokenY: tokenAccountY,
                 owner,
-                tokenProgramX: TOKEN_PROGRAM_ID,
-                tokenProgramY: TOKEN_PROGRAM_ID,
+                tokenProgramX: pool.tokenProgramX,
+                tokenProgramY: pool.tokenProgramY,
               })
               .instruction()
           );

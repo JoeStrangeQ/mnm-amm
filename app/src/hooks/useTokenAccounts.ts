@@ -62,10 +62,15 @@ export function useTokenAccounts(
     const isNativeSolY = mintY.equals(NATIVE_MINT);
 
     try {
-      // Fetch SPL token accounts
-      const accounts = await connection.getTokenAccountsByOwner(publicKey, {
-        programId: TOKEN_PROGRAM_ID,
-      });
+      // Fetch SPL token accounts + Token-2022 accounts
+      const TOKEN_2022_ID = new PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
+      const [splAccounts, t22Accounts] = await Promise.all([
+        connection.getTokenAccountsByOwner(publicKey, { programId: TOKEN_PROGRAM_ID }),
+        connection.getTokenAccountsByOwner(publicKey, { programId: TOKEN_2022_ID }),
+      ]);
+      const accounts = {
+        value: [...splAccounts.value, ...t22Accounts.value],
+      };
 
       let balanceX: BN | null = null;
       let balanceY: BN | null = null;
