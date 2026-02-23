@@ -131,6 +131,11 @@ pub mod mnm_amm {
         instructions::migrate_bin_array::handler(ctx)
     }
 
+    /// Reconcile pool liquidity totals by summing actual bin liquidity (authority only).
+    pub fn reconcile_pool(ctx: Context<ReconcilePool>) -> Result<()> {
+        instructions::reconcile_pool::handler(ctx)
+    }
+
     /// Configure bin shifting parameters for a pool (authority only).
     pub fn configure_shift(
         ctx: Context<ConfigureShift>,
