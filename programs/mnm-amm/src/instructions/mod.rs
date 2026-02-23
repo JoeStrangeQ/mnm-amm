@@ -1,3 +1,5 @@
+#![allow(ambiguous_glob_reexports)]
+
 pub mod add_liquidity;
 pub mod admin;
 pub mod claim_fees;
@@ -27,7 +29,6 @@ pub use close_position::*;
 pub use close_tick_map::*;
 pub use close_vaults::*;
 pub use initialize_bin_array::*;
-#[allow(ambiguous_glob_reexports)]
 pub use initialize_pool::*;
 pub use initialize_position::*;
 pub use initialize_tick_map::*;
