@@ -98,18 +98,28 @@ export function SwapPanel({
   };
 
   const handleSwap = useCallback(async () => {
-    if (!publicKey || !amountIn || !preview.amountOut || !tokenAccountX || !tokenAccountY) return;
+    if (!publicKey || !amountIn || !preview.amountOut) return;
 
     setSwapStage('building');
     setError('');
     setSuccess('');
 
     try {
+      const { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, NATIVE_MINT } = await import('@solana/spl-token');
+
       const minAmountOut = preview.amountOut.mul(new BN(10000 - slippageBps)).div(new BN(10000));
       const binArrayIndex = binIdToBinArrayIndex(pool.activeBinId);
 
       const isInputNativeSol = swapXtoY ? isNativeSolX : isNativeSolY;
       const isOutputNativeSol = swapXtoY ? isNativeSolY : isNativeSolX;
+
+      // Resolve token accounts — derive ATAs if wallet doesn't have them yet
+      const resolvedTokenAccountX = tokenAccountX ?? getAssociatedTokenAddressSync(
+        isNativeSolX ? NATIVE_MINT : pool.tokenMintX, publicKey
+      );
+      const resolvedTokenAccountY = tokenAccountY ?? getAssociatedTokenAddressSync(
+        isNativeSolY ? NATIVE_MINT : pool.tokenMintY, publicKey
+      );
 
       setSwapStage('signing');
 
@@ -124,6 +134,14 @@ export function SwapPanel({
         tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }));
         tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_FEE_MICROLAMPORTS }));
 
+        // Create ATAs if needed for non-native tokens
+        if (!tokenAccountX && !isNativeSolX) {
+          tx.add(createAssociatedTokenAccountIdempotentInstruction(publicKey, resolvedTokenAccountX, publicKey, pool.tokenMintX));
+        }
+        if (!tokenAccountY && !isNativeSolY) {
+          tx.add(createAssociatedTokenAccountIdempotentInstruction(publicKey, resolvedTokenAccountY, publicKey, pool.tokenMintY));
+        }
+
         // Wrap SOL if input is native
         if (isInputNativeSol) {
           const { pre, post: wrapPost } = buildWrapSolInstructions(publicKey, amountIn.toNumber());
@@ -132,7 +150,6 @@ export function SwapPanel({
 
         // Create output WSOL ATA if output is native SOL
         if (isOutputNativeSol) {
-          const { createAssociatedTokenAccountIdempotentInstruction, NATIVE_MINT, getAssociatedTokenAddressSync } = await import('@solana/spl-token');
           const outAta = getAssociatedTokenAddressSync(NATIVE_MINT, publicKey);
           tx.add(createAssociatedTokenAccountIdempotentInstruction(publicKey, outAta, publicKey, NATIVE_MINT));
         }
@@ -148,8 +165,8 @@ export function SwapPanel({
             tokenMintY: pool.tokenMintY,
             tokenVaultX: (await import('@sdk/pda')).getVaultAddress(poolAddress, true, client.programId)[0],
             tokenVaultY: (await import('@sdk/pda')).getVaultAddress(poolAddress, false, client.programId)[0],
-            userTokenIn: swapXtoY ? tokenAccountX : tokenAccountY,
-            userTokenOut: swapXtoY ? tokenAccountY : tokenAccountX,
+            userTokenIn: swapXtoY ? resolvedTokenAccountX : resolvedTokenAccountY,
+            userTokenOut: swapXtoY ? resolvedTokenAccountY : resolvedTokenAccountX,
             user: publicKey,
             tokenProgramIn: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),  // SPL Token program
             tokenProgramOut: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),  // SPL Token program
@@ -183,8 +200,8 @@ export function SwapPanel({
           amountIn,
           minAmountOut,
           swapXtoY,
-          swapXtoY ? tokenAccountX : tokenAccountY,
-          swapXtoY ? tokenAccountY : tokenAccountX,
+          swapXtoY ? resolvedTokenAccountX : resolvedTokenAccountY,
+          swapXtoY ? resolvedTokenAccountY : resolvedTokenAccountX,
           pool.tokenMintX,
           pool.tokenMintY
         );

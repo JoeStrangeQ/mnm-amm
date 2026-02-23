@@ -222,7 +222,15 @@ export default function PoolPage() {
             <SwapPanel
               pool={pool}
               poolAddress={poolKey}
-              binArray={binArray}
+              binArray={(() => {
+                // Find the bin array containing the active bin for accurate swap preview
+                if (!pool || !binArrays.length) return binArray;
+                const activeBinArrayIndex = pool.activeBinId >= 0
+                  ? Math.floor(pool.activeBinId / 64)
+                  : Math.floor((pool.activeBinId - 63) / 64);
+                const match = binArrays.find(a => a.index === activeBinArrayIndex);
+                return match ? match.binArray : binArray;
+              })()}
               onSwapComplete={handleSwapComplete}
             />
           )}
