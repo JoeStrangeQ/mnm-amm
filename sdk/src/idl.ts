@@ -1,12 +1,10 @@
-import type { Idl } from "@coral-xyz/anchor";
-
-export const MNM_IDL: Idl = {
+export const IDL: any = {
   "address": "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5",
   "metadata": {
     "name": "mnm_amm",
     "version": "1.0.0",
     "spec": "0.1.0",
-    "description": "MnM AMM — Dynamic Bin Shifting Concentrated Liquidity Market Maker on Solana"
+    "description": "MnM AMM \u2014 Dynamic Bin Shifting Concentrated Liquidity Market Maker on Solana"
   },
   "instructions": [
     {
@@ -355,7 +353,7 @@ export const MNM_IDL: Idl = {
         {
           "name": "authority",
           "docs": [
-            "Authority receiving rent — must be pool authority or deploy authority."
+            "Authority receiving rent \u2014 must be pool authority or deploy authority."
           ],
           "writable": true,
           "signer": true
@@ -490,7 +488,7 @@ export const MNM_IDL: Idl = {
         {
           "name": "authority",
           "docs": [
-            "Authority receiving rent — must be pool authority or deploy authority."
+            "Authority receiving rent \u2014 must be pool authority or deploy authority."
           ],
           "writable": true,
           "signer": true
@@ -517,7 +515,7 @@ export const MNM_IDL: Idl = {
         {
           "name": "pool",
           "docs": [
-            "The pool whose vaults are being closed — must still exist for PDA signing."
+            "The pool whose vaults are being closed \u2014 must still exist for PDA signing."
           ]
         },
         {
@@ -577,7 +575,7 @@ export const MNM_IDL: Idl = {
         {
           "name": "authority",
           "docs": [
-            "Authority receiving rent — must be pool authority."
+            "Authority receiving rent \u2014 must be pool authority."
           ],
           "writable": true,
           "signer": true
@@ -598,63 +596,9 @@ export const MNM_IDL: Idl = {
       "args": []
     },
     {
-      "name": "configure_shift",
-      "docs": [
-        "Configure bin shifting parameters for a pool (authority only)."
-      ],
-      "discriminator": [
-        75,
-        144,
-        60,
-        195,
-        128,
-        8,
-        153,
-        6
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool to configure shift parameters for."
-          ],
-          "writable": true
-        },
-        {
-          "name": "authority",
-          "docs": [
-            "The pool authority allowed to configure shifting."
-          ],
-          "signer": true
-        }
-      ],
-      "args": [
-        {
-          "name": "shift_enabled",
-          "type": "u8"
-        },
-        {
-          "name": "shift_default_mode",
-          "type": "u8"
-        },
-        {
-          "name": "max_shift_bins",
-          "type": "u8"
-        },
-        {
-          "name": "shift_cooldown_slots",
-          "type": "u64"
-        },
-        {
-          "name": "crank_reward_y",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "crank_shift",
       "docs": [
-        "Distribution-preserving crank shift. Permissionless — anyone can call.",
+        "Distribution-preserving crank shift. Permissionless \u2014 anyone can call.",
         "Removes liquidity from current bins and re-deposits at shifted bins",
         "using stored distribution_weights, preserving the original deposit shape."
       ],
@@ -672,33 +616,28 @@ export const MNM_IDL: Idl = {
         {
           "name": "pool",
           "docs": [
-            "The pool (read-only — we read active_bin_id and shift config)."
+            "The pool \u2014 mutable for signer seeds on vault transfer."
           ],
+          "writable": true,
           "relations": [
             "position",
-            "bin_array_src",
-            "bin_array_dst",
+            "bin_array",
             "tick_map"
           ]
         },
         {
           "name": "position",
           "docs": [
-            "The position to shift (must have shift_mode != 0)."
+            "The position to shift."
           ],
           "writable": true
         },
         {
-          "name": "bin_array_src",
+          "name": "bin_array",
           "docs": [
-            "BinArray containing the position's CURRENT bins (source)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bin_array_dst",
-          "docs": [
-            "BinArray for the SHIFTED bins (destination). May equal bin_array_src."
+            "BinArray for the position's bins. For same-array shifts (common case),",
+            "this is the only bin array needed. For cross-array shifts, pass the",
+            "destination array in remaining_accounts[0]."
           ],
           "writable": true
         },
@@ -710,9 +649,35 @@ export const MNM_IDL: Idl = {
           "writable": true
         },
         {
+          "name": "token_mint_y",
+          "docs": [
+            "Token Y mint (for cranker reward transfer)."
+          ]
+        },
+        {
+          "name": "token_vault_y",
+          "docs": [
+            "Pool's token Y vault (reward paid from here)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "cranker_token_y",
+          "docs": [
+            "Cranker's token Y account to receive reward."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program_y",
+          "docs": [
+            "Token program for Y transfers."
+          ]
+        },
+        {
           "name": "cranker",
           "docs": [
-            "Anyone can crank — permissionless. Pays tx fees only."
+            "Anyone can crank \u2014 permissionless. Earns reward from LP fees."
           ],
           "signer": true
         }
@@ -1175,190 +1140,6 @@ export const MNM_IDL: Idl = {
       "args": []
     },
     {
-      "name": "migrate_bin_array",
-      "docs": [
-        "Migrate a BinArray to the new layout with per-bin total_shares (authority only)."
-      ],
-      "discriminator": [
-        17,
-        23,
-        159,
-        211,
-        101,
-        184,
-        41,
-        241
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "Pool that owns this bin array. Used for authority validation."
-          ]
-        },
-        {
-          "name": "bin_array",
-          "docs": [
-            "The BinArray account to migrate from old (64-byte bins) to new (80-byte bins) layout."
-          ],
-          "writable": true
-        },
-        {
-          "name": "authority",
-          "docs": [
-            "The signer authorized to run migrations (pool authority or deploy authority)."
-          ],
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "system_program",
-          "docs": [
-            "Solana system program for rent transfer."
-          ],
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "migrate_position_v2",
-      "docs": [
-        "Migrate a v1 position to v2 layout (adds shares, weights, center_bin_id)."
-      ],
-      "discriminator": [
-        11,
-        152,
-        29,
-        73,
-        101,
-        237,
-        46,
-        243
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool this position belongs to (read active_bin_id for center)."
-          ],
-          "relations": [
-            "position",
-            "bin_array"
-          ]
-        },
-        {
-          "name": "position",
-          "docs": [
-            "The position to migrate. Realloc from 3176 to 3824 bytes."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bin_array",
-          "docs": [
-            "Bin array covering this position's bins (for reading current liquidity)."
-          ]
-        },
-        {
-          "name": "owner",
-          "docs": [
-            "Position owner pays for additional rent."
-          ],
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "position"
-          ]
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "move_liquidity",
-      "docs": [
-        "Move liquidity between bins (the dynamic shifting engine)."
-      ],
-      "discriminator": [
-        20,
-        32,
-        95,
-        239,
-        213,
-        242,
-        237,
-        45
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool containing the bins."
-          ],
-          "writable": true,
-          "relations": [
-            "tick_map",
-            "position"
-          ]
-        },
-        {
-          "name": "tick_map",
-          "docs": [
-            "The tick map tracking active bins (updated on source/dest changes)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bin_array",
-          "docs": [
-            "The bin array containing both source and destination bins."
-          ],
-          "writable": true
-        },
-        {
-          "name": "position",
-          "docs": [
-            "The LP's position whose liquidity is being moved."
-          ],
-          "writable": true
-        },
-        {
-          "name": "owner",
-          "docs": [
-            "The position owner initiating the move."
-          ],
-          "signer": true,
-          "relations": [
-            "position"
-          ]
-        }
-      ],
-      "args": [
-        {
-          "name": "source_bins",
-          "type": {
-            "vec": "i32"
-          }
-        },
-        {
-          "name": "dest_bins",
-          "type": {
-            "vec": "i32"
-          }
-        },
-        {
-          "name": "amounts",
-          "type": {
-            "vec": "u64"
-          }
-        }
-      ]
-    },
-    {
       "name": "pause_pool",
       "docs": [
         "Pause the pool (authority only)."
@@ -1385,46 +1166,6 @@ export const MNM_IDL: Idl = {
           "name": "authority",
           "docs": [
             "The pool authority who is allowed to toggle pause state."
-          ],
-          "signer": true
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "reconcile_pool",
-      "docs": [
-        "Reconcile pool liquidity totals by summing actual bin liquidity (authority only)."
-      ],
-      "discriminator": [
-        35,
-        112,
-        53,
-        244,
-        17,
-        122,
-        104,
-        191
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool whose liquidity totals will be recalculated."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bin_array",
-          "docs": [
-            "The bin array to sum liquidity from and repair bitmap."
-          ],
-          "writable": true
-        },
-        {
-          "name": "authority",
-          "docs": [
-            "The pool authority OR the program deploy authority can trigger reconciliation."
           ],
           "signer": true
         }
@@ -1554,64 +1295,6 @@ export const MNM_IDL: Idl = {
           "type": {
             "vec": "u64"
           }
-        }
-      ]
-    },
-    {
-      "name": "set_shift_mode",
-      "docs": [
-        "Set or change the shift mode for a position (0=static, 1=right, 2=left, 3=both)."
-      ],
-      "discriminator": [
-        32,
-        183,
-        243,
-        9,
-        8,
-        178,
-        50,
-        43
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool this position belongs to."
-          ],
-          "relations": [
-            "position",
-            "bin_array"
-          ]
-        },
-        {
-          "name": "position",
-          "docs": [
-            "The position whose shift mode is being changed."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bin_array",
-          "docs": [
-            "The bin array covering this position's bins (for updating shift liquidity)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "owner",
-          "docs": [
-            "The position owner changing the shift mode."
-          ],
-          "signer": true,
-          "relations": [
-            "position"
-          ]
-        }
-      ],
-      "args": [
-        {
-          "name": "mode",
-          "type": "u8"
         }
       ]
     },
@@ -1950,19 +1633,6 @@ export const MNM_IDL: Idl = {
       ]
     },
     {
-      "name": "PositionMigrated",
-      "discriminator": [
-        20,
-        48,
-        135,
-        253,
-        211,
-        168,
-        242,
-        198
-      ]
-    },
-    {
       "name": "ProtocolFeesClaimed",
       "discriminator": [
         22,
@@ -1986,19 +1656,6 @@ export const MNM_IDL: Idl = {
         194,
         213,
         123
-      ]
-    },
-    {
-      "name": "ShiftModeChanged",
-      "discriminator": [
-        204,
-        204,
-        110,
-        182,
-        220,
-        174,
-        132,
-        101
       ]
     },
     {
@@ -2363,6 +2020,13 @@ export const MNM_IDL: Idl = {
           },
           {
             "name": "liquidity_moved_y",
+            "type": "u64"
+          },
+          {
+            "name": "reward_paid",
+            "docs": [
+              "Reward paid to cranker in token Y (0 if insufficient fees)"
+            ],
             "type": "u64"
           }
         ]
@@ -2968,6 +2632,14 @@ export const MNM_IDL: Idl = {
             "type": "pubkey"
           },
           {
+            "name": "crank_reward_y",
+            "docs": [
+              "Reward per crank_shift call in token Y lamports (paid from position's fees_owed_y).",
+              "Set via configure_shift. 0 = no reward."
+            ],
+            "type": "u64"
+          },
+          {
             "name": "_reserved",
             "docs": [
               "Reserved for future use"
@@ -2975,7 +2647,7 @@ export const MNM_IDL: Idl = {
             "type": {
               "array": [
                 "u8",
-                40
+                32
               ]
             }
           }
@@ -3139,7 +2811,7 @@ export const MNM_IDL: Idl = {
           {
             "name": "center_bin_id",
             "docs": [
-              "Center bin ID — anchor point for drift calculation in crank_shift"
+              "Center bin ID \u2014 anchor point for drift calculation in crank_shift"
             ],
             "type": "i32"
           },
@@ -3186,37 +2858,6 @@ export const MNM_IDL: Idl = {
               "The owner who received the reclaimed rent."
             ],
             "type": "pubkey"
-          }
-        ]
-      }
-    },
-    {
-      "name": "PositionMigrated",
-      "docs": [
-        "Emitted when a position is migrated to v2 layout."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "position",
-            "type": "pubkey"
-          },
-          {
-            "name": "owner",
-            "type": "pubkey"
-          },
-          {
-            "name": "old_size",
-            "type": "u32"
-          },
-          {
-            "name": "new_size",
-            "type": "u32"
-          },
-          {
-            "name": "center_bin_id",
-            "type": "i32"
           }
         ]
       }
@@ -3309,45 +2950,13 @@ export const MNM_IDL: Idl = {
               "Minimum slots between shift operations (0=no cooldown)."
             ],
             "type": "u64"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ShiftModeChanged",
-      "docs": [
-        "Emitted when a position's shift mode is changed."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pool",
-            "docs": [
-              "The pool this position belongs to."
-            ],
-            "type": "pubkey"
           },
           {
-            "name": "position",
+            "name": "crank_reward_y",
             "docs": [
-              "The position whose shift mode was changed."
+              "Reward per crank_shift in token Y lamports."
             ],
-            "type": "pubkey"
-          },
-          {
-            "name": "old_mode",
-            "docs": [
-              "The previous shift mode value."
-            ],
-            "type": "u8"
-          },
-          {
-            "name": "new_mode",
-            "docs": [
-              "The new shift mode value (0=static, 1=right, 2=left, 3=both)."
-            ],
-            "type": "u8"
+            "type": "u64"
           }
         ]
       }
@@ -3484,3 +3093,5 @@ export const MNM_IDL: Idl = {
     }
   ]
 };
+
+export type MnmAmm = typeof IDL;

@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
+import { CrankShiftButton } from './CrankShiftButton';
 import { MigratePositionButton } from './MigratePositionButton';
 import { PositionBinChart } from './PositionBinChart';
 import { formatAddress, formatBN, formatPriceNumber, formatValue, getTokenSymbol } from '@/lib/format';
@@ -357,6 +358,19 @@ export function PositionCard({
             position={position}
             mintX={pool.tokenMintX}
             mintY={pool.tokenMintY}
+            onSuccess={onRefresh}
+          />
+        </div>
+      )}
+
+      {/* Crank Shift (for owner, when position has drift) */}
+      {isOwner && (
+        <div className="mb-4">
+          <CrankShiftButton
+            pool={pool}
+            poolAddress={poolAddress}
+            position={position}
+            positionAddress={address}
             onSuccess={onRefresh}
           />
         </div>

@@ -2,12 +2,15 @@
 
 import { useState, useCallback } from 'react';
 import { PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
+import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import type { PoolState, Position } from '@sdk/types';
-import { binIdToBinArrayIndex, getBinArrayAddress, getTickMapAddress } from '@sdk/pda';
+import { binIdToBinArrayIndex, getBinArrayAddress, getTickMapAddress, getVaultAddress } from '@sdk/pda';
 import { useMnm } from '@/hooks/useMnm';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { PRIORITY_FEE_MICROLAMPORTS } from '@/lib/constants';
+
+const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 
 interface CrankShiftButtonProps {
   pool: PoolState;
@@ -38,15 +41,14 @@ export function CrankShiftButton({
       const programId = client.programId;
       const cranker = client.provider.wallet.publicKey;
 
-      // Source bin array: where liquidity currently is (based on centerBinId)
-      const srcIndex = binIdToBinArrayIndex(position.centerBinId);
-      const [binArraySrc] = getBinArrayAddress(poolAddress, srcIndex, programId);
-
-      // Destination bin array: where liquidity needs to move (based on activeBinId)
-      const dstIndex = binIdToBinArrayIndex(pool.activeBinId);
-      const [binArrayDst] = getBinArrayAddress(poolAddress, dstIndex, programId);
-
+      // Position's bins are all in one bin array (1-bin clamped shift)
+      const arrayIndex = binIdToBinArrayIndex(position.centerBinId);
+      const [binArray] = getBinArrayAddress(poolAddress, arrayIndex, programId);
       const [tickMap] = getTickMapAddress(poolAddress, programId);
+      const [tokenVaultY] = getVaultAddress(poolAddress, false, programId);
+
+      // Cranker's token Y ATA for receiving reward
+      const crankerTokenY = getAssociatedTokenAddressSync(pool.tokenMintY, cranker);
 
       const tx = new Transaction();
       tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }));
@@ -58,9 +60,12 @@ export function CrankShiftButton({
           .accounts({
             pool: poolAddress,
             position: positionAddress,
-            binArraySrc,
-            binArrayDst,
+            binArray,
             tickMap,
+            tokenMintY: pool.tokenMintY,
+            tokenVaultY,
+            crankerTokenY,
+            tokenProgramY: pool.tokenProgramY ?? TOKEN_PROGRAM_ID,
             cranker,
           })
           .instruction()
@@ -68,7 +73,6 @@ export function CrankShiftButton({
 
       await client.provider.sendAndConfirm(tx);
 
-      // Refresh after confirmation
       await new Promise((r) => setTimeout(r, 2000));
       onSuccess();
     } catch (err: unknown) {
@@ -79,8 +83,9 @@ export function CrankShiftButton({
     }
   }, [client, pool, poolAddress, position, positionAddress, onSuccess]);
 
-  // Only show when shift mode is active and there's drift
-  if (position.shiftMode === 0 || drift === 0) return null;
+  // Only show when there's drift and position has distribution weights
+  const hasWeights = position.distributionWeights?.some((w: number) => w > 0);
+  if (!hasWeights || drift === 0) return null;
 
   const absDrift = Math.abs(drift);
   const driftVariant = absDrift <= 2 ? 'success' : absDrift <= 5 ? 'warning' : 'error';
@@ -98,7 +103,7 @@ export function CrankShiftButton({
           loading={loading}
           onClick={handleCrankShift}
         >
-          Shift Now
+          ⚡ Crank Shift
         </Button>
       </div>
       {error && (

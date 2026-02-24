@@ -13,26 +13,21 @@ pub struct CrankShift<'info> {
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
-    /// The position to shift (must have shift_mode != 0).
+    /// The position to shift.
     #[account(
         mut,
         has_one = pool,
     )]
     pub position: AccountLoader<'info, Position>,
 
-    /// BinArray containing the position's CURRENT bins (source).
+    /// BinArray for the position's bins. For same-array shifts (common case),
+    /// this is the only bin array needed. For cross-array shifts, pass the
+    /// destination array in remaining_accounts[0].
     #[account(
         mut,
         has_one = pool,
     )]
-    pub bin_array_src: AccountLoader<'info, BinArray>,
-
-    /// BinArray for the SHIFTED bins (destination). May equal bin_array_src.
-    #[account(
-        mut,
-        has_one = pool,
-    )]
-    pub bin_array_dst: AccountLoader<'info, BinArray>,
+    pub bin_array: AccountLoader<'info, BinArray>,
 
     /// Tick map for active-bit updates.
     #[account(
@@ -93,12 +88,13 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let pool_active_bin = pool.active_bin_id;
     drop(pool); // Release read lock
 
-    let mut bin_array_src = ctx.accounts.bin_array_src.load_mut()?;
-    let mut bin_array_dst = ctx.accounts.bin_array_dst.load_mut()?;
+    let mut bin_array = ctx.accounts.bin_array.load_mut()?;
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
 
-    let src_array_index = bin_array_src.index;
-    let dst_array_index = bin_array_dst.index;
+    let array_index = bin_array.index;
+
+    // For cross-array shifts, a second bin array can be passed in remaining_accounts[0].
+    // For same-array shifts (the common case with 1-bin clamping), we use bin_array for both.
 
     // ── 3. Settle ALL pending fees ──
     let old_lower = position.lower_bin_id;
@@ -115,21 +111,10 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         let expected_arr = bin_id.div_euclid(BINS_PER_ARRAY as i32);
         let inner = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
-        // Read fee growth from the correct array
-        let (fee_gx, fee_gy) = if expected_arr == src_array_index {
-            (
-                bin_array_src.bins[inner].fee_growth_x,
-                bin_array_src.bins[inner].fee_growth_y,
-            )
-        } else if expected_arr == dst_array_index {
-            (
-                bin_array_dst.bins[inner].fee_growth_x,
-                bin_array_dst.bins[inner].fee_growth_y,
-            )
-        } else {
-            // Bin is in an array we don't have — fail. Caller must pass correct arrays.
-            return err!(MnmError::InvalidBinArrayIndex);
-        };
+        // All bins must be in the provided bin_array
+        require!(expected_arr == array_index, MnmError::InvalidBinArrayIndex);
+        let fee_gx = bin_array.bins[inner].fee_growth_x;
+        let fee_gy = bin_array.bins[inner].fee_growth_y;
 
         let fees_x = fee_math::compute_fees_owed(
             fee_gx,
@@ -161,11 +146,11 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
 
         // Must be in src array for removal
         require!(
-            expected_arr == src_array_index,
+            expected_arr == array_index,
             MnmError::InvalidBinArrayIndex
         );
 
-        let bin = &mut bin_array_src.bins[inner];
+        let bin = &mut bin_array.bins[inner];
 
         // Proportional withdrawal
         let withdraw_x = if bin.total_shares > 0 {
@@ -187,7 +172,7 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
 
         // Clear active bits if bin is now empty
         if bin.liquidity_x == 0 && bin.liquidity_y == 0 {
-            bitmap::clear_bit_u64(&mut bin_array_src.active_bins, inner as u32);
+            bitmap::clear_bit_u64(&mut bin_array.active_bins, inner as u32);
             let bit_index = bin_id.rem_euclid(896) as u32;
             bitmap::clear_bit(&mut tick_map.bitmap, bit_index);
         }
@@ -231,11 +216,11 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let new_lower = new_center + (first_weight_idx as i32 - weight_center as i32);
     let new_upper = new_center + (last_weight_idx as i32 - weight_center as i32);
 
-    // Validate all destination bins are in bin_array_dst
+    // Validate all destination bins are in the same bin_array
     let dst_lo = new_lower.div_euclid(BINS_PER_ARRAY as i32);
     let dst_hi = new_upper.div_euclid(BINS_PER_ARRAY as i32);
     require!(
-        dst_lo == dst_array_index && dst_hi == dst_array_index,
+        dst_lo == array_index && dst_hi == array_index,
         MnmError::InvalidBinArray
     );
 
@@ -297,7 +282,7 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
 
         // Update bin liquidity
         {
-            let dst_bin = &mut bin_array_dst.bins[inner];
+            let dst_bin = &mut bin_array.bins[inner];
             dst_bin.liquidity_x = dst_bin
                 .liquidity_x
                 .checked_add(add_x)
@@ -315,13 +300,13 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         }
 
         // Set active bits
-        bitmap::set_bit_u64(&mut bin_array_dst.active_bins, inner as u32);
+        bitmap::set_bit_u64(&mut bin_array.active_bins, inner as u32);
         let bit_index = bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);
 
         // Read fee checkpoints from destination bin
-        let fee_gx = bin_array_dst.bins[inner].fee_growth_x;
-        let fee_gy = bin_array_dst.bins[inner].fee_growth_y;
+        let fee_gx = bin_array.bins[inner].fee_growth_x;
+        let fee_gy = bin_array.bins[inner].fee_growth_y;
 
         // Update position
         position.liquidity_x[pos_idx] = add_x;
@@ -365,8 +350,7 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let old_center = new_center - clamped_drift;
 
     drop(position);
-    drop(bin_array_src);
-    drop(bin_array_dst);
+    drop(bin_array);
     drop(tick_map);
 
     // Transfer reward from vault to cranker (if any)

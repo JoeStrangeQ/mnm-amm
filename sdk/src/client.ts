@@ -812,8 +812,9 @@ export class MnmClient {
     pool: PublicKey,
     positionOwner: PublicKey,
     positionLowerBinId: number,
-    srcBinArrayIndex: number,
-    dstBinArrayIndex: number,
+    binArrayIndex: number,
+    tokenMintY: PublicKey,
+    crankerTokenY: PublicKey,
     txOptions?: TxOptions
   ): Promise<string> {
     const [position] = getPositionAddress(
@@ -822,9 +823,9 @@ export class MnmClient {
       positionLowerBinId,
       this.programId
     );
-    const [binArraySrc] = getBinArrayAddress(pool, srcBinArrayIndex, this.programId);
-    const [binArrayDst] = getBinArrayAddress(pool, dstBinArrayIndex, this.programId);
+    const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
     const [tickMap] = getTickMapAddress(pool, this.programId);
+    const [tokenVaultY] = getVaultAddress(pool, false, this.programId);
 
     return this.sendTx(
       this.program.methods
@@ -832,9 +833,12 @@ export class MnmClient {
         .accounts({
           pool,
           position,
-          binArraySrc,
-          binArrayDst,
+          binArray,
           tickMap,
+          tokenMintY,
+          tokenVaultY,
+          crankerTokenY,
+          tokenProgramY: TOKEN_PROGRAM_ID,
           cranker: this.provider.wallet.publicKey,
         }),
       txOptions

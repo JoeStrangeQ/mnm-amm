@@ -162,13 +162,19 @@ function buildCrankShiftIx(
   crankerTokenY: PublicKey
 ) {
   const tickMap = getTickMapPDA(pool);
-  const binArraySrc = getBinArrayPDA(pool, candidate.srcArrayIndex);
-  const binArrayDst = getBinArrayPDA(pool, candidate.dstArrayIndex);
+  // Single bin_array — same-array shifts (1-bin clamp means src==dst almost always)
+  const binArray = getBinArrayPDA(pool, candidate.srcArrayIndex);
 
   // Read pool accounts from data
   const tokenMintY = new PublicKey(poolData.subarray(POOL_MINT_Y_OFFSET, POOL_MINT_Y_OFFSET + 32));
   const tokenVaultY = new PublicKey(poolData.subarray(POOL_VAULT_Y_OFFSET, POOL_VAULT_Y_OFFSET + 32));
   const tokenProgramY = new PublicKey(poolData.subarray(POOL_TOKEN_PROGRAM_Y_OFFSET, POOL_TOKEN_PROGRAM_Y_OFFSET + 32));
+
+  // Skip cross-array shifts (rare edge case at array boundaries)
+  if (candidate.srcArrayIndex !== candidate.dstArrayIndex) {
+    console.log(`   ⏭️ Skipping ${candidate.address.toBase58().slice(0, 10)}... (cross-array shift)`);
+    return null;
+  }
 
   // Discriminator for crank_shift: sha256("global:crank_shift")[0..8]
   const crypto = require("crypto");
@@ -181,8 +187,7 @@ function buildCrankShiftIx(
   const keys = [
     { pubkey: pool, isSigner: false, isWritable: true },
     { pubkey: candidate.address, isSigner: false, isWritable: true },
-    { pubkey: binArraySrc, isSigner: false, isWritable: true },
-    { pubkey: binArrayDst, isSigner: false, isWritable: true },
+    { pubkey: binArray, isSigner: false, isWritable: true },
     { pubkey: tickMap, isSigner: false, isWritable: true },
     { pubkey: tokenMintY, isSigner: false, isWritable: false },
     { pubkey: tokenVaultY, isSigner: false, isWritable: true },
@@ -315,49 +320,68 @@ async function main() {
           );
 
           for (const candidate of batch) {
-            tx.add(buildCrankShiftIx(pool, poolData!, candidate, keypair.publicKey, crankerTokenY!));
+            const ix = buildCrankShiftIx(pool, poolData!, candidate, keypair.publicKey, crankerTokenY!);
+            if (!ix) continue; // skip cross-array
+            tx.add(ix);
           }
 
-          // Add Jito tip
-          tx.add(
-            SystemProgram.transfer({
-              fromPubkey: keypair.publicKey,
-              toPubkey: JITO_TIP_ACCOUNT,
-              lamports: JITO_TIP_LAMPORTS,
-            })
-          );
+          const useJito = !process.argv.includes("--no-jito");
+
+          if (useJito) {
+            // Add Jito tip
+            tx.add(
+              SystemProgram.transfer({
+                fromPubkey: keypair.publicKey,
+                toPubkey: JITO_TIP_ACCOUNT,
+                lamports: JITO_TIP_LAMPORTS,
+              })
+            );
+          }
 
           const { blockhash } = await connection.getLatestBlockhash();
           tx.recentBlockhash = blockhash;
           tx.feePayer = keypair.publicKey;
           tx.sign(keypair);
 
-          // Send via Jito
-          const serialized = tx.serialize();
-          const b64 = serialized.toString("base64");
+          if (useJito) {
+            // Send via Jito
+            const serialized = tx.serialize();
+            const b64 = serialized.toString("base64");
 
-          const resp = await fetch(
-            `${JITO_BLOCK_ENGINE}/api/v1/bundles`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                method: "sendBundle",
-                params: [[b64]],
-              }),
+            const resp = await fetch(
+              `${JITO_BLOCK_ENGINE}/api/v1/bundles`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 1,
+                  method: "sendBundle",
+                  params: [[b64]],
+                }),
+              }
+            );
+
+            const result = await resp.json();
+            if (result.error) {
+              console.error(`   ❌ Jito error: ${JSON.stringify(result.error)}`);
+            } else {
+              totalBundles++;
+              totalCranks += batch.length;
+              console.log(
+                `   ✅ Bundle sent: ${result.result} (${batch.length} cranks, total: ${totalCranks})`
+              );
             }
-          );
-
-          const result = await resp.json();
-          if (result.error) {
-            console.error(`   ❌ Jito error: ${JSON.stringify(result.error)}`);
           } else {
+            // Send via regular RPC
+            const sig = await connection.sendRawTransaction(tx.serialize(), {
+              skipPreflight: false,
+              maxRetries: 3,
+            });
             totalBundles++;
             totalCranks += batch.length;
             console.log(
-              `   ✅ Bundle sent: ${result.result} (${batch.length} cranks, total: ${totalCranks})`
+              `   ✅ TX sent: ${sig} (${batch.length} cranks, total: ${totalCranks})`
             );
           }
         } catch (err: any) {
