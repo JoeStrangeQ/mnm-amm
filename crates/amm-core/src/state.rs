@@ -87,23 +87,23 @@ unsafe impl bytemuck::Pod for BinArray {}
 unsafe impl bytemuck::Zeroable for BinArray {}
 
 /// Deserialize a zero_copy account (skip 8-byte Anchor disc).
-/// Handles trailing alignment padding: reads min(sizeof(T), available) and
-/// zero-fills any alignment padding the compiler added.
+///
+/// Copies data into a zeroed `T` to guarantee alignment. This avoids
+/// bytemuck `from_bytes` alignment panics when account data arrives from
+/// RPC with arbitrary pointer alignment.
 pub fn deserialize<T: bytemuck::Pod>(data: &[u8]) -> Option<T> {
     let size = core::mem::size_of::<T>();
     if data.len() < DISC {
         return None;
     }
     let available = data.len() - DISC;
-    if available < size {
-        // Account may be smaller due to compiler alignment padding on T.
-        // Zero-fill the rest.
-        let mut buf = vec![0u8; size];
-        buf[..available].copy_from_slice(&data[DISC..]);
-        Some(*bytemuck::from_bytes::<T>(&buf))
-    } else {
-        Some(*bytemuck::from_bytes::<T>(&data[DISC..DISC + size]))
-    }
+    let copy_len = available.min(size);
+    // Start with a zeroed T (guaranteed correct alignment), then
+    // memcpy the raw bytes into it. Safe because T: Pod.
+    let mut val = T::zeroed();
+    let dst = bytemuck::bytes_of_mut(&mut val);
+    dst[..copy_len].copy_from_slice(&data[DISC..DISC + copy_len]);
+    Some(val)
 }
 
 #[cfg(test)]
