@@ -6,3 +6,6 @@ description = "MnM DLMM off-chain quote engine — pure math, no chain deps"
 
 [dependencies]
 bytemuck = { version = "1.14", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.149"

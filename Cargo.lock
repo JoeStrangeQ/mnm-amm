@@ -932,6 +932,7 @@ name = "mnm-amm-core"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "serde_json",
 ]
 
 [[package]]

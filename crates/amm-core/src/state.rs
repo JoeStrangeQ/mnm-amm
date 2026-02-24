@@ -126,4 +126,57 @@ mod tests {
         // 4200 content + 8 trailing padding for u128 alignment = 4208
         assert_eq!(core::mem::size_of::<BinArray>(), 4208);
     }
+
+    /// Reproduce the exact Titan/Jupiter bug: deserialize from a deliberately
+    /// misaligned slice. Before the fix, this panicked with
+    /// `TargetAlignmentGreaterAndInputNotAligned`.
+    #[test]
+    fn pool_state_deserialize_unaligned() {
+        // Create a buffer that is intentionally misaligned for u128 (16-byte).
+        // Allocate extra byte + offset by 1 so the data pointer is odd-aligned.
+        let size = DISC + core::mem::size_of::<PoolState>();
+        let mut buf = vec![0u8; size + 1];
+        // Shift by 1 byte to guarantee misalignment
+        let unaligned = &mut buf[1..1 + size];
+
+        // Write a fake Anchor discriminator
+        unaligned[..8].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        // Write a recognizable active_bin_id at the correct offset
+        // (5 pubkeys × 32 = 160 bytes after disc)
+        let bin_id_offset = DISC + 160;
+        unaligned[bin_id_offset..bin_id_offset + 4].copy_from_slice(&42i32.to_le_bytes());
+
+        // This must NOT panic
+        let pool: PoolState = deserialize(unaligned).expect("deserialize should succeed");
+        assert_eq!(pool.active_bin_id, 42);
+    }
+
+    #[test]
+    fn bin_array_deserialize_unaligned() {
+        let size = DISC + core::mem::size_of::<BinArray>();
+        let mut buf = vec![0u8; size + 1];
+        let unaligned = &mut buf[1..1 + size];
+        unaligned[..8].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+
+        // Write index field (at offset DISC + 32 = 40)
+        let index_offset = DISC + 32;
+        unaligned[index_offset..index_offset + 4].copy_from_slice(&(-7i32).to_le_bytes());
+
+        let arr: BinArray = deserialize(unaligned).expect("deserialize should succeed");
+        assert_eq!(arr.index, -7);
+    }
+
+    /// Simulate RPC getAccountInfo returning data shorter than struct size
+    /// (e.g., account created before new fields were added).
+    #[test]
+    fn pool_state_deserialize_short_data() {
+        // Only provide 200 bytes of content (less than 384-byte PoolState)
+        let mut buf = vec![0u8; DISC + 200 + 1];
+        let unaligned = &mut buf[1..1 + DISC + 200];
+        unaligned[..8].copy_from_slice(&[0xAA; 8]);
+
+        let pool: PoolState = deserialize(unaligned).expect("short data should zero-fill");
+        // Fields beyond byte 200 should be zero
+        assert_eq!(pool.shift_enabled, 0);
+    }
 }
