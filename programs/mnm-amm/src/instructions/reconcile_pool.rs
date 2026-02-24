@@ -10,28 +10,41 @@ pub struct ReconcilePool<'info> {
     #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
-    /// The bin array to sum liquidity from.
+    /// The bin array to sum liquidity from and repair bitmap.
     #[account(
+        mut,
         constraint = bin_array.load()?.pool == pool.key(),
     )]
     pub bin_array: AccountLoader<'info, BinArray>,
 
-    /// The pool authority triggering reconciliation.
-    #[account(constraint = authority.key() == pool.load()?.authority)]
+    /// The pool authority OR the program deploy authority can trigger reconciliation.
+    #[account(
+        constraint = authority.key() == pool.load()?.authority 
+            || authority.key() == crate::DEPLOY_AUTHORITY
+    )]
     pub authority: Signer<'info>,
 }
 
-/// Reconcile pool liquidity totals by summing actual bin liquidity (authority only).
+/// Reconcile pool liquidity totals and repair active_bins bitmap (authority only).
 pub fn handler(ctx: Context<ReconcilePool>) -> Result<()> {
-    let bin_array = ctx.accounts.bin_array.load()?;
+    let mut bin_array = ctx.accounts.bin_array.load_mut()?;
 
     let mut sum_x: u64 = 0;
     let mut sum_y: u64 = 0;
+    let mut correct_bitmap: u64 = 0;
 
     for i in 0..BINS_PER_ARRAY {
         sum_x = sum_x.saturating_add(bin_array.bins[i].liquidity_x);
         sum_y = sum_y.saturating_add(bin_array.bins[i].liquidity_y);
+        if bin_array.bins[i].liquidity_x > 0 || bin_array.bins[i].liquidity_y > 0 {
+            correct_bitmap |= 1u64 << i;
+        }
     }
+
+    // Repair bitmap
+    msg!("Reconcile: sum_x={}, sum_y={}, bitmap=0x{:x}, old=0x{:x}", sum_x, sum_y, correct_bitmap, bin_array.active_bins);
+    bin_array.active_bins = correct_bitmap;
+    drop(bin_array);
 
     let mut pool = ctx.accounts.pool.load_mut()?;
     let old_x = pool.total_liquidity_x;

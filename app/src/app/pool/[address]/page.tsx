@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { PublicKey } from '@solana/web3.js';
 // binIdToBinArrayIndex no longer needed — pool chart loads all arrays
@@ -56,9 +56,17 @@ export default function PoolPage() {
     }
   }, [address]);
 
+  const { activeBinId: liveActiveBinId, isLive } = useActiveBinPolling(poolKey);
   const { binArrays, mergedBinArray: binArray, loading: binLoading, refresh: refreshBins } = useBinArrays(poolKey);
 
-  const { activeBinId: liveActiveBinId, isLive } = useActiveBinPolling(poolKey);
+  // Refresh bin data whenever the live active bin changes (swap happened)
+  const prevLiveBinRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (liveActiveBinId != null && prevLiveBinRef.current != null && liveActiveBinId !== prevLiveBinRef.current) {
+      refreshBins();
+    }
+    prevLiveBinRef.current = liveActiveBinId;
+  }, [liveActiveBinId, refreshBins]);
 
   const mintXStr = pool?.tokenMintX?.toBase58();
   const mintYStr = pool?.tokenMintY?.toBase58();
