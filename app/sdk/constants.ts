@@ -33,7 +33,8 @@ export const BIN_ARRAY_SIZE = 4200;
 export const TICK_MAP_ACCOUNT_SIZE = 216;
 
 /** On-chain Position struct size (excluding discriminator). */
-export const POSITION_SIZE = 2656;
+/** Position v2 account size (discriminator + struct). */
+export const POSITION_SIZE = 3824; // 8 + 3816
 
 /** Single Bin struct size in bytes. */
 export const BIN_SIZE = 64;

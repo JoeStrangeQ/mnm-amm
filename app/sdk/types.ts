@@ -164,6 +164,12 @@ export interface Position {
   bump: number;
   /** Shift mode: 0=static, 1=right, 2=left, 3=both. */
   shiftMode: number;
+  /** Proportional shares per bin (for crank_shift). Length 64. Zero for legacy positions. */
+  sharesPerBin: BN[];
+  /** Original deposit distribution weights in basis points. Sum = 10000. Length 64. */
+  distributionWeights: number[];
+  /** Center bin ID — anchor for drift calculation. */
+  centerBinId: number;
 }
 
 /**

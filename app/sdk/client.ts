@@ -1360,5 +1360,8 @@ function deserializePosition(raw: any): Position {
     feesOwedY: raw.feesOwedY as BN,
     bump: raw.bump as number,
     shiftMode: raw.shiftMode as number,
+    sharesPerBin: (raw.sharesPerBin as BN[]) ?? Array(64).fill(new BN(0)),
+    distributionWeights: (raw.distributionWeights as number[]) ?? Array(64).fill(0),
+    centerBinId: (raw.centerBinId as number) ?? 0,
   };
 }
