@@ -204,6 +204,14 @@ pub fn handler(ctx: Context<RemoveLiquidity>, bin_ids: Vec<i32>, amounts: Vec<u6
         position.liquidity_y[pos_index] =
             position.liquidity_y[pos_index].saturating_sub(pos_remove_y);
 
+        // Update shares_per_bin proportionally
+        if fraction_den > 0 {
+            let shares_remove = ((position.shares_per_bin[pos_index] as u128 * fraction_num)
+                / fraction_den) as u64;
+            position.shares_per_bin[pos_index] =
+                position.shares_per_bin[pos_index].saturating_sub(shares_remove);
+        }
+
         position.fee_checkpoint_x[pos_index] = bin_array.bins[inner_index].fee_growth_x;
         position.fee_checkpoint_y[pos_index] = bin_array.bins[inner_index].fee_growth_y;
 

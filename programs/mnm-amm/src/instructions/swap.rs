@@ -143,72 +143,20 @@ pub fn handler(
             swap_x_to_y,
         );
 
+        // NOTE: Shift tracking removed — managed by crank_shift instruction
         if swap_x_to_y {
-            // Inherit shift eligibility: if the bin has shift participation on EITHER
-            // side, incoming tokens should also be shift-eligible.
-            let bin_is_shift_eligible = bin.shift_liquidity_x > 0 || bin.shift_liquidity_y > 0;
-            if bin_is_shift_eligible {
-                let ratio = if bin.liquidity_x > 0 && bin.shift_liquidity_x > 0 {
-                    std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x) as u128 * 1_000_000 / bin.liquidity_x as u128
-                } else if bin_is_shift_eligible {
-                    1_000_000 // 100% — bin is shift-eligible, all incoming tokens shift
-                } else {
-                    0
-                };
-                let shift_add = (amount_consumed as u128 * ratio / 1_000_000) as u64;
-                bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_add(shift_add);
-            }
             bin.liquidity_x = bin
                 .liquidity_x
                 .checked_add(amount_consumed)
                 .ok_or(MnmError::MathOverflow)?;
             bin.liquidity_y = bin.liquidity_y.saturating_sub(amount_out);
-            // Reduce shift on output side proportionally
-            if bin.shift_liquidity_y > 0 && amount_out > 0 {
-                let old_liq_y = bin.liquidity_y.saturating_add(amount_out); // pre-sub value
-                if old_liq_y > 0 {
-                    let shift_sub = (amount_out as u128)
-                        .checked_mul(std::cmp::min(bin.shift_liquidity_y, old_liq_y) as u128)
-                        .and_then(|v| v.checked_div(old_liq_y as u128))
-                        .unwrap_or(0) as u64;
-                    bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_sub(shift_sub);
-                }
-            }
         } else {
-            // Inherit shift eligibility: if the bin has shift participation on EITHER
-            // side, incoming tokens should also be shift-eligible. This ensures that
-            // when a swap converts SOL→JitoSOL in a shift bin, the JitoSOL follows price.
-            let bin_is_shift_eligible = bin.shift_liquidity_x > 0 || bin.shift_liquidity_y > 0;
-            if bin_is_shift_eligible {
-                let ratio = if bin.liquidity_y > 0 && bin.shift_liquidity_y > 0 {
-                    std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y) as u128 * 1_000_000 / bin.liquidity_y as u128
-                } else if bin_is_shift_eligible {
-                    1_000_000 // 100% — bin is shift-eligible, all incoming tokens shift
-                } else {
-                    0
-                };
-                let shift_add = (amount_consumed as u128 * ratio / 1_000_000) as u64;
-                bin.shift_liquidity_y = bin.shift_liquidity_y.saturating_add(shift_add);
-            }
             bin.liquidity_y = bin
                 .liquidity_y
                 .checked_add(amount_consumed)
                 .ok_or(MnmError::MathOverflow)?;
             bin.liquidity_x = bin.liquidity_x.saturating_sub(amount_out);
-            if bin.shift_liquidity_x > 0 && amount_out > 0 {
-                let old_liq_x = bin.liquidity_x.saturating_add(amount_out);
-                if old_liq_x > 0 {
-                    let shift_sub = (amount_out as u128)
-                        .checked_mul(std::cmp::min(bin.shift_liquidity_x, old_liq_x) as u128)
-                        .and_then(|v| v.checked_div(old_liq_x as u128))
-                        .unwrap_or(0) as u64;
-                    bin.shift_liquidity_x = bin.shift_liquidity_x.saturating_sub(shift_sub);
-                }
-            }
         }
-        // Invariant: shift_liquidity <= liquidity (safety cap)
-        bin.shift_liquidity_x = std::cmp::min(bin.shift_liquidity_x, bin.liquidity_x);
-        bin.shift_liquidity_y = std::cmp::min(bin.shift_liquidity_y, bin.liquidity_y);
 
         let (fee_for_consumed, consumed_with_fee) = if amount_consumed >= amount_after_fee {
             (fee, remaining_in)
@@ -278,74 +226,7 @@ pub fn handler(
 
             match next_inner {
                 Some(next) => {
-                    let new_inner_index = next as usize;
-                    let old_inner_index = inner_idx as usize;
-
-                    // Shift runs unconditionally — individual positions opt in via shift_mode
-                    {
-                        let cooldown_active = if pool.shift_cooldown_slots > 0 {
-                            let clock = Clock::get()?;
-                            clock.slot
-                                < pool
-                                    .last_shift_slot
-                                    .saturating_add(pool.shift_cooldown_slots)
-                        } else {
-                            false
-                        };
-
-                        if !cooldown_active {
-                            // Move shift-eligible liquidity to the next bin.
-                            // shift_liquidity tracks what should move. The swap's ratio
-                            // maintenance code ensures tokens received FROM swaps inherit
-                            // shift eligibility when the bin already had shift participation.
-                            let move_x = bin_array.bins[old_inner_index].shift_liquidity_x;
-                            let move_y = bin_array.bins[old_inner_index].shift_liquidity_y;
-
-                            if move_x > 0 || move_y > 0 {
-                                let should_shift = true;
-
-                                if should_shift {
-                                    bin_array.bins[old_inner_index].shift_liquidity_x = 0;
-                                    bin_array.bins[old_inner_index].shift_liquidity_y = 0;
-                                    bin_array.bins[old_inner_index].liquidity_x = bin_array.bins
-                                        [old_inner_index]
-                                        .liquidity_x
-                                        .saturating_sub(move_x);
-                                    bin_array.bins[old_inner_index].liquidity_y = bin_array.bins
-                                        [old_inner_index]
-                                        .liquidity_y
-                                        .saturating_sub(move_y);
-
-                                    // Move everything to new bin (all becomes shift-eligible)
-                                    bin_array.bins[new_inner_index].shift_liquidity_x = bin_array
-                                        .bins[new_inner_index]
-                                        .shift_liquidity_x
-                                        .saturating_add(move_x);
-                                    bin_array.bins[new_inner_index].shift_liquidity_y = bin_array
-                                        .bins[new_inner_index]
-                                        .shift_liquidity_y
-                                        .saturating_add(move_y);
-                                    bin_array.bins[new_inner_index].liquidity_x = bin_array.bins
-                                        [new_inner_index]
-                                        .liquidity_x
-                                        .saturating_add(move_x);
-                                    bin_array.bins[new_inner_index].liquidity_y = bin_array.bins
-                                        [new_inner_index]
-                                        .liquidity_y
-                                        .saturating_add(move_y);
-
-                                    if bin_array.bins[old_inner_index].liquidity_x == 0
-                                        && bin_array.bins[old_inner_index].liquidity_y == 0
-                                    {
-                                        bin_array.active_bins &= !(1u64 << old_inner_index);
-                                    }
-                                    bin_array.active_bins |= 1u64 << new_inner_index;
-
-                                    pool.last_shift_slot = Clock::get()?.slot;
-                                }
-                            }
-                        }
-                    }
+                    // NOTE: Shift tracking removed — managed by crank_shift instruction
 
                     let array_base = bin_array.index * BINS_PER_ARRAY as i32;
                     current_bin_id = array_base + (next as i32);

@@ -206,6 +206,60 @@ pub fn handler(ctx: Context<AddLiquidity>, liquidity_params: Vec<LiquidityParam>
             .ok_or(MnmError::MathOverflow)?;
     }
 
+    // --- Crank-shift accounting: shares_per_bin, distribution_weights, center_bin_id ---
+    // Check if this is the first deposit (all existing shares are zero)
+    let is_first_deposit = position.shares_per_bin.iter().all(|&s| s == 0);
+
+    // Update shares_per_bin additively for each deposited bin
+    for param in liquidity_params.iter() {
+        let pos_index = (param.bin_id - position.lower_bin_id) as usize;
+        let bin_deposit = param.amount_x.saturating_add(param.amount_y);
+        position.shares_per_bin[pos_index] = position.shares_per_bin[pos_index]
+            .checked_add(bin_deposit)
+            .ok_or(MnmError::MathOverflow)?;
+    }
+
+    // Only set distribution_weights and center_bin_id on first deposit
+    if is_first_deposit {
+        let total_deposit = total_x.checked_add(total_y).ok_or(MnmError::MathOverflow)?;
+
+        if total_deposit > 0 {
+            // Compute distribution weights in basis points
+            let mut weight_sum: u16 = 0;
+            let mut last_nonzero_idx: Option<usize> = None;
+
+            for param in liquidity_params.iter() {
+                let pos_index = (param.bin_id - position.lower_bin_id) as usize;
+                let bin_deposit = param.amount_x.saturating_add(param.amount_y) as u128;
+                let weight = ((bin_deposit * 10000) / total_deposit as u128) as u16;
+                position.distribution_weights[pos_index] = weight;
+                weight_sum = weight_sum.saturating_add(weight);
+                if weight > 0 {
+                    last_nonzero_idx = Some(pos_index);
+                }
+            }
+
+            // Adjust last non-zero bin to make weights sum exactly to 10000
+            if let Some(idx) = last_nonzero_idx {
+                if weight_sum < 10000 {
+                    position.distribution_weights[idx] = position.distribution_weights[idx]
+                        .saturating_add(10000 - weight_sum);
+                } else if weight_sum > 10000 {
+                    position.distribution_weights[idx] = position.distribution_weights[idx]
+                        .saturating_sub(weight_sum - 10000);
+                }
+            }
+
+            // Compute deposit-weighted center bin ID
+            let mut weighted_sum: i128 = 0;
+            for param in liquidity_params.iter() {
+                let bin_deposit = param.amount_x.saturating_add(param.amount_y) as i128;
+                weighted_sum += (param.bin_id as i128) * bin_deposit;
+            }
+            position.center_bin_id = (weighted_sum / total_deposit as i128) as i32;
+        }
+    }
+
     pool.total_liquidity_x = pool
         .total_liquidity_x
         .checked_add(total_x)

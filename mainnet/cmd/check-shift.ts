@@ -40,7 +40,7 @@ async function main() {
   
   const positions = await conn.getProgramAccounts(PROGRAM_ID, {
     filters: [
-      { dataSize: 8 + 3168 },
+      { dataSize: 8 + 3816 },
       { memcmp: { offset: D, bytes: WALLET.toBase58() } },
       { memcmp: { offset: D + 32, bytes: POOL.toBase58() } },
     ]

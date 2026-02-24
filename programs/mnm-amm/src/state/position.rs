@@ -36,6 +36,14 @@ pub struct Position {
     pub shift_mode: u8,
     /// Alignment padding to 8-byte boundary
     pub _padding: [u8; 6],
+    /// Proportional shares per bin (for crank_shift share-based accounting)
+    pub shares_per_bin: [u64; MAX_BINS_PER_POSITION],
+    /// Original deposit distribution weights in basis points (sum = 10000 for active bins)
+    pub distribution_weights: [u16; MAX_BINS_PER_POSITION],
+    /// Center bin ID — anchor point for drift calculation in crank_shift
+    pub center_bin_id: i32,
+    /// Reserved padding for alignment
+    pub _crank_padding: [u8; 4],
 }
 // Layout verification:
 //   Offset    0: owner              (32 bytes) Pubkey
@@ -51,4 +59,8 @@ pub struct Position {
 //   Offset 3160: bump               (1 byte)   u8
 //   Offset 3161: shift_mode         (1 byte)   u8  (0=static, 1=right, 2=left, 3=both)
 //   Offset 3162: _padding           (6 bytes)  -> brings to 3168 (8-aligned)
-//   Total: 3168 bytes
+//   Offset 3168: shares_per_bin     (64 * 8 = 512 bytes)
+//   Offset 3680: distribution_weights (64 * 2 = 128 bytes)
+//   Offset 3808: center_bin_id      (4 bytes)  i32
+//   Offset 3812: _crank_padding     (4 bytes)  -> brings to 3816 (8-aligned)
+//   Total: 3816 bytes
