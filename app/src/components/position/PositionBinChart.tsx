@@ -32,6 +32,7 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
     const bins: BinData[] = [];
     let maxVal = 0;
 
+    // crank_shift V2 updates lower/upper_bin_id, so position data is current
     for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
       const binId = position.lowerBinId + i;
       const liqX = position.liquidityX[i] || new BN(0);
@@ -50,6 +51,15 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
 
     return { bins, maxValue: maxVal };
   }, [position, pool, decX, decY, decimalMultiplier]);
+
+  // Determine if position is out of range
+  const outOfRange = useMemo(() => {
+    if (bins.length === 0) return null;
+    const activeBin = pool.activeBinId;
+    if (activeBin < position.lowerBinId) return 'below'; // active price below range
+    if (activeBin > position.upperBinId) return 'above'; // active price above range
+    return null;
+  }, [bins, pool.activeBinId, position.lowerBinId, position.upperBinId]);
 
   if (bins.length === 0 || maxValue === 0) return null;
 
@@ -76,10 +86,18 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
     return result;
   }, [bins]);
 
-  const BAR_H = 48;
-
   return (
     <div className="space-y-1">
+      {/* Out of range indicator */}
+      {outOfRange && (
+        <div className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] font-mono mb-2 ${
+          'bg-orange-500/10 border border-orange-500/20 text-orange-400'
+        }`}>
+          <span>{outOfRange === 'below' ? '← ' : ' →'}</span>
+          <span>Out of range — active price is {outOfRange === 'below' ? 'below' : 'above'} position</span>
+        </div>
+      )}
+      
       {displayBins.map((b) => {
         const pct = maxValue > 0 ? (b.valueY / maxValue) * 100 : 0;
         const hasX = b.amountX > 0;
@@ -134,6 +152,9 @@ export function PositionBinChart({ position, pool }: PositionBinChartProps) {
           <span className="w-2 h-2 rounded-sm bg-gradient-to-r from-[var(--m-accent-hot)] to-[#9ABB4E]" />
           {symY}
         </span>
+        {outOfRange && (
+          <span className="text-orange-400 ml-auto">Active bin: {pool.activeBinId}</span>
+        )}
       </div>
     </div>
   );

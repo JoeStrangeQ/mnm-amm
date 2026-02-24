@@ -65,7 +65,7 @@ pub struct CrankShift<'info> {
 /// Removes all liquidity from the position's current bins and re-deposits
 /// it at shifted bins using the stored distribution_weights, preserving
 /// the original deposit shape. Fees are settled before any movement.
-pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
+pub fn handler<'info>(ctx: Context<'_, '_, 'info, 'info, CrankShift<'info>>) -> Result<()> {
     let pool = ctx.accounts.pool.load()?;
     let mut position = ctx.accounts.position.load_mut()?;
 
@@ -82,8 +82,20 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         return Ok(());
     }
 
-    // Always shift both directions, clamp to 1 bin per crank (safe default)
-    let clamped_drift = drift.clamp(-1, 1);
+    // Static positions should never be cranked
+    require!(position.shift_mode != 0, MnmError::Unauthorized);
+
+    // Direction filter
+    if position.shift_mode == 1 && drift < 0 {
+        return Ok(()); // right only
+    }
+    if position.shift_mode == 2 && drift > 0 {
+        return Ok(()); // left only
+    }
+
+    // Multi-bin shift: clamp to pool's max_shift_bins
+    let max_shift = pool.max_shift_bins.max(1) as i32;
+    let clamped_drift = drift.clamp(-max_shift, max_shift);
 
     let pool_active_bin = pool.active_bin_id;
     drop(pool); // Release read lock
@@ -92,9 +104,6 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let mut tick_map = ctx.accounts.tick_map.load_mut()?;
 
     let array_index = bin_array.index;
-
-    // For cross-array shifts, a second bin array can be passed in remaining_accounts[0].
-    // For same-array shifts (the common case with 1-bin clamping), we use bin_array for both.
 
     // ── 3. Settle ALL pending fees ──
     let old_lower = position.lower_bin_id;
@@ -216,13 +225,31 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let new_lower = new_center + (first_weight_idx as i32 - weight_center as i32);
     let new_upper = new_center + (last_weight_idx as i32 - weight_center as i32);
 
-    // Validate all destination bins are in the same bin_array
-    let dst_lo = new_lower.div_euclid(BINS_PER_ARRAY as i32);
-    let dst_hi = new_upper.div_euclid(BINS_PER_ARRAY as i32);
-    require!(
-        dst_lo == array_index && dst_hi == array_index,
-        MnmError::InvalidBinArray
-    );
+    // Determine if we need a second (destination) bin array
+    let dst_lo_idx = new_lower.div_euclid(BINS_PER_ARRAY as i32);
+    let dst_hi_idx = new_upper.div_euclid(BINS_PER_ARRAY as i32);
+    let needs_cross_array = dst_lo_idx != array_index || dst_hi_idx != array_index;
+
+    // Determine the destination array index (the one that differs from source)
+    let dst_array_index = if dst_lo_idx != array_index {
+        dst_lo_idx
+    } else {
+        dst_hi_idx
+    };
+
+    // If cross-array, load destination from remaining_accounts[0]
+    // For same-array shifts, validate all bins fit in the source array
+    if needs_cross_array {
+        require!(
+            ctx.remaining_accounts.len() >= 1,
+            MnmError::InvalidBinArray
+        );
+    } else {
+        require!(
+            dst_lo_idx == array_index && dst_hi_idx == array_index,
+            MnmError::InvalidBinArray
+        );
+    }
 
     // Update position bounds
     position.lower_bin_id = new_lower;
@@ -251,6 +278,21 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     let mut deposited_x: u64 = 0;
     let mut deposited_y: u64 = 0;
 
+    // Helper: deposit into bins. For cross-array, we need to handle two arrays.
+    // We process same-array bins first (using bin_array), then cross-array bins.
+    // To avoid borrow issues, we collect cross-array deposits and apply after.
+    struct BinDeposit {
+        pos_idx: usize,
+        inner: usize,
+        add_x: u64,
+        add_y: u64,
+        shares: u64,
+        bin_id: i32,
+    }
+
+    let mut same_array_deposits: Vec<BinDeposit> = Vec::new();
+    let mut cross_array_deposits: Vec<BinDeposit> = Vec::new();
+
     for i in 0..MAX_BINS_PER_POSITION {
         let weight = position.distribution_weights[i] as u64;
         if weight == 0 {
@@ -263,7 +305,6 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
             continue;
         }
 
-        // Distribute X and Y independently to their eligible bins
         let add_x = if bin_id >= pool_active_bin && weight_sum_x > 0 {
             ((total_liquidity_x as u128) * (weight as u128) / (weight_sum_x as u128)) as u64
         } else {
@@ -276,47 +317,75 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         };
 
         let inner = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
-
-        // Shares = x + y (consistent with add_liquidity)
         let shares = add_x.saturating_add(add_y);
+        let bin_arr_idx = bin_id.div_euclid(BINS_PER_ARRAY as i32);
 
-        // Update bin liquidity
-        {
-            let dst_bin = &mut bin_array.bins[inner];
-            dst_bin.liquidity_x = dst_bin
-                .liquidity_x
-                .checked_add(add_x)
-                .ok_or(MnmError::MathOverflow)?;
-            dst_bin.liquidity_y = dst_bin
-                .liquidity_y
-                .checked_add(add_y)
-                .ok_or(MnmError::MathOverflow)?;
-            dst_bin.shift_liquidity_x = dst_bin.shift_liquidity_x.saturating_add(add_x);
-            dst_bin.shift_liquidity_y = dst_bin.shift_liquidity_y.saturating_add(add_y);
-            dst_bin.total_shares = dst_bin
-                .total_shares
-                .checked_add(shares)
-                .ok_or(MnmError::MathOverflow)?;
+        let deposit = BinDeposit { pos_idx, inner, add_x, add_y, shares, bin_id };
+
+        if bin_arr_idx == array_index {
+            same_array_deposits.push(deposit);
+        } else {
+            cross_array_deposits.push(deposit);
         }
-
-        // Set active bits
-        bitmap::set_bit_u64(&mut bin_array.active_bins, inner as u32);
-        let bit_index = bin_id.rem_euclid(896) as u32;
-        bitmap::set_bit(&mut tick_map.bitmap, bit_index);
-
-        // Read fee checkpoints from destination bin
-        let fee_gx = bin_array.bins[inner].fee_growth_x;
-        let fee_gy = bin_array.bins[inner].fee_growth_y;
-
-        // Update position
-        position.liquidity_x[pos_idx] = add_x;
-        position.liquidity_y[pos_idx] = add_y;
-        position.shares_per_bin[pos_idx] = shares;
-        position.fee_checkpoint_x[pos_idx] = fee_gx;
-        position.fee_checkpoint_y[pos_idx] = fee_gy;
 
         deposited_x += add_x;
         deposited_y += add_y;
+    }
+
+    // Apply same-array deposits
+    for dep in &same_array_deposits {
+        {
+            let dst_bin = &mut bin_array.bins[dep.inner];
+            dst_bin.liquidity_x = dst_bin.liquidity_x.checked_add(dep.add_x).ok_or(MnmError::MathOverflow)?;
+            dst_bin.liquidity_y = dst_bin.liquidity_y.checked_add(dep.add_y).ok_or(MnmError::MathOverflow)?;
+            dst_bin.shift_liquidity_x = dst_bin.shift_liquidity_x.saturating_add(dep.add_x);
+            dst_bin.shift_liquidity_y = dst_bin.shift_liquidity_y.saturating_add(dep.add_y);
+            dst_bin.total_shares = dst_bin.total_shares.checked_add(dep.shares).ok_or(MnmError::MathOverflow)?;
+        }
+        bitmap::set_bit_u64(&mut bin_array.active_bins, dep.inner as u32);
+        let bit_index = dep.bin_id.rem_euclid(896) as u32;
+        bitmap::set_bit(&mut tick_map.bitmap, bit_index);
+
+        let fee_gx = bin_array.bins[dep.inner].fee_growth_x;
+        let fee_gy = bin_array.bins[dep.inner].fee_growth_y;
+        position.liquidity_x[dep.pos_idx] = dep.add_x;
+        position.liquidity_y[dep.pos_idx] = dep.add_y;
+        position.shares_per_bin[dep.pos_idx] = dep.shares;
+        position.fee_checkpoint_x[dep.pos_idx] = fee_gx;
+        position.fee_checkpoint_y[dep.pos_idx] = fee_gy;
+    }
+
+    // Apply cross-array deposits (if any)
+    if !cross_array_deposits.is_empty() {
+        let dst_account = &ctx.remaining_accounts[0];
+        let dst_loader: AccountLoader<BinArray> = AccountLoader::try_from(dst_account)?;
+        let dst_ba = dst_loader.load()?;
+        require!(dst_ba.pool == ctx.accounts.pool.key(), MnmError::InvalidBinArray);
+        require!(dst_ba.index == dst_array_index, MnmError::InvalidBinArrayIndex);
+        drop(dst_ba);
+
+        let mut dst_ba = dst_loader.load_mut()?;
+        for dep in &cross_array_deposits {
+            {
+                let dst_bin = &mut dst_ba.bins[dep.inner];
+                dst_bin.liquidity_x = dst_bin.liquidity_x.checked_add(dep.add_x).ok_or(MnmError::MathOverflow)?;
+                dst_bin.liquidity_y = dst_bin.liquidity_y.checked_add(dep.add_y).ok_or(MnmError::MathOverflow)?;
+                dst_bin.shift_liquidity_x = dst_bin.shift_liquidity_x.saturating_add(dep.add_x);
+                dst_bin.shift_liquidity_y = dst_bin.shift_liquidity_y.saturating_add(dep.add_y);
+                dst_bin.total_shares = dst_bin.total_shares.checked_add(dep.shares).ok_or(MnmError::MathOverflow)?;
+            }
+            bitmap::set_bit_u64(&mut dst_ba.active_bins, dep.inner as u32);
+            let bit_index = dep.bin_id.rem_euclid(896) as u32;
+            bitmap::set_bit(&mut tick_map.bitmap, bit_index);
+
+            let fee_gx = dst_ba.bins[dep.inner].fee_growth_x;
+            let fee_gy = dst_ba.bins[dep.inner].fee_growth_y;
+            position.liquidity_x[dep.pos_idx] = dep.add_x;
+            position.liquidity_y[dep.pos_idx] = dep.add_y;
+            position.shares_per_bin[dep.pos_idx] = dep.shares;
+            position.fee_checkpoint_x[dep.pos_idx] = fee_gx;
+            position.fee_checkpoint_y[dep.pos_idx] = fee_gy;
+        }
     }
 
     // ── 6. Token conservation: deposited ≤ withdrawn (rounding dust stays in pool) ──

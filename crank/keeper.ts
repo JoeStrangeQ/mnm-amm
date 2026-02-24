@@ -128,8 +128,13 @@ async function findShiftCandidates(
 
     // Compute source and destination array indices
     const srcArrayIndex = binIdToBinArrayIndex(lowerBinId);
-    const newLower = newCenter - Math.floor((upperBinId - lowerBinId) / 2);
-    const dstArrayIndex = binIdToBinArrayIndex(newLower);
+    const halfWidth = Math.floor((upperBinId - lowerBinId) / 2);
+    const newLower = newCenter - halfWidth;
+    const newUpper = newCenter + halfWidth;
+    const dstLoIdx = binIdToBinArrayIndex(newLower);
+    const dstHiIdx = binIdToBinArrayIndex(newUpper);
+    // Use whichever destination index differs from source (if any)
+    const dstArrayIndex = dstLoIdx !== srcArrayIndex ? dstLoIdx : dstHiIdx;
 
     candidates.push({
       address: pubkey,
@@ -170,12 +175,6 @@ function buildCrankShiftIx(
   const tokenVaultY = new PublicKey(poolData.subarray(POOL_VAULT_Y_OFFSET, POOL_VAULT_Y_OFFSET + 32));
   const tokenProgramY = new PublicKey(poolData.subarray(POOL_TOKEN_PROGRAM_Y_OFFSET, POOL_TOKEN_PROGRAM_Y_OFFSET + 32));
 
-  // Skip cross-array shifts (rare edge case at array boundaries)
-  if (candidate.srcArrayIndex !== candidate.dstArrayIndex) {
-    console.log(`   ⏭️ Skipping ${candidate.address.toBase58().slice(0, 10)}... (cross-array shift)`);
-    return null;
-  }
-
   // Discriminator for crank_shift: sha256("global:crank_shift")[0..8]
   const crypto = require("crypto");
   const disc = crypto
@@ -195,6 +194,12 @@ function buildCrankShiftIx(
     { pubkey: tokenProgramY, isSigner: false, isWritable: false },
     { pubkey: cranker, isSigner: true, isWritable: false },
   ];
+
+  // Cross-array: pass destination bin_array in remaining accounts
+  if (candidate.srcArrayIndex !== candidate.dstArrayIndex) {
+    const dstBinArray = getBinArrayPDA(pool, candidate.dstArrayIndex);
+    keys.push({ pubkey: dstBinArray, isSigner: false, isWritable: true });
+  }
 
   return {
     programId: PROGRAM_ID,
@@ -312,7 +317,7 @@ async function main() {
           const tx = new Transaction();
           tx.add(
             ComputeBudgetProgram.setComputeUnitLimit({
-              units: 50_000 * batch.length,
+              units: 80_000 * batch.length,
             })
           );
           tx.add(

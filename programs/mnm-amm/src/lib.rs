@@ -139,7 +139,7 @@ pub mod mnm_amm {
     /// Distribution-preserving crank shift. Permissionless — anyone can call.
     /// Removes liquidity from current bins and re-deposits at shifted bins
     /// using stored distribution_weights, preserving the original deposit shape.
-    pub fn crank_shift(ctx: Context<CrankShift>) -> Result<()> {
+    pub fn crank_shift<'info>(ctx: Context<'_, '_, 'info, 'info, CrankShift<'info>>) -> Result<()> {
         instructions::crank_shift::handler(ctx)
     }
 }

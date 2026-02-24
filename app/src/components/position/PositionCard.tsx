@@ -9,7 +9,6 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
-import { CrankShiftButton } from './CrankShiftButton';
 import { MigratePositionButton } from './MigratePositionButton';
 import { PositionBinChart } from './PositionBinChart';
 import { formatAddress, formatBN, formatPriceNumber, formatValue, getTokenSymbol } from '@/lib/format';
@@ -219,19 +218,30 @@ export function PositionCard({
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
-            {shiftModeLabel(position.shiftMode)}
-          </Badge>
+          {position.shiftMode !== 0 && position.distributionWeights?.some((w: number) => w > 0) ? (
+            <Badge variant="info" size="sm">
+              <span className="flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                Auto-shifting {shiftModeLabel(position.shiftMode)}
+              </span>
+            </Badge>
+          ) : (
+            <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
+              {shiftModeLabel(position.shiftMode)}
+            </Badge>
+          )}
           {position.shiftMode !== 0 && position.centerBinId !== 0 && (() => {
             const drift = pool.activeBinId - position.centerBinId;
             if (drift === 0) return null;
             const absDrift = Math.abs(drift);
-            const variant = absDrift <= 2 ? 'success' : absDrift <= 5 ? 'warning' : 'error';
+            const variant = absDrift <= 3 ? 'success' : absDrift <= 7 ? 'warning' : 'error';
             const sign = drift > 0 ? '+' : '';
             return (
-              <Badge variant={variant} size="sm" dot>
-                Shift pending: {sign}{drift} bins
-              </Badge>
+              <span title="Position will automatically follow price">
+                <Badge variant={variant} size="sm" dot>
+                  Drift: {sign}{drift} bins
+                </Badge>
+              </span>
             );
           })()}
         </div>
@@ -273,18 +283,19 @@ export function PositionCard({
             <>
               <div className="flex items-center gap-2 mb-1">
                 <span>⟫</span>
-                <span className="font-semibold">Liquidity shifted</span>
+                <span className="font-semibold">Position shifted</span>
               </div>
               <div className="text-[11px] space-y-0.5">
-                <div>Original range: bins {position.lowerBinId}–{position.upperBinId}</div>
-                <div>Current range: bins {effectiveRange.lower}–{effectiveRange.upper} ({effectiveRange.lower - position.lowerBinId > 0 ? `+${effectiveRange.lower - position.lowerBinId}` : effectiveRange.lower - position.lowerBinId} bins)</div>
+                <div>Range: bins {effectiveRange.lower}–{effectiveRange.upper}</div>
+                {position.centerBinId !== 0 && <div>Center: bin {position.centerBinId}</div>}
                 <div>Active bin: {pool.activeBinId} ({formatPriceNumber(priceToDecimal(getPriceFromBinId(pool.activeBinId, pool.binStep)) * decimalMultiplier)})</div>
               </div>
             </>
           ) : (
             <div className="flex items-center gap-2">
               <span>◇</span>
-              <span>Shift-enabled — liquidity follows price on bin crossings</span>
+              <span>Auto-shifting enabled — position follows price automatically</span>
+              {position.centerBinId !== 0 && <span className="text-m-text-tertiary ml-1">(center: {position.centerBinId})</span>}
             </div>
           )}
         </div>
@@ -358,19 +369,6 @@ export function PositionCard({
             position={position}
             mintX={pool.tokenMintX}
             mintY={pool.tokenMintY}
-            onSuccess={onRefresh}
-          />
-        </div>
-      )}
-
-      {/* Crank Shift (for owner, when position has drift) */}
-      {isOwner && (
-        <div className="mb-4">
-          <CrankShiftButton
-            pool={pool}
-            poolAddress={poolAddress}
-            position={position}
-            positionAddress={address}
             onSuccess={onRefresh}
           />
         </div>

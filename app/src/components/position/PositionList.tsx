@@ -35,7 +35,10 @@ export function PositionList({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {positions.map((p) => (
+      {positions
+        .slice()
+        .sort((a, b) => (b.account.shiftMode !== 0 ? 1 : 0) - (a.account.shiftMode !== 0 ? 1 : 0))
+        .map((p) => (
         <PositionCard
           key={p.address.toBase58()}
           position={p.account}
@@ -49,5 +52,6 @@ export function PositionList({
         />
       ))}
     </div>
+  
   );
 }
