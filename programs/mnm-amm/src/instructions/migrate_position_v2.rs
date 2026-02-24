@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 use crate::errors::MnmError;
-use crate::state::{BinArray, PoolState, Position, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
+use crate::state::{BinArray, PoolState, Position, MAX_BINS_PER_POSITION};
 
 /// Old position account size (discriminator + 3168 struct bytes).
 const OLD_POSITION_SIZE: usize = 8 + 3168;

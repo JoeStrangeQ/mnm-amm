@@ -256,8 +256,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     position.lower_bin_id = new_lower;
     position.upper_bin_id = new_upper;
 
-    let mut deposited_x: u64 = 0;
-    let mut deposited_y: u64 = 0;
+    let mut _deposited_x: u64 = 0;
+    let mut _deposited_y: u64 = 0;
 
     for i in 0..MAX_BINS_PER_POSITION {
         let weight = position.distribution_weights[i];
@@ -331,8 +331,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         position.fee_checkpoint_x[pos_idx] = fee_gx;
         position.fee_checkpoint_y[pos_idx] = fee_gy;
 
-        deposited_x += add_x;
-        deposited_y += add_y;
+        _deposited_x += add_x;
+        _deposited_y += add_y;
     }
 
     // ── 6. Rounding dust stays in pool as implicit donation (safe: ≤63 lamports per token) ──

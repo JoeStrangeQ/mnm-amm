@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
+import { CrankShiftButton } from './CrankShiftButton';
 import { PositionBinChart } from './PositionBinChart';
 import { formatAddress, formatBN, formatPriceNumber, formatValue, getTokenSymbol } from '@/lib/format';
 import { KNOWN_DECIMALS } from '@/lib/constants';
@@ -216,9 +217,23 @@ export function PositionCard({
             </span>
           )}
         </div>
-        <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
-          {shiftModeLabel(position.shiftMode)}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          <Badge variant={shiftModeBadgeVariant(position.shiftMode)}>
+            {shiftModeLabel(position.shiftMode)}
+          </Badge>
+          {position.shiftMode !== 0 && position.centerBinId !== 0 && (() => {
+            const drift = pool.activeBinId - position.centerBinId;
+            if (drift === 0) return null;
+            const absDrift = Math.abs(drift);
+            const variant = absDrift <= 2 ? 'success' : absDrift <= 5 ? 'warning' : 'error';
+            const sign = drift > 0 ? '+' : '';
+            return (
+              <Badge variant={variant} size="sm" dot>
+                Shift pending: {sign}{drift} bins
+              </Badge>
+            );
+          })()}
+        </div>
       </div>
 
       {/* Position value */}
