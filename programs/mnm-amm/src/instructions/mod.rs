@@ -15,7 +15,6 @@ pub mod initialize_position;
 pub mod initialize_tick_map;
 pub mod initialize_vaults;
 pub mod remove_liquidity;
-pub mod set_shift_mode;
 pub mod swap;
 
 pub use add_liquidity::*;
@@ -33,5 +32,4 @@ pub use initialize_position::*;
 pub use initialize_tick_map::*;
 pub use initialize_vaults::*;
 pub use remove_liquidity::*;
-pub use set_shift_mode::*;
 pub use swap::*;

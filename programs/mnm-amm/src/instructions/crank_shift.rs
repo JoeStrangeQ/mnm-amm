@@ -76,14 +76,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
 
     // ── 1. Validate ──
     require!(pool.is_paused == 0, MnmError::PoolPaused);
-    require!(pool.shift_enabled != 0, MnmError::ShiftNotEnabled);
-    require!(
-        position.shift_mode != 0,
-        MnmError::InvalidShiftMode
-    );
 
     // Require v2 position (has distribution_weights)
-    // Check: if all weights are zero, position hasn't been migrated / is legacy
     let has_weights = position.distribution_weights.iter().any(|&w| w > 0);
     require!(has_weights, MnmError::InvalidAccountSize);
 
@@ -93,38 +87,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         return Ok(());
     }
 
-    // Direction enforcement
-    match position.shift_mode {
-        1 => {
-            if drift < 0 {
-                return Ok(()); // Right-only, price moved left — no-op
-            }
-        }
-        2 => {
-            if drift > 0 {
-                return Ok(()); // Left-only, price moved right — no-op
-            }
-        }
-        3 => {} // Both directions
-        _ => return err!(MnmError::InvalidShiftMode),
-    }
-
-    // Clamp drift to max_shift_bins
-    let max_shift = pool.max_shift_bins as i32;
-    let clamped_drift = if max_shift > 0 {
-        drift.clamp(-max_shift, max_shift)
-    } else {
-        drift
-    };
-
-    // Cooldown check
-    if pool.shift_cooldown_slots > 0 {
-        let clock = Clock::get()?;
-        require!(
-            clock.slot >= pool.last_shift_slot.saturating_add(pool.shift_cooldown_slots),
-            MnmError::ShiftCooldownActive
-        );
-    }
+    // Always shift both directions, clamp to 1 bin per crank (safe default)
+    let clamped_drift = drift.clamp(-1, 1);
 
     let pool_active_bin = pool.active_bin_id;
     drop(pool); // Release read lock

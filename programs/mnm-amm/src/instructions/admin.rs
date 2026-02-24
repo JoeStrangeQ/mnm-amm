@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
-use crate::events::{PoolPausedEvent, ProtocolFeesClaimed, ShiftConfigured};
+use crate::events::{PoolPausedEvent, ProtocolFeesClaimed};
 use crate::state::PoolState;
 use crate::token_utils;
 
@@ -92,51 +92,6 @@ pub struct ClaimProtocolFees<'info> {
     pub token_program_x: Interface<'info, TokenInterface>,
     /// Token program for mint Y (Token or Token-2022).
     pub token_program_y: Interface<'info, TokenInterface>,
-}
-
-/// Accounts required to configure bin shifting parameters (authority only).
-#[derive(Accounts)]
-pub struct ConfigureShift<'info> {
-    /// The pool to configure shift parameters for.
-    #[account(mut)]
-    pub pool: AccountLoader<'info, PoolState>,
-
-    /// The pool authority allowed to configure shifting.
-    #[account(constraint = authority.key() == pool.load()?.authority)]
-    pub authority: Signer<'info>,
-}
-
-/// Configure bin shifting parameters for a pool (authority only).
-pub fn configure_shift_handler(
-    ctx: Context<ConfigureShift>,
-    shift_enabled: u8,
-    shift_default_mode: u8,
-    max_shift_bins: u8,
-    shift_cooldown_slots: u64,
-    crank_reward_y: u64,
-) -> Result<()> {
-    require!(shift_enabled <= 1, MnmError::InvalidShiftMode);
-    require!(shift_default_mode <= 3, MnmError::InvalidShiftMode);
-
-    let mut pool = ctx.accounts.pool.load_mut()?;
-    pool.shift_enabled = shift_enabled;
-    pool.shift_default_mode = shift_default_mode;
-    pool.max_shift_bins = max_shift_bins;
-    pool.shift_cooldown_slots = shift_cooldown_slots;
-    pool.crank_reward_y = crank_reward_y;
-    drop(pool);
-
-    emit!(ShiftConfigured {
-        pool: ctx.accounts.pool.key(),
-        authority: ctx.accounts.authority.key(),
-        shift_enabled,
-        shift_default_mode,
-        max_shift_bins,
-        shift_cooldown_slots,
-        crank_reward_y,
-    });
-
-    Ok(())
 }
 
 /// Claim accumulated protocol fees from the pool vaults (authority only).

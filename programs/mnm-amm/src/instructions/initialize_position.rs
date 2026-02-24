@@ -36,8 +36,8 @@ pub fn handler(ctx: Context<InitializePosition>, lower_bin_id: i32) -> Result<()
     position.upper_bin_id = lower_bin_id;
     position.bump = ctx.bumps.position;
     // Auto-shift ON by default — MnM's killer feature
-    // Users can toggle off via set_shift_mode if they want static
-    position.shift_mode = 3; // both directions
+    // Always shift both directions — no user toggle, fully automated via keeper
+    position.shift_mode = 3;
 
     Ok(())
 }

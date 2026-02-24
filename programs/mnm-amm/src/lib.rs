@@ -118,32 +118,8 @@ pub mod mnm_amm {
         instructions::close_pool::handler(ctx)
     }
 
-    /// Set or change the shift mode for a position (0=static, 1=right, 2=left, 3=both).
-    pub fn set_shift_mode(ctx: Context<SetShiftMode>, mode: u8) -> Result<()> {
-        instructions::set_shift_mode::handler(ctx, mode)
-    }
-
-    // migrate_bin_array removed — one-time migration already completed
-    // reconcile_pool removed — one-time fix already completed
-
-    /// Configure bin shifting parameters for a pool (authority only).
-    pub fn configure_shift(
-        ctx: Context<ConfigureShift>,
-        shift_enabled: u8,
-        shift_default_mode: u8,
-        max_shift_bins: u8,
-        shift_cooldown_slots: u64,
-        crank_reward_y: u64,
-    ) -> Result<()> {
-        instructions::admin::configure_shift_handler(
-            ctx,
-            shift_enabled,
-            shift_default_mode,
-            max_shift_bins,
-            shift_cooldown_slots,
-            crank_reward_y,
-        )
-    }
+    // set_shift_mode removed — all positions shift both directions by default
+    // configure_shift removed — shifting is always on, no admin toggles
 
     /// Close an empty bin array and reclaim rent (pool authority or deploy authority).
     pub fn close_bin_array(ctx: Context<CloseBinArray>) -> Result<()> {

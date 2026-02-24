@@ -936,11 +936,12 @@ export class MnmClient {
     shiftDefaultMode: number,
     maxShiftBins: number,
     shiftCooldownSlots: BN,
+    crankRewardY: BN = new BN(0),
     txOptions?: TxOptions
   ): Promise<string> {
     return this.sendTx(
       this.program.methods
-        .configureShift(shiftEnabled, shiftDefaultMode, maxShiftBins, shiftCooldownSlots)
+        .configureShift(shiftEnabled, shiftDefaultMode, maxShiftBins, shiftCooldownSlots, crankRewardY)
         .accounts({
           pool,
           authority: this.provider.wallet.publicKey,

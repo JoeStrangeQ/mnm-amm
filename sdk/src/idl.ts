@@ -644,6 +644,10 @@ export const MNM_IDL: Idl = {
         {
           "name": "shift_cooldown_slots",
           "type": "u64"
+        },
+        {
+          "name": "crank_reward_y",
+          "type": "u64"
         }
       ]
     },
