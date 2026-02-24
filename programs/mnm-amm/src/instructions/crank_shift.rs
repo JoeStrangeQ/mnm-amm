@@ -127,9 +127,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
                 bin_array_dst.bins[inner].fee_growth_y,
             )
         } else {
-            // Bin is in an array we don't have — skip fee settlement for this bin.
-            // This is safe: fees remain unclaimed and can be settled on next claim_fees.
-            continue;
+            // Bin is in an array we don't have — fail. Caller must pass correct arrays.
+            return err!(MnmError::InvalidBinArrayIndex);
         };
 
         let fees_x = fee_math::compute_fees_owed(
@@ -205,10 +204,11 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     }
 
     // ── 5. Redeposit using distribution_weights at new center ──
+    // CRITICAL: X and Y are tracked separately to preserve token conservation.
+    // Never mix X+Y into a combined value — they have different prices.
     let new_center = position.center_bin_id + clamped_drift;
-    let total_value = total_liquidity_x.saturating_add(total_liquidity_y);
 
-    if total_value == 0 {
+    if total_liquidity_x == 0 && total_liquidity_y == 0 {
         // Nothing to shift — position was already empty
         position.center_bin_id = new_center;
         return Ok(());
@@ -243,11 +243,31 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     position.lower_bin_id = new_lower;
     position.upper_bin_id = new_upper;
 
-    let mut _deposited_x: u64 = 0;
-    let mut _deposited_y: u64 = 0;
+    // Compute weight sums for X-eligible and Y-eligible bins separately.
+    // In a DLMM: bins > active hold X only, bins < active hold Y only,
+    // active bin holds both. We distribute each token only to its eligible bins.
+    let mut weight_sum_x: u64 = 0; // weights for bins >= active (can hold X)
+    let mut weight_sum_y: u64 = 0; // weights for bins <= active (can hold Y)
 
     for i in 0..MAX_BINS_PER_POSITION {
-        let weight = position.distribution_weights[i];
+        let weight = position.distribution_weights[i] as u64;
+        if weight == 0 {
+            continue;
+        }
+        let bin_id = new_center + (i as i32 - weight_center as i32);
+        if bin_id >= pool_active_bin {
+            weight_sum_x += weight;
+        }
+        if bin_id <= pool_active_bin {
+            weight_sum_y += weight;
+        }
+    }
+
+    let mut deposited_x: u64 = 0;
+    let mut deposited_y: u64 = 0;
+
+    for i in 0..MAX_BINS_PER_POSITION {
+        let weight = position.distribution_weights[i] as u64;
         if weight == 0 {
             continue;
         }
@@ -258,29 +278,21 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
             continue;
         }
 
-        let bin_value = ((total_value as u128) * (weight as u128) / 10_000u128) as u64;
-
-        // X/Y split based on position relative to active bin
-        let (add_x, add_y) = if bin_id > pool_active_bin {
-            (bin_value, 0u64)
-        } else if bin_id < pool_active_bin {
-            (0u64, bin_value)
+        // Distribute X and Y independently to their eligible bins
+        let add_x = if bin_id >= pool_active_bin && weight_sum_x > 0 {
+            ((total_liquidity_x as u128) * (weight as u128) / (weight_sum_x as u128)) as u64
         } else {
-            // Active bin: split proportionally to existing composition
-            let inner = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
-            let dst_bin = &bin_array_dst.bins[inner];
-            let existing_total = dst_bin.liquidity_x.saturating_add(dst_bin.liquidity_y);
-            if existing_total > 0 {
-                let x_share = ((bin_value as u128) * (dst_bin.liquidity_x as u128)
-                    / existing_total as u128) as u64;
-                (x_share, bin_value.saturating_sub(x_share))
-            } else {
-                (bin_value / 2, bin_value - bin_value / 2)
-            }
+            0
+        };
+        let add_y = if bin_id <= pool_active_bin && weight_sum_y > 0 {
+            ((total_liquidity_y as u128) * (weight as u128) / (weight_sum_y as u128)) as u64
+        } else {
+            0
         };
 
         let inner = bin_id.rem_euclid(BINS_PER_ARRAY as i32) as usize;
 
+        // Shares = x + y (consistent with add_liquidity)
         let shares = add_x.saturating_add(add_y);
 
         // Update bin liquidity
@@ -307,7 +319,7 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         let bit_index = bin_id.rem_euclid(896) as u32;
         bitmap::set_bit(&mut tick_map.bitmap, bit_index);
 
-        // Read fee checkpoints from destination bin (immutable borrow)
+        // Read fee checkpoints from destination bin
         let fee_gx = bin_array_dst.bins[inner].fee_growth_x;
         let fee_gy = bin_array_dst.bins[inner].fee_growth_y;
 
@@ -318,11 +330,14 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         position.fee_checkpoint_x[pos_idx] = fee_gx;
         position.fee_checkpoint_y[pos_idx] = fee_gy;
 
-        _deposited_x += add_x;
-        _deposited_y += add_y;
+        deposited_x += add_x;
+        deposited_y += add_y;
     }
 
-    // ── 6. Rounding dust stays in pool as implicit donation (safe: ≤63 lamports per token) ──
+    // ── 6. Token conservation: deposited ≤ withdrawn (rounding dust stays in pool) ──
+    // This is guaranteed by integer division truncation. Assert for safety.
+    require!(deposited_x <= total_liquidity_x, MnmError::MathOverflow);
+    require!(deposited_y <= total_liquidity_y, MnmError::MathOverflow);
 
     // ── 7. Update position center ──
     position.center_bin_id = new_center;
@@ -385,8 +400,8 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         old_center,
         new_center,
         drift: clamped_drift,
-        liquidity_moved_x: total_liquidity_x,
-        liquidity_moved_y: total_liquidity_y,
+        liquidity_moved_x: deposited_x,
+        liquidity_moved_y: deposited_y,
         reward_paid,
     });
 
