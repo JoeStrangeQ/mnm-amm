@@ -364,19 +364,28 @@ export function PositionCard({
 
       {/* Actions (only for owner) */}
       {isOwner && (
-        <div className="flex gap-2">
-          {(position.feesOwedX.isZero() && position.feesOwedY.isZero()) && (
-            <ClaimFeesButton
-              pool={poolAddress}
-              position={position}
-              mintX={pool.tokenMintX}
-              mintY={pool.tokenMintY}
-              onSuccess={onRefresh}
-            />
-          )}
-          <Button variant="ghost" size="sm" className="text-m-accent-danger hover:text-m-accent-danger" onClick={onRemove}>
-            Remove
-          </Button>
+        <div className="flex flex-col gap-3">
+          <div className="flex gap-2">
+            {(position.feesOwedX.isZero() && position.feesOwedY.isZero()) && (
+              <ClaimFeesButton
+                pool={poolAddress}
+                position={position}
+                mintX={pool.tokenMintX}
+                mintY={pool.tokenMintY}
+                onSuccess={onRefresh}
+              />
+            )}
+            <Button variant="ghost" size="sm" className="text-m-accent-danger hover:text-m-accent-danger" onClick={onRemove}>
+              Remove
+            </Button>
+          </div>
+          <CrankShiftButton
+            pool={pool}
+            poolAddress={poolAddress}
+            position={position}
+            positionAddress={address}
+            onSuccess={onRefresh}
+          />
         </div>
       )}
     </Card>
