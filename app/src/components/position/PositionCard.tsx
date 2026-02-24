@@ -63,36 +63,95 @@ export function PositionCard({
 
   const binDetails = useMemo<BinDetail[]>(() => {
     const details: BinDetail[] = [];
-    for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
-      const binId = position.lowerBinId + i;
-      const liqX = position.liquidityX[i] || new BN(0);
-      const liqY = position.liquidityY[i] || new BN(0);
-      // shares = liqX + liqY for backwards compat with bar display
-      const shares = liqX.add(liqY);
-      details.push({
-        binId,
-        price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier,
-        shares,
-        isActive: binId === pool.activeBinId,
-      });
+    
+    // If we have bin array data, show ALL bins with liquidity (including shifted ones)
+    if (binArray) {
+      for (let i = 0; i < 64; i++) {
+        const binId = binArray.index * 64 + i;
+        const bin = binArray.bins[i];
+        if (!bin) continue;
+        const liqX = bin.liquidityX || new BN(0);
+        const liqY = bin.liquidityY || new BN(0);
+        if (liqX.isZero() && liqY.isZero()) continue;
+        
+        details.push({
+          binId,
+          price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier,
+          shares: liqX.add(liqY),
+          isActive: binId === pool.activeBinId,
+        });
+      }
+    } else {
+      // Fallback to position's stored values
+      for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
+        const binId = position.lowerBinId + i;
+        const liqX = position.liquidityX[i] || new BN(0);
+        const liqY = position.liquidityY[i] || new BN(0);
+        const shares = liqX.add(liqY);
+        details.push({
+          binId,
+          price: priceToDecimal(getPriceFromBinId(binId, pool.binStep)) * decimalMultiplier,
+          shares,
+          isActive: binId === pool.activeBinId,
+        });
+      }
     }
     return details;
-  }, [position, pool.binStep, pool.activeBinId, decimalMultiplier]);
+  }, [position, binArray, pool.binStep, pool.activeBinId, decimalMultiplier]);
 
-  // Exact position value — read directly from on-chain liquidity_x / liquidity_y
-  const { totalX, totalY } = useMemo(() => {
+  // Position value — use actual bin data when available (shift-aware)
+  // Position's liquidityX/Y arrays are stale after shifts; bin data is ground truth
+  const { totalX, totalY, hasShifted } = useMemo(() => {
     let tX = 0;
     let tY = 0;
+    let shifted = false;
 
-    for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
-      const liqX = position.liquidityX[i] || new BN(0);
-      const liqY = position.liquidityY[i] || new BN(0);
-      if (!liqX.isZero()) tX += Number(liqX.toString()) / Math.pow(10, decX);
-      if (!liqY.isZero()) tY += Number(liqY.toString()) / Math.pow(10, decY);
+    if (binArray) {
+      // Use actual bin liquidity weighted by position's share of each bin
+      for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
+        const binId = position.lowerBinId + i;
+        const innerIdx = ((binId % 64) + 64) % 64;
+        if (binArray.index * 64 <= binId && binId < (binArray.index + 1) * 64) {
+          const bin = binArray.bins[innerIdx];
+          if (!bin) continue;
+          const binLiqX = Number((bin.liquidityX || new BN(0)).toString());
+          const binLiqY = Number((bin.liquidityY || new BN(0)).toString());
+          const totalShares = Number((bin.totalShares || new BN(0)).toString());
+          const posShares = Number((position.liquidityX[i] || new BN(0)).add(position.liquidityY[i] || new BN(0)).toString());
+          
+          if (totalShares > 0 && posShares > 0) {
+            const fraction = posShares / totalShares;
+            tX += (binLiqX * fraction) / Math.pow(10, decX);
+            tY += (binLiqY * fraction) / Math.pow(10, decY);
+          }
+        }
+      }
+      
+      // Check if liquidity has shifted beyond original range
+      // Look for bins outside position range that have shift liquidity
+      for (let i = 0; i < 64; i++) {
+        const globalBinId = binArray.index * 64 + i;
+        if (globalBinId > position.upperBinId || globalBinId < position.lowerBinId) {
+          const bin = binArray.bins[i];
+          if (bin) {
+            const shX = Number((bin.shiftLiquidityX || new BN(0)).toString());
+            const shY = Number((bin.shiftLiquidityY || new BN(0)).toString());
+            if (shX > 0 || shY > 0) shifted = true;
+          }
+        }
+      }
+    } else {
+      // Fallback: use position's stored values (stale after shifts)
+      for (let i = 0; i <= position.upperBinId - position.lowerBinId; i++) {
+        const liqX = position.liquidityX[i] || new BN(0);
+        const liqY = position.liquidityY[i] || new BN(0);
+        if (!liqX.isZero()) tX += Number(liqX.toString()) / Math.pow(10, decX);
+        if (!liqY.isZero()) tY += Number(liqY.toString()) / Math.pow(10, decY);
+      }
     }
 
-    return { totalX: tX, totalY: tY };
-  }, [position, decX, decY]);
+    return { totalX: tX, totalY: tY, hasShifted: shifted };
+  }, [position, binArray, decX, decY]);
 
   // Value in quote token (from pool's own price — no external dependency)
   const poolPrice = useMemo(() => {
@@ -160,6 +219,28 @@ export function PositionCard({
             {totalY > 0 && (
               <span>{totalY < 0.01 ? totalY.toFixed(6) : totalY.toFixed(2)} {getTokenSymbol(pool.tokenMintY.toBase58())}</span>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Shift status indicator */}
+      {position.shiftMode !== 0 && (
+        <div className={`mb-4 rounded-lg px-3 py-2 text-xs font-mono ${
+          hasShifted 
+            ? 'bg-green-500/10 border border-green-500/20 text-green-400' 
+            : 'bg-m-accent/5 border border-m-accent/10 text-m-text-secondary'
+        }`}>
+          <div className="flex items-center gap-2">
+            <span>{hasShifted ? '⟫' : '◇'}</span>
+            <span>
+              {hasShifted 
+                ? `Shifted — liquidity moved beyond original range (bins ${position.lowerBinId}–${position.upperBinId})`
+                : `Shift-enabled — liquidity follows price on bin crossings`
+              }
+            </span>
+          </div>
+          <div className="mt-1 text-[10px] text-m-text-tertiary">
+            Active bin: {pool.activeBinId} | Original range: {position.lowerBinId}–{position.upperBinId}
           </div>
         </div>
       )}
