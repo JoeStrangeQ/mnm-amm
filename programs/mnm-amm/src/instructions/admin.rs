@@ -113,6 +113,7 @@ pub fn configure_shift_handler(
     shift_default_mode: u8,
     max_shift_bins: u8,
     shift_cooldown_slots: u64,
+    crank_reward_y: u64,
 ) -> Result<()> {
     require!(shift_enabled <= 1, MnmError::InvalidShiftMode);
     require!(shift_default_mode <= 3, MnmError::InvalidShiftMode);
@@ -122,6 +123,7 @@ pub fn configure_shift_handler(
     pool.shift_default_mode = shift_default_mode;
     pool.max_shift_bins = max_shift_bins;
     pool.shift_cooldown_slots = shift_cooldown_slots;
+    pool.crank_reward_y = crank_reward_y;
     drop(pool);
 
     emit!(ShiftConfigured {
@@ -131,6 +133,7 @@ pub fn configure_shift_handler(
         shift_default_mode,
         max_shift_bins,
         shift_cooldown_slots,
+        crank_reward_y,
     });
 
     Ok(())

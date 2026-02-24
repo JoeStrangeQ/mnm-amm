@@ -149,16 +149,27 @@ async function findShiftCandidates(
   return candidates;
 }
 
+// Pool struct offsets for token mints and vaults
+const POOL_MINT_Y_OFFSET = DISC_SIZE + 64;
+const POOL_VAULT_Y_OFFSET = DISC_SIZE + 128;
+const POOL_TOKEN_PROGRAM_Y_OFFSET = DISC_SIZE + 304;
+
 function buildCrankShiftIx(
   pool: PublicKey,
+  poolData: Buffer,
   candidate: ShiftCandidate,
-  cranker: PublicKey
+  cranker: PublicKey,
+  crankerTokenY: PublicKey
 ) {
   const tickMap = getTickMapPDA(pool);
   const binArraySrc = getBinArrayPDA(pool, candidate.srcArrayIndex);
   const binArrayDst = getBinArrayPDA(pool, candidate.dstArrayIndex);
 
-  // Build the instruction manually (avoids needing IDL)
+  // Read pool accounts from data
+  const tokenMintY = new PublicKey(poolData.subarray(POOL_MINT_Y_OFFSET, POOL_MINT_Y_OFFSET + 32));
+  const tokenVaultY = new PublicKey(poolData.subarray(POOL_VAULT_Y_OFFSET, POOL_VAULT_Y_OFFSET + 32));
+  const tokenProgramY = new PublicKey(poolData.subarray(POOL_TOKEN_PROGRAM_Y_OFFSET, POOL_TOKEN_PROGRAM_Y_OFFSET + 32));
+
   // Discriminator for crank_shift: sha256("global:crank_shift")[0..8]
   const crypto = require("crypto");
   const disc = crypto
@@ -168,11 +179,15 @@ function buildCrankShiftIx(
     .subarray(0, 8);
 
   const keys = [
-    { pubkey: pool, isSigner: false, isWritable: false },
+    { pubkey: pool, isSigner: false, isWritable: true },
     { pubkey: candidate.address, isSigner: false, isWritable: true },
     { pubkey: binArraySrc, isSigner: false, isWritable: true },
     { pubkey: binArrayDst, isSigner: false, isWritable: true },
     { pubkey: tickMap, isSigner: false, isWritable: true },
+    { pubkey: tokenMintY, isSigner: false, isWritable: false },
+    { pubkey: tokenVaultY, isSigner: false, isWritable: true },
+    { pubkey: crankerTokenY, isSigner: false, isWritable: true },
+    { pubkey: tokenProgramY, isSigner: false, isWritable: false },
     { pubkey: cranker, isSigner: true, isWritable: false },
   ];
 
@@ -202,6 +217,9 @@ async function main() {
   const keypair = loadKeypair(DEFAULT_WALLET_PATH);
   const connection = new Connection(RPC, "confirmed");
 
+  // Derive cranker's token Y ATA
+  const { getAssociatedTokenAddressSync } = require("@solana/spl-token");
+
   console.log(`🔧 MnM Crank Shift Keeper`);
   console.log(`   Pool: ${pool.toBase58()}`);
   console.log(`   Cranker: ${keypair.publicKey.toBase58()}`);
@@ -213,6 +231,8 @@ async function main() {
   let lastActiveBin: number | null = null;
   let totalCranks = 0;
   let totalBundles = 0;
+  let poolData: Buffer | null = null;
+  let crankerTokenY: PublicKey | null = null;
 
   // Main loop
   while (true) {
@@ -224,9 +244,17 @@ async function main() {
         break;
       }
 
-      const activeBinId = poolAcct.data.readInt32LE(POOL_ACTIVE_BIN_OFFSET);
-      const shiftEnabled = poolAcct.data.readUInt8(POOL_SHIFT_ENABLED_OFFSET);
-      const maxShiftBins = poolAcct.data.readUInt8(POOL_MAX_SHIFT_BINS_OFFSET);
+      poolData = poolAcct.data as Buffer;
+      const activeBinId = poolData.readInt32LE(POOL_ACTIVE_BIN_OFFSET);
+      const shiftEnabled = poolData.readUInt8(POOL_SHIFT_ENABLED_OFFSET);
+      const maxShiftBins = poolData.readUInt8(POOL_MAX_SHIFT_BINS_OFFSET);
+
+      // Derive cranker token Y ATA on first run
+      if (!crankerTokenY) {
+        const tokenMintY = new PublicKey(poolData.subarray(POOL_MINT_Y_OFFSET, POOL_MINT_Y_OFFSET + 32));
+        crankerTokenY = getAssociatedTokenAddressSync(tokenMintY, keypair.publicKey);
+        console.log(`   Cranker token Y: ${crankerTokenY.toBase58()}`);
+      }
 
       if (!shiftEnabled) {
         console.log(`⏸  Shift not enabled on pool. Waiting...`);
@@ -287,7 +315,7 @@ async function main() {
           );
 
           for (const candidate of batch) {
-            tx.add(buildCrankShiftIx(pool, candidate, keypair.publicKey));
+            tx.add(buildCrankShiftIx(pool, poolData!, candidate, keypair.publicKey, crankerTokenY!));
           }
 
           // Add Jito tip

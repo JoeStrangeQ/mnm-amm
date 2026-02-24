@@ -57,8 +57,11 @@ pub struct PoolState {
     pub token_program_x: Pubkey,
     /// Token program for mint Y (Token or Token-2022)
     pub token_program_y: Pubkey,
+    /// Reward per crank_shift call in token Y lamports (paid from position's fees_owed_y).
+    /// Set via configure_shift. 0 = no reward.
+    pub crank_reward_y: u64,
     /// Reserved for future use
-    pub _reserved: [u8; 40],
+    pub _reserved: [u8; 32],
 }
 // Layout verification (repr(C), all fields 8-byte aligned):
 //   Offset   0: authority        (32 bytes)  -> Pubkey align=1
@@ -88,5 +91,6 @@ pub struct PoolState {
 //   Offset 264: last_shift_slot  (8 bytes)   u64
 //   Offset 272: token_program_x  (32 bytes)  Pubkey
 //   Offset 304: token_program_y  (32 bytes)  Pubkey
-//   Offset 336: _reserved        (40 bytes)
+//   Offset 336: crank_reward_y   (8 bytes)   u64
+//   Offset 344: _reserved        (32 bytes)
 //   Total: 376 bytes (unchanged)

@@ -133,6 +133,7 @@ pub mod mnm_amm {
         shift_default_mode: u8,
         max_shift_bins: u8,
         shift_cooldown_slots: u64,
+        crank_reward_y: u64,
     ) -> Result<()> {
         instructions::admin::configure_shift_handler(
             ctx,
@@ -140,6 +141,7 @@ pub mod mnm_amm {
             shift_default_mode,
             max_shift_bins,
             shift_cooldown_slots,
+            crank_reward_y,
         )
     }
 

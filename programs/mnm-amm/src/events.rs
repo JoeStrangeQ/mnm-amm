@@ -157,6 +157,8 @@ pub struct ShiftConfigured {
     pub max_shift_bins: u8,
     /// Minimum slots between shift operations (0=no cooldown).
     pub shift_cooldown_slots: u64,
+    /// Reward per crank_shift in token Y lamports.
+    pub crank_reward_y: u64,
 }
 
 /// Emitted when pool liquidity totals are reconciled from actual bin data.

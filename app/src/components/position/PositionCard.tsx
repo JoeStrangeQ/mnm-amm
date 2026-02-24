@@ -379,13 +379,7 @@ export function PositionCard({
               Remove
             </Button>
           </div>
-          <CrankShiftButton
-            pool={pool}
-            poolAddress={poolAddress}
-            position={position}
-            positionAddress={address}
-            onSuccess={onRefresh}
-          />
+          {/* Crank shift is automatic via keeper — no manual button needed */}
         </div>
       )}
     </Card>

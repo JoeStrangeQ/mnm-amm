@@ -1,13 +1,16 @@
 use anchor_lang::prelude::*;
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::MnmError;
 use crate::math::{bitmap, fee_math};
 use crate::state::{BinArray, PoolState, Position, TickMap, BINS_PER_ARRAY, MAX_BINS_PER_POSITION};
+use crate::token_utils;
 
 /// Accounts required for the permissionless crank_shift instruction.
 #[derive(Accounts)]
 pub struct CrankShift<'info> {
-    /// The pool (read-only — we read active_bin_id and shift config).
+    /// The pool — mutable for signer seeds on vault transfer.
+    #[account(mut)]
     pub pool: AccountLoader<'info, PoolState>,
 
     /// The position to shift (must have shift_mode != 0).
@@ -38,7 +41,27 @@ pub struct CrankShift<'info> {
     )]
     pub tick_map: AccountLoader<'info, TickMap>,
 
-    /// Anyone can crank — permissionless. Pays tx fees only.
+    /// Token Y mint (for cranker reward transfer).
+    pub token_mint_y: Box<InterfaceAccount<'info, Mint>>,
+
+    /// Pool's token Y vault (reward paid from here).
+    #[account(
+        mut,
+        constraint = token_vault_y.key() == pool.load()?.token_vault_y,
+    )]
+    pub token_vault_y: Box<InterfaceAccount<'info, TokenAccount>>,
+
+    /// Cranker's token Y account to receive reward.
+    #[account(
+        mut,
+        constraint = cranker_token_y.owner == cranker.key() @ MnmError::Unauthorized,
+    )]
+    pub cranker_token_y: Box<InterfaceAccount<'info, TokenAccount>>,
+
+    /// Token program for Y transfers.
+    pub token_program_y: Interface<'info, TokenInterface>,
+
+    /// Anyone can crank — permissionless. Earns reward from LP fees.
     pub cranker: Signer<'info>,
 }
 
@@ -340,6 +363,22 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     // ── 7. Update position center ──
     position.center_bin_id = new_center;
 
+    // ── 8. Pay cranker reward from position's earned fees ──
+    let pool = ctx.accounts.pool.load()?;
+    let crank_reward = pool.crank_reward_y;
+    let mint_x = pool.token_mint_x;
+    let mint_y = pool.token_mint_y;
+    let pool_bin_step = pool.bin_step;
+    let pool_bump = pool.bump;
+    let reward_paid = if crank_reward > 0 && position.fees_owed_y >= crank_reward {
+        // Deduct reward from position's earned fees
+        position.fees_owed_y = position.fees_owed_y.saturating_sub(crank_reward);
+        crank_reward
+    } else {
+        0 // Not enough fees earned — shift still happens, just no reward
+    };
+    drop(pool);
+
     // Capture keys before dropping
     let pool_key = ctx.accounts.pool.key();
     let position_key = ctx.accounts.position.key();
@@ -351,7 +390,30 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
     drop(bin_array_dst);
     drop(tick_map);
 
-    // ── 8. Emit event ──
+    // Transfer reward from vault to cranker (if any)
+    if reward_paid > 0 {
+        let decimals_y = ctx.accounts.token_mint_y.decimals;
+        let signer_seeds: &[&[u8]] = &[
+            b"pool",
+            mint_x.as_ref(),
+            mint_y.as_ref(),
+            &pool_bin_step.to_le_bytes(),
+            &[pool_bump],
+        ];
+
+        token_utils::transfer_from_vault(
+            &ctx.accounts.token_program_y.to_account_info(),
+            &ctx.accounts.token_vault_y.to_account_info(),
+            &ctx.accounts.cranker_token_y.to_account_info(),
+            &ctx.accounts.token_mint_y.to_account_info(),
+            &ctx.accounts.pool.to_account_info(),
+            reward_paid,
+            decimals_y,
+            signer_seeds,
+        )?;
+    }
+
+    // ── 9. Emit event ──
     emit!(CrankShifted {
         pool: pool_key,
         position: position_key,
@@ -361,6 +423,7 @@ pub fn handler(ctx: Context<CrankShift>) -> Result<()> {
         drift: clamped_drift,
         liquidity_moved_x: total_liquidity_x,
         liquidity_moved_y: total_liquidity_y,
+        reward_paid,
     });
 
     Ok(())
@@ -377,4 +440,6 @@ pub struct CrankShifted {
     pub drift: i32,
     pub liquidity_moved_x: u64,
     pub liquidity_moved_y: u64,
+    /// Reward paid to cranker in token Y (0 if insufficient fees)
+    pub reward_paid: u64,
 }
