@@ -172,4 +172,16 @@ pub mod mnm_amm {
     pub fn close_vaults(ctx: Context<CloseVaults>) -> Result<()> {
         instructions::close_vaults::handler(ctx)
     }
+
+    /// Migrate a v1 position to v2 layout (adds shares, weights, center_bin_id).
+    pub fn migrate_position_v2(ctx: Context<MigratePositionV2>) -> Result<()> {
+        instructions::migrate_position_v2::handler(ctx)
+    }
+
+    /// Distribution-preserving crank shift. Permissionless — anyone can call.
+    /// Removes liquidity from current bins and re-deposits at shifted bins
+    /// using stored distribution_weights, preserving the original deposit shape.
+    pub fn crank_shift(ctx: Context<CrankShift>) -> Result<()> {
+        instructions::crank_shift::handler(ctx)
+    }
 }

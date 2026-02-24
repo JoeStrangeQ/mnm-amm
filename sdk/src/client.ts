@@ -797,6 +797,87 @@ export class MnmClient {
     );
   }
 
+  /**
+   * Permissionless crank shift — moves a position's liquidity to follow price
+   * while preserving the original deposit distribution shape.
+   *
+   * @param pool - Pool public key
+   * @param positionOwner - Owner of the position being shifted
+   * @param positionLowerBinId - Current lower bin ID of the position
+   * @param srcBinArrayIndex - BinArray index for current (source) bins
+   * @param dstBinArrayIndex - BinArray index for shifted (destination) bins
+   * @returns Transaction signature
+   */
+  async crankShift(
+    pool: PublicKey,
+    positionOwner: PublicKey,
+    positionLowerBinId: number,
+    srcBinArrayIndex: number,
+    dstBinArrayIndex: number,
+    txOptions?: TxOptions
+  ): Promise<string> {
+    const [position] = getPositionAddress(
+      pool,
+      positionOwner,
+      positionLowerBinId,
+      this.programId
+    );
+    const [binArraySrc] = getBinArrayAddress(pool, srcBinArrayIndex, this.programId);
+    const [binArrayDst] = getBinArrayAddress(pool, dstBinArrayIndex, this.programId);
+    const [tickMap] = getTickMapAddress(pool, this.programId);
+
+    return this.sendTx(
+      this.program.methods
+        .crankShift()
+        .accounts({
+          pool,
+          position,
+          binArraySrc,
+          binArrayDst,
+          tickMap,
+          cranker: this.provider.wallet.publicKey,
+        }),
+      txOptions
+    );
+  }
+
+  /**
+   * Migrate a v1 position to v2 layout. Adds shares_per_bin,
+   * distribution_weights, and center_bin_id fields.
+   *
+   * @param pool - Pool public key
+   * @param positionLowerBinId - Lower bin ID of the position PDA
+   * @param binArrayIndex - BinArray index covering the position's bins
+   * @returns Transaction signature
+   */
+  async migratePositionV2(
+    pool: PublicKey,
+    positionLowerBinId: number,
+    binArrayIndex: number,
+    txOptions?: TxOptions
+  ): Promise<string> {
+    const [position] = getPositionAddress(
+      pool,
+      this.provider.wallet.publicKey,
+      positionLowerBinId,
+      this.programId
+    );
+    const [binArray] = getBinArrayAddress(pool, binArrayIndex, this.programId);
+
+    return this.sendTx(
+      this.program.methods
+        .migratePositionV2()
+        .accounts({
+          pool,
+          position,
+          binArray,
+          owner: this.provider.wallet.publicKey,
+          systemProgram: SystemProgram.programId,
+        }),
+      txOptions
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Position Management
   // ---------------------------------------------------------------------------

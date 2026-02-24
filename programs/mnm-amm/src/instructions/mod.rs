@@ -3,6 +3,8 @@
 pub mod add_liquidity;
 pub mod admin;
 pub mod claim_fees;
+pub mod crank_shift;
+pub mod migrate_position_v2;
 pub mod close_bin_array;
 pub mod close_pool;
 pub mod close_position;
@@ -23,6 +25,8 @@ pub mod swap;
 pub use add_liquidity::*;
 pub use admin::*;
 pub use claim_fees::*;
+pub use crank_shift::*;
+pub use migrate_position_v2::*;
 pub use close_bin_array::*;
 pub use close_pool::*;
 pub use close_position::*;
