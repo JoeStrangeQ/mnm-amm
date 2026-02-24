@@ -1056,8 +1056,9 @@ export class MnmClient {
    * @throws If the account does not exist or cannot be deserialized
    */
   async fetchPosition(address: PublicKey): Promise<Position> {
-    const raw = await (this.program.account as any).position.fetch(address);
-    return deserializePosition(raw);
+    const accountInfo = await this.provider.connection.getAccountInfo(address);
+    if (!accountInfo) throw new Error(`Position account not found: ${address.toBase58()}`);
+    return deserializePositionRaw(accountInfo.data as Buffer);
   }
 
   /**
@@ -1098,24 +1099,27 @@ export class MnmClient {
     pool: PublicKey,
     owner: PublicKey
   ): Promise<Array<{ address: PublicKey; account: Position }>> {
-    const accounts = await (this.program.account as any).position.all([
-      {
-        memcmp: {
-          offset: 8, // After discriminator: owner field
-          bytes: owner.toBase58(),
-        },
-      },
-      {
-        memcmp: {
-          offset: 8 + 32, // After discriminator + owner: pool field
-          bytes: pool.toBase58(),
-        },
-      },
+    // Query both v1 (3176) and v2 (3824) position sizes
+    const POSITION_V1_SIZE = 8 + 3168;
+    const POSITION_V2_SIZE = 8 + 3816;
+    const commonFilters = [
+      { memcmp: { offset: 8, bytes: owner.toBase58() } },
+      { memcmp: { offset: 8 + 32, bytes: pool.toBase58() } },
+    ];
+
+    const [v1Accounts, v2Accounts] = await Promise.all([
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V1_SIZE }, ...commonFilters],
+      }),
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V2_SIZE }, ...commonFilters],
+      }),
     ]);
 
-    return accounts.map((a: any) => ({
-      address: a.publicKey,
-      account: deserializePosition(a.account),
+    const allAccounts = [...v1Accounts, ...v2Accounts];
+    return allAccounts.map((a) => ({
+      address: a.pubkey,
+      account: deserializePositionRaw(a.account.data),
     }));
   }
 
@@ -1128,18 +1132,23 @@ export class MnmClient {
   async fetchPositionsByPool(
     pool: PublicKey,
   ): Promise<Array<{ address: PublicKey; account: Position }>> {
-    const accounts = await (this.program.account as any).position.all([
-      {
-        memcmp: {
-          offset: 8 + 32, // After discriminator + owner: pool field
-          bytes: pool.toBase58(),
-        },
-      },
+    const POSITION_V1_SIZE = 8 + 3168;
+    const POSITION_V2_SIZE = 8 + 3816;
+    const poolFilter = { memcmp: { offset: 8 + 32, bytes: pool.toBase58() } };
+
+    const [v1Accounts, v2Accounts] = await Promise.all([
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V1_SIZE }, poolFilter],
+      }),
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V2_SIZE }, poolFilter],
+      }),
     ]);
 
-    return accounts.map((a: any) => ({
-      address: a.publicKey,
-      account: deserializePosition(a.account),
+    const allAccounts = [...v1Accounts, ...v2Accounts];
+    return allAccounts.map((a) => ({
+      address: a.pubkey,
+      account: deserializePositionRaw(a.account.data),
     }));
   }
 
@@ -1210,17 +1219,23 @@ export class MnmClient {
   async fetchAllPositionsByOwner(
     owner: PublicKey
   ): Promise<Array<{ address: PublicKey; account: Position }>> {
-    const accounts = await (this.program.account as any).position.all([
-      {
-        memcmp: {
-          offset: 8, // After discriminator: owner field
-          bytes: owner.toBase58(),
-        },
-      },
+    const POSITION_V1_SIZE = 8 + 3168;
+    const POSITION_V2_SIZE = 8 + 3816;
+    const ownerFilter = { memcmp: { offset: 8, bytes: owner.toBase58() } };
+
+    const [v1Accounts, v2Accounts] = await Promise.all([
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V1_SIZE }, ownerFilter],
+      }),
+      this.provider.connection.getProgramAccounts(this.programId, {
+        filters: [{ dataSize: POSITION_V2_SIZE }, ownerFilter],
+      }),
     ]);
-    return accounts.map((a: any) => ({
-      address: a.publicKey,
-      account: deserializePosition(a.account),
+
+    const allAccounts = [...v1Accounts, ...v2Accounts];
+    return allAccounts.map((a) => ({
+      address: a.pubkey,
+      account: deserializePositionRaw(a.account.data),
     }));
   }
 
@@ -1346,6 +1361,61 @@ function deserializeTickMap(raw: any): TickMap {
 /**
  * Deserialize raw Anchor account data into a typed Position.
  */
+/**
+ * Deserialize a Position from raw account data bytes (supports v1 and v2).
+ */
+function deserializePositionRaw(data: Buffer): Position {
+  const D = 8; // discriminator
+  const owner = new PublicKey(data.subarray(D, D + 32));
+  const pool = new PublicKey(data.subarray(D + 32, D + 64));
+  const lowerBinId = data.readInt32LE(D + 64);
+  const upperBinId = data.readInt32LE(D + 68);
+
+  const liquidityX: BN[] = [];
+  const liquidityY: BN[] = [];
+  const feeCheckpointX: BN[] = [];
+  const feeCheckpointY: BN[] = [];
+  const sharesPerBin: BN[] = [];
+  const distributionWeights: number[] = [];
+
+  for (let i = 0; i < 64; i++) {
+    liquidityX.push(new BN(data.readBigUInt64LE(D + 72 + i * 8).toString()));
+    liquidityY.push(new BN(data.readBigUInt64LE(D + 584 + i * 8).toString()));
+    // fee checkpoints are u128 (16 bytes each)
+    const fxOff = D + 1096 + i * 16;
+    const fyOff = D + 2120 + i * 16;
+    feeCheckpointX.push(new BN(Buffer.from(data.subarray(fxOff, fxOff + 16)).reverse()));
+    feeCheckpointY.push(new BN(Buffer.from(data.subarray(fyOff, fyOff + 16)).reverse()));
+  }
+
+  const feesOwedX = new BN(data.readBigUInt64LE(D + 3144).toString());
+  const feesOwedY = new BN(data.readBigUInt64LE(D + 3152).toString());
+  const bump = data.readUInt8(D + 3160);
+  const shiftMode = data.readUInt8(D + 3161);
+
+  // v2 fields (offset 3168+) — only if account is large enough
+  const isV2 = data.length >= D + 3816;
+  if (isV2) {
+    for (let i = 0; i < 64; i++) {
+      sharesPerBin.push(new BN(data.readBigUInt64LE(D + 3168 + i * 8).toString()));
+      distributionWeights.push(data.readUInt16LE(D + 3680 + i * 2));
+    }
+  } else {
+    for (let i = 0; i < 64; i++) {
+      sharesPerBin.push(new BN(0));
+      distributionWeights.push(0);
+    }
+  }
+  const centerBinId = isV2 ? data.readInt32LE(D + 3808) : 0;
+
+  return {
+    owner, pool, lowerBinId, upperBinId,
+    liquidityX, liquidityY, feeCheckpointX, feeCheckpointY,
+    feesOwedX, feesOwedY, bump, shiftMode,
+    sharesPerBin, distributionWeights, centerBinId,
+  };
+}
+
 function deserializePosition(raw: any): Position {
   return {
     owner: raw.owner as PublicKey,
