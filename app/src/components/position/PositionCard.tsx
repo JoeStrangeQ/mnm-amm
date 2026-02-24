@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClaimFeesButton } from './ClaimFeesButton';
-import { CrankShiftButton } from './CrankShiftButton';
+import { MigratePositionButton } from './MigratePositionButton';
 import { PositionBinChart } from './PositionBinChart';
 import { formatAddress, formatBN, formatPriceNumber, formatValue, getTokenSymbol } from '@/lib/format';
 import { KNOWN_DECIMALS } from '@/lib/constants';
@@ -379,7 +379,16 @@ export function PositionCard({
               Remove
             </Button>
           </div>
-          {/* Crank shift is automatic via keeper — no manual button needed */}
+          {/* Show migrate button for v1 positions (no distribution weights) */}
+          {position.distributionWeights.every((w: number) => w === 0) && (
+            <MigratePositionButton
+              positionAddress={address}
+              poolAddress={poolAddress}
+              lowerBinId={position.lowerBinId}
+              accountSize={3176}
+              onSuccess={onRefresh}
+            />
+          )}
         </div>
       )}
     </Card>
