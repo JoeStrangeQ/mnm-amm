@@ -21,7 +21,7 @@ import { AnchorProvider, Program, Wallet, BN } from "@coral-xyz/anchor";
 import * as fs from "fs";
 
 // ─── Config ───────────────────────────────────────────────────────────
-const RPC =
+const RPC = process.env.RPC_URL ||
   "https://mnm-solanam-f41a.mainnet.rpcpool.com/b2c7e0db-0000-472e-9b1d-87261a99acea";
 const PROGRAM_ID = new PublicKey(
   "MnMRzPXhhuFFzfXvffkMGeodBqY7hnaqNpQcYGeREi5"
@@ -30,7 +30,7 @@ const JITO_TIP_ACCOUNT = new PublicKey(
   "96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5"
 );
 const JITO_BLOCK_ENGINE = "https://mainnet.block-engine.jito.wtf";
-const DEFAULT_WALLET_PATH = `${process.env.HOME}/.config/solana/mnm-mainnet/deploy-authority.json`;
+const DEFAULT_WALLET_PATH = process.env.WALLET_PATH || `${process.env.HOME}/.config/solana/mnm-mainnet/deploy-authority.json`;
 const DEFAULT_INTERVAL_MS = 2000;
 const JITO_TIP_LAMPORTS = 2500; // 0.0000025 SOL per bundle
 const MAX_CRANKS_PER_TX = 6;
@@ -64,6 +64,12 @@ interface ShiftCandidate {
 }
 
 function loadKeypair(path: string): Keypair {
+  // Support KEEPER_PRIVATE_KEY env var (JSON array) for Railway/Docker
+  const envKey = process.env.KEEPER_PRIVATE_KEY;
+  if (envKey) {
+    const raw = JSON.parse(envKey);
+    return Keypair.fromSecretKey(Uint8Array.from(raw));
+  }
   const raw = JSON.parse(fs.readFileSync(path, "utf-8"));
   return Keypair.fromSecretKey(Uint8Array.from(raw));
 }
@@ -210,7 +216,7 @@ function buildCrankShiftIx(
 
 async function main() {
   const args = process.argv.slice(2);
-  const poolAddress = args.find((a) => !a.startsWith("--"));
+  const poolAddress = process.env.POOL_ADDRESS || args.find((a) => !a.startsWith("--"));
   const dryRun = args.includes("--dry-run");
   const intervalIdx = args.indexOf("--interval");
   const intervalMs =
