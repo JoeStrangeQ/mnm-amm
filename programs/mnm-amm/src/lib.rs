@@ -119,10 +119,7 @@ pub mod mnm_amm {
     }
 
     // set_shift_mode removed — all positions shift both directions by default
-    /// Configure shift parameters (authority only).
-    pub fn configure_shift(ctx: Context<PausePool>, max_shift_bins: u8, crank_reward_y: u64) -> Result<()> {
-        instructions::admin::configure_shift_handler(ctx, max_shift_bins, crank_reward_y)
-    }
+    // transfer_authority and configure_shift removed — pool configured, no longer needed
 
     /// Close an empty bin array and reclaim rent (pool authority or deploy authority).
     pub fn close_bin_array(ctx: Context<CloseBinArray>) -> Result<()> {

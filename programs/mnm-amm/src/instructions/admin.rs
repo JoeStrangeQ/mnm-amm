@@ -94,18 +94,6 @@ pub struct ClaimProtocolFees<'info> {
     pub token_program_y: Interface<'info, TokenInterface>,
 }
 
-/// Configure shift parameters on a pool (authority only).
-pub fn configure_shift_handler(
-    ctx: Context<PausePool>,
-    max_shift_bins: u8,
-    crank_reward_y: u64,
-) -> Result<()> {
-    let mut pool = ctx.accounts.pool.load_mut()?;
-    pool.max_shift_bins = max_shift_bins;
-    pool.crank_reward_y = crank_reward_y;
-    Ok(())
-}
-
 /// Claim accumulated protocol fees from the pool vaults (authority only).
 pub fn claim_protocol_fees_handler(ctx: Context<ClaimProtocolFees>) -> Result<()> {
     let mut pool = ctx.accounts.pool.load_mut()?;

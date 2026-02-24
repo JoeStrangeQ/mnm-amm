@@ -596,48 +596,6 @@ export const IDL: any = {
       "args": []
     },
     {
-      "name": "configure_shift",
-      "docs": [
-        "Configure shift parameters (authority only)."
-      ],
-      "discriminator": [
-        75,
-        144,
-        60,
-        195,
-        128,
-        8,
-        153,
-        6
-      ],
-      "accounts": [
-        {
-          "name": "pool",
-          "docs": [
-            "The pool to pause or unpause."
-          ],
-          "writable": true
-        },
-        {
-          "name": "authority",
-          "docs": [
-            "The pool authority who is allowed to toggle pause state."
-          ],
-          "signer": true
-        }
-      ],
-      "args": [
-        {
-          "name": "max_shift_bins",
-          "type": "u8"
-        },
-        {
-          "name": "crank_reward_y",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "crank_shift",
       "docs": [
         "Distribution-preserving crank shift. Permissionless \u2014 anyone can call.",
