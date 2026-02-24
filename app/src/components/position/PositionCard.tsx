@@ -54,11 +54,34 @@ export function PositionCard({
   const decY = KNOWN_DECIMALS[pool.tokenMintY.toBase58()] ?? 6;
   const decimalMultiplier = Math.pow(10, decX - decY);
 
+  // Determine effective range — where liquidity actually is (may differ from position range after shifts)
+  const effectiveRange = useMemo(() => {
+    if (binArray && position.shiftMode !== 0) {
+      let minBin = Infinity;
+      let maxBin = -Infinity;
+      for (let i = 0; i < 64; i++) {
+        const bin = binArray.bins[i];
+        if (!bin) continue;
+        const lx = Number((bin.liquidityX || new BN(0)).toString());
+        const ly = Number((bin.liquidityY || new BN(0)).toString());
+        if (lx > 0 || ly > 0) {
+          const globalBinId = binArray.index * 64 + i;
+          if (globalBinId < minBin) minBin = globalBinId;
+          if (globalBinId > maxBin) maxBin = globalBinId;
+        }
+      }
+      if (minBin !== Infinity) {
+        return { lower: minBin, upper: maxBin, shifted: minBin !== position.lowerBinId || maxBin !== position.upperBinId };
+      }
+    }
+    return { lower: position.lowerBinId, upper: position.upperBinId, shifted: false };
+  }, [binArray, position, pool]);
+
   const lowerPrice = priceToDecimal(
-    getPriceFromBinId(position.lowerBinId, pool.binStep)
+    getPriceFromBinId(effectiveRange.lower, pool.binStep)
   ) * decimalMultiplier;
   const upperPrice = priceToDecimal(
-    getPriceFromBinId(position.upperBinId, pool.binStep)
+    getPriceFromBinId(effectiveRange.upper, pool.binStep)
   ) * decimalMultiplier;
 
   const binDetails = useMemo<BinDetail[]>(() => {
@@ -226,22 +249,28 @@ export function PositionCard({
       {/* Shift status indicator */}
       {position.shiftMode !== 0 && (
         <div className={`mb-4 rounded-lg px-3 py-2 text-xs font-mono ${
-          hasShifted 
+          effectiveRange.shifted 
             ? 'bg-green-500/10 border border-green-500/20 text-green-400' 
             : 'bg-m-accent/5 border border-m-accent/10 text-m-text-secondary'
         }`}>
-          <div className="flex items-center gap-2">
-            <span>{hasShifted ? '⟫' : '◇'}</span>
-            <span>
-              {hasShifted 
-                ? `Shifted — liquidity moved beyond original range (bins ${position.lowerBinId}–${position.upperBinId})`
-                : `Shift-enabled — liquidity follows price on bin crossings`
-              }
-            </span>
-          </div>
-          <div className="mt-1 text-[10px] text-m-text-tertiary">
-            Active bin: {pool.activeBinId} | Original range: {position.lowerBinId}–{position.upperBinId}
-          </div>
+          {effectiveRange.shifted ? (
+            <>
+              <div className="flex items-center gap-2 mb-1">
+                <span>⟫</span>
+                <span className="font-semibold">Liquidity shifted</span>
+              </div>
+              <div className="text-[11px] space-y-0.5">
+                <div>Original range: bins {position.lowerBinId}–{position.upperBinId}</div>
+                <div>Current range: bins {effectiveRange.lower}–{effectiveRange.upper} ({effectiveRange.lower - position.lowerBinId > 0 ? `+${effectiveRange.lower - position.lowerBinId}` : effectiveRange.lower - position.lowerBinId} bins)</div>
+                <div>Active bin: {pool.activeBinId} ({formatPriceNumber(priceToDecimal(getPriceFromBinId(pool.activeBinId, pool.binStep)) * decimalMultiplier)})</div>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span>◇</span>
+              <span>Shift-enabled — liquidity follows price on bin crossings</span>
+            </div>
+          )}
         </div>
       )}
 
