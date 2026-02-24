@@ -15,9 +15,9 @@ pub mod initialize_pool;
 pub mod initialize_position;
 pub mod initialize_tick_map;
 pub mod initialize_vaults;
-pub mod migrate_bin_array;
-pub mod move_liquidity;
-pub mod reconcile_pool;
+// Removed: migrate_bin_array (one-time migration, already done)
+// Removed: move_liquidity (replaced by crank_shift)
+// Removed: reconcile_pool (one-time fix, already done)
 pub mod remove_liquidity;
 pub mod set_shift_mode;
 pub mod swap;
@@ -37,9 +37,9 @@ pub use initialize_pool::*;
 pub use initialize_position::*;
 pub use initialize_tick_map::*;
 pub use initialize_vaults::*;
-pub use migrate_bin_array::*;
-pub use move_liquidity::*;
-pub use reconcile_pool::*;
+// pub use migrate_bin_array::*;
+// pub use move_liquidity::*;
+// pub use reconcile_pool::*;
 pub use remove_liquidity::*;
 pub use set_shift_mode::*;
 pub use swap::*;

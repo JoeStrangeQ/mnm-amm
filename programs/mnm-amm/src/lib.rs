@@ -91,15 +91,7 @@ pub mod mnm_amm {
         instructions::claim_fees::handler(ctx)
     }
 
-    /// Move liquidity between bins (the dynamic shifting engine).
-    pub fn move_liquidity(
-        ctx: Context<MoveLiquidity>,
-        source_bins: Vec<i32>,
-        dest_bins: Vec<i32>,
-        amounts: Vec<u64>,
-    ) -> Result<()> {
-        instructions::move_liquidity::handler(ctx, source_bins, dest_bins, amounts)
-    }
+    // move_liquidity removed — replaced by crank_shift
 
     /// Pause the pool (authority only).
     pub fn pause_pool(ctx: Context<PausePool>) -> Result<()> {
@@ -131,15 +123,8 @@ pub mod mnm_amm {
         instructions::set_shift_mode::handler(ctx, mode)
     }
 
-    /// Migrate a BinArray to the new layout with per-bin total_shares (authority only).
-    pub fn migrate_bin_array(ctx: Context<MigrateBinArray>) -> Result<()> {
-        instructions::migrate_bin_array::handler(ctx)
-    }
-
-    /// Reconcile pool liquidity totals by summing actual bin liquidity (authority only).
-    pub fn reconcile_pool(ctx: Context<ReconcilePool>) -> Result<()> {
-        instructions::reconcile_pool::handler(ctx)
-    }
+    // migrate_bin_array removed — one-time migration already completed
+    // reconcile_pool removed — one-time fix already completed
 
     /// Configure bin shifting parameters for a pool (authority only).
     pub fn configure_shift(
